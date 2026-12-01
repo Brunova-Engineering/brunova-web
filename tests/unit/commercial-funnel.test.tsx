@@ -49,7 +49,7 @@ it("shows sparse observed stages, unknown downstream outcomes, and routes its ne
   expect(
     screen.getByText("Companies qualified in HubSpot").parentElement,
   ).toHaveTextContent("0")
-  expect(screen.getAllByText("Not measured")).toHaveLength(3)
+  expect(screen.getAllByText("Not measured")).toHaveLength(1)
   expect(screen.getByText(/Small sample:/)).toBeVisible()
   expect(
     screen.getByText(/Observed lower-bound rate \(coverage unverified\)/),
@@ -79,7 +79,7 @@ it("keeps unknown counts distinct from observed zero and validates hypothetical 
   render(
     <CommercialFunnel cycleId="cycle-1" locale="es" session={session} onNavigate={vi.fn()} />,
   )
-  expect(await screen.findAllByText("Desconocido")).toHaveLength(2)
+  expect(await screen.findAllByText("Desconocido")).toHaveLength(4)
   expect(screen.getByText("Verificar cobertura de respuestas")).toBeVisible()
   fireEvent.click(screen.getByText("Explorar un escenario hipotético"))
   const volume = screen.getByLabelText("Contactos hipotéticos")
@@ -120,18 +120,26 @@ it("routes an empty draft queue to exploration and models one thousand prospects
 
 it("shows company reply, confirmed qualification mapping, and attested revenue stages",async()=>{
   vi.spyOn(api,"commercialRevenueTraces").mockResolvedValue({truncated:false,items:[{
-    companyId:"company-1",companyName:"Fixture Foods",replyId:"reply-7",intentId:"intent-2",channel:"EMAIL",
+    companyId:"company-1",companyName:"Fixture Foods",outboundAttemptCount:1,contactChannels:["EMAIL"],intentRefs:["intent-2"],providerReceiptRefs:["provider-send-1"],contactEvidenceUrls:["https://fixture.example/contact"],replyId:"reply-7",intentId:"intent-2",channel:"EMAIL",
     receivedAt:"2026-11-30T12:00:00.000Z",replyClassification:"POSITIVE",interestSummary:"Requested a buyer discussion.",
     qualifiedProviderCompanyId:"98765",qualificationConfirmedAt:"2026-11-30T13:00:00.000Z",
     wonAttestationId:null,wonAmount:null,wonCurrency:null,wonEvidenceUrl:null,wonEvidenceNote:null,wonAttestedAt:null,
     collectedAmount:null,collectionStage:"UNKNOWN",receiptRefs:[],receiptEvidenceUrls:[],receiptAttestedAt:null,
+  },{
+    companyId:"company-2",companyName:"Fixture Logistics",outboundAttemptCount:2,contactChannels:["EMAIL","WHATSAPP"],intentRefs:["intent-a","intent-b"],providerReceiptRefs:["send-a","send-b"],contactEvidenceUrls:["https://fixture.example/logistics"],
+    replyId:null,intentId:null,channel:null,receivedAt:null,replyClassification:null,interestSummary:null,
+    qualifiedProviderCompanyId:null,qualificationConfirmedAt:null,wonAttestationId:null,wonAmount:null,wonCurrency:null,
+    wonEvidenceUrl:null,wonEvidenceNote:null,wonAttestedAt:null,collectedAmount:null,collectionStage:"UNKNOWN",
+    receiptRefs:[],receiptEvidenceUrls:[],receiptAttestedAt:null,
   }]})
   vi.spyOn(api,"commercialFunnel").mockResolvedValue({schemaVersion:"1",funnel:observedFunnel})
   const operatorSession={...session,actor:{...session.actor,capabilities:["VIEW_ACQUISITION","MANAGE_CRM_BOUNDARY"]}}
   render(<CommercialFunnel cycleId="cycle-1" locale="en" session={operatorSession} onNavigate={vi.fn()}/>)
   expect(await screen.findByRole("heading",{name:"Fixture Foods"})).toBeVisible()
+  expect(screen.getByRole("heading",{name:"Fixture Logistics"})).toBeVisible()
   expect(screen.getByText(/Confirmed · CRM company 98765/)).toBeVisible()
-  expect(screen.getByText(/No attestation/)).toBeVisible()
+  expect(screen.getAllByText(/Unknown · no won attestation/)).toHaveLength(2)
+  expect(screen.getByText(/Unknown; no reply in Engine ledger/)).toBeVisible()
   fireEvent.click(screen.getByText("Record verified won deal"))
   expect(screen.getByLabelText("Confirmed amount")).toBeVisible()
   const fetchMock=vi.spyOn(global,"fetch").mockResolvedValue({ok:true} as Response)
