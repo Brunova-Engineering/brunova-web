@@ -23,6 +23,12 @@ const snapshot = {
   generatedAt: "2026-12-01T18:00:00Z",
   policy: {
     paused: false,
+    version: 1,
+    account_concurrency: 1,
+    global_concurrency: 8,
+    cooldown_first: 60,
+    cooldown_second: 300,
+    cooldown_third: 1800,
     day_micro: 10000000,
     month_micro: 100000000,
     account_day_micro: 2000000,
@@ -68,9 +74,7 @@ describe("Brunia operations", () => {
     )
     render(<BruniaPanel session={session} />)
     await screen.findByText("Usuarios registrados")
-    fireEvent.click(
-      screen.getByRole("button", { name: "Usuarios" }),
-    )
+    fireEvent.click(screen.getByRole("button", { name: "Usuarios" }))
     expect(screen.getByText("test@invalid.test")).toBeVisible()
     expect(screen.getByText(/Sincronización:/)).toHaveTextContent(
       "Sin actividad registrada",
@@ -140,5 +144,81 @@ describe("Brunia operations", () => {
       "Los controles del servidor siguen activos",
     )
     expect(screen.queryByText("Usuarios registrados")).toBeNull()
+  })
+})
+
+it("loads filtered events only on demand and paginates on the server", async () => {
+  const fetch = vi.fn(
+    async (url: string) =>
+      new Response(
+        JSON.stringify(
+          url.includes("?") ? { events: [], nextCursor: null } : snapshot,
+        ),
+      ),
+  )
+  vi.stubGlobal("fetch", fetch)
+  render(<BruniaPanel session={session} />)
+  await screen.findByText("Usuarios registrados")
+  expect(fetch.mock.calls.some(([url]) => url.includes("view=events"))).toBe(
+    false,
+  )
+  fireEvent.click(
+    screen.getByRole("button", { name: "Alertas y trazabilidad" }),
+  )
+  await screen.findByText("No hay eventos para estos filtros.")
+  fireEvent.change(screen.getByRole("combobox", { name: "Usuario" }), {
+    target: { value: snapshot.accounts[0]!.id },
+  })
+  await waitFor(() =>
+    expect(fetch.mock.calls.at(-1)?.[0]).toContain(
+      "accountID=" + snapshot.accounts[0]!.id,
+    ),
+  )
+  fireEvent.change(screen.getByRole("combobox", { name: "Periodo" }), {
+    target: { value: "30" },
+  })
+  await waitFor(() => expect(fetch.mock.calls.at(-1)?.[0]).toContain("days=30"))
+})
+it("sends edited limits with the original policy version and an audit reason", async () => {
+  const fetch = vi.fn(
+    async (_url: string, init?: RequestInit) =>
+      new Response(
+        JSON.stringify(init?.method === "POST" ? { ok: true } : snapshot),
+      ),
+  )
+  vi.stubGlobal("fetch", fetch)
+  render(<BruniaPanel session={session} />)
+  await screen.findByText("Usuarios registrados")
+  fireEvent.click(
+    screen.getByRole("button", { name: "Configurar protecciones" }),
+  )
+  const dialog = screen.getByRole("dialog")
+  fireEvent.change(
+    within(dialog).getByRole("spinbutton", {
+      name: "Tope global diario · USD",
+    }),
+    { target: { value: "12" } },
+  )
+  fireEvent.change(
+    within(dialog).getByRole("spinbutton", {
+      name: "Primera espera · segundos",
+    }),
+    { target: { value: "45" } },
+  )
+  fireEvent.change(within(dialog).getByRole("textbox", { name: "Motivo" }), {
+    target: { value: "Ajuste autorizado" },
+  })
+  fireEvent.click(
+    within(dialog).getByRole("button", { name: "Confirmar cambio" }),
+  )
+  await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull())
+  const mutation = fetch.mock.calls.find(
+    ([, init]) => init?.method === "POST",
+  )?.[1]
+  expect(JSON.parse(String(mutation?.body))).toMatchObject({
+    action: "policy",
+    expectedVersion: 1,
+    reason: "Ajuste autorizado",
+    values: { day_micro: 12000000, cooldown_first: 45 },
   })
 })

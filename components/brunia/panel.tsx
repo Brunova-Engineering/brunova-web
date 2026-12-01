@@ -17,6 +17,7 @@ type Account = {
   last_sync_status: number | null
   app_version: string | null
   devices: number
+  sessions?: number
   month_micro: number
   requests_day: number
 }
@@ -27,6 +28,8 @@ type Event = {
   reason: string | null
   actor: string
   created_at: string
+  email?: string | null
+  details?: Record<string, { before: number; after: number }> | null
 }
 type Route = {
   route: string
@@ -53,6 +56,12 @@ type Snapshot = {
   generatedAt: string
   policy: {
     paused: boolean
+    version: number
+    account_concurrency: number
+    global_concurrency: number
+    cooldown_first: number
+    cooldown_second: number
+    cooldown_third: number
     day_micro: number
     month_micro: number
     account_day_micro: number
@@ -86,6 +95,7 @@ const when = (s: string | null) =>
     : "Sin actividad registrada"
 const names: Record<string, string> = {
   budget_estimate_exceeded: "Diferencia de coste detectada",
+  admin_policy: "Protecciones actualizadas",
   policy_calibration: "Presupuesto de protección actualizado",
   completed: "Completada",
   reserved: "En curso",
@@ -113,17 +123,20 @@ export function BruniaPanel({ session }: { session: PortalSession }) {
     [query, setQuery] = useState(""),
     [reason, setReason] = useState("")
   const [pending, setPending] = useState<{
-    action: "pause" | "release"
+    action: "pause" | "release" | "policy"
+    expectedVersion?: number
     paused?: boolean
     accountID?: string
   } | null>(null)
+  const [policyDraft, setPolicyDraft] = useState<Record<string, string>>({})
+  const [notice, setNotice] = useState("")
   const dialog = useRef<HTMLElement>(null)
   useEffect(() => {
     if (!pending) return
     const previous = document.activeElement as HTMLElement | null
     const overflow = document.body.style.overflow
     document.body.style.overflow = "hidden"
-    dialog.current?.querySelector("textarea")?.focus()
+    dialog.current?.querySelector<HTMLElement>("input,textarea")?.focus()
     const handle = (event: KeyboardEvent) => {
       if (event.key === "Escape" && !busy) {
         event.preventDefault()
@@ -132,7 +145,7 @@ export function BruniaPanel({ session }: { session: PortalSession }) {
       }
       if (event.key !== "Tab") return
       const controls = dialog.current?.querySelectorAll<HTMLElement>(
-        "textarea,button:not([disabled])",
+        "input,textarea,button:not([disabled])",
       )
       const first = controls?.[0],
         last = controls?.[controls.length - 1]
@@ -196,12 +209,21 @@ export function BruniaPanel({ session }: { session: PortalSession }) {
           "content-type": "application/json",
           "x-csrf-token": session.csrfToken,
         },
-        body: JSON.stringify({ ...pending, reason: reason.trim() }),
+        body: JSON.stringify({
+          ...pending,
+          reason: reason.trim(),
+          ...(pending.action === "policy" ? { values: policyValues } : {}),
+        }),
       })
       if (!r.ok)
         throw Error(
-          "No se aplicó el cambio. Actualiza el panel e intenta de nuevo.",
+          r.status === 409
+            ? "Otra persona cambió las protecciones. Cierra este formulario, actualiza el panel y revisa los valores nuevos."
+            : "No se aplicó el cambio. Revisa los límites e intenta de nuevo.",
         )
+      setNotice(
+        "Cambio guardado. Se aplica en el servidor a las nuevas solicitudes.",
+      )
       setPending(null)
       setReason("")
       await load()
@@ -210,6 +232,45 @@ export function BruniaPanel({ session }: { session: PortalSession }) {
     } finally {
       setBusy(false)
     }
+  }
+  const policyValues = Object.fromEntries(
+    policyFields
+      .map((f) => [
+        f.key,
+        Number(policyDraft[f.key]) * (f.money ? 1_000_000 : 1),
+      ])
+      .map(([k, v]) => [k, Math.round(Number(v))]),
+  )
+  const validPolicy =
+    policyFields.every(
+      (f) =>
+        policyDraft[f.key]?.trim() &&
+        Number.isFinite(Number(policyDraft[f.key])) &&
+        Number(policyDraft[f.key]) >= f.min &&
+        Number(policyDraft[f.key]) <= f.max &&
+        (f.money || Number.isInteger(Number(policyDraft[f.key]))),
+    ) &&
+    policyValues.day_micro <= policyValues.month_micro &&
+    policyValues.account_day_micro <= policyValues.account_month_micro &&
+    policyValues.credit_day <= policyValues.credit_month &&
+    policyValues.account_concurrency <= policyValues.global_concurrency &&
+    policyValues.cooldown_first <= policyValues.cooldown_second &&
+    policyValues.cooldown_second <= policyValues.cooldown_third
+  function editPolicy() {
+    if (!data) return
+    setPolicyDraft(
+      Object.fromEntries(
+        policyFields.map((f) => [
+          f.key,
+          String(
+            Number(data.policy[f.key as keyof Snapshot["policy"]]) /
+              (f.money ? 1_000_000 : 1),
+          ),
+        ]),
+      ),
+    )
+    setReason("")
+    setPending({ action: "policy", expectedVersion: data.policy.version })
   }
   const accounts =
     data?.accounts.filter(
@@ -228,7 +289,10 @@ export function BruniaPanel({ session }: { session: PortalSession }) {
         </div>
         <div className="brunia-ops__status">
           <ThemeControl compact locale="es" />
-          <span
+          <button
+            onClick={editPolicy}
+            disabled={!data || !canManage}
+            aria-label="Configurar protecciones"
             className={
               data?.policy.paused
                 ? "brunia-ops__badge warning"
@@ -240,7 +304,7 @@ export function BruniaPanel({ session }: { session: PortalSession }) {
               : data.policy.paused
                 ? "IA en pausa"
                 : "Protecciones activas"}
-          </span>
+          </button>
           <small>
             {data
               ? `Actualizado ${when(data.generatedAt)}`
@@ -251,7 +315,12 @@ export function BruniaPanel({ session }: { session: PortalSession }) {
           </button>
         </div>
       </header>
-      {error && (
+      {notice && (
+        <p role="status" className="brunia-ops__notice">
+          {notice}
+        </p>
+      )}
+      {error && !pending && (
         <p className="brunia-ops__alert" role="alert">
           {error}
         </p>
@@ -325,11 +394,19 @@ export function BruniaPanel({ session }: { session: PortalSession }) {
                     minuto por cuenta
                   </span>
                   <span>
-                    <strong>1</strong> solicitud simultánea por cuenta
+                    <strong>{data.policy.account_concurrency}</strong>{" "}
+                    solicitudes simultáneas por cuenta
+                    <small>
+                      Hasta {data.policy.global_concurrency} globales
+                    </small>
                   </span>
                   <span>
-                    <strong>60 s → 5 min → 30 min</strong> espera progresiva por
-                    ráfagas repetidas
+                    <strong>
+                      {data.policy.cooldown_first} s →{" "}
+                      {data.policy.cooldown_second} s →{" "}
+                      {data.policy.cooldown_third} s
+                    </strong>{" "}
+                    espera progresiva por ráfagas repetidas
                   </span>
                 </div>
                 {canManage && (
@@ -423,10 +500,10 @@ export function BruniaPanel({ session }: { session: PortalSession }) {
                 <p>
                   {data.policy.credit_month} créditos al mes, máximo{" "}
                   {data.policy.credit_day} por día. Conversación o plan: 3 ·
-                  audio: 4. La voz combina conversación y audio.
-                  Los fallos no descuentan créditos, aunque pueden generar gasto
-                  del proveedor. La generación de avatares está retirada. El presupuesto de
-                  protección por cuenta es{" "}
+                  audio: 4. La voz combina conversación y audio. Los fallos no
+                  descuentan créditos, aunque pueden generar gasto del
+                  proveedor. La generación de avatares está retirada. El
+                  presupuesto de protección por cuenta es{" "}
                   {money(data.policy.account_day_micro)} USD diarios y{" "}
                   {money(data.policy.account_month_micro)} USD mensuales. El uso
                   combinado puede alcanzar esa protección antes del cupo por
@@ -497,7 +574,11 @@ export function BruniaPanel({ session }: { session: PortalSession }) {
                         </td>
                         <td>
                           {a.app_version || "Versión no reportada"}
-                          <small>{a.devices} dispositivos</small>
+                          <small title="Instalaciones distintas que reportaron actividad en los últimos 30 días. Las sesiones anteriores no cuentan como teléfonos.">
+                            {a.devices
+                              ? `${a.devices} dispositivo${a.devices === 1 ? "" : "s"} reciente${a.devices === 1 ? "" : "s"}`
+                              : "Dispositivo aún sin identificar"}
+                          </small>
                         </td>
                         <td>
                           {money(a.month_micro)}
@@ -543,23 +624,10 @@ export function BruniaPanel({ session }: { session: PortalSession }) {
                 evitar duplicados están cifrados y se eliminan después de 24
                 horas. Aquí no se muestran conversaciones, documentos ni audio.
               </p>
-              <ol className="brunia-ops__events">
-                {data.events.map((e) => (
-                  <li key={e.id}>
-                    <span className="brunia-ops__event-dot" />
-                    <div>
-                      <strong>{names[e.kind] ?? e.kind}</strong>
-                      <p>{e.reason || "Sin detalle adicional"}</p>
-                      <small>
-                        {when(e.created_at)} ·{" "}
-                        {e.actor === "system" ? "Automático" : e.actor}
-                        {e.account_id ? ` · ${e.account_id}` : ""}
-                      </small>
-                    </div>
-                  </li>
-                ))}
-              </ol>
-              {data.events.length === 0 && <p>No hay alertas registradas.</p>}
+              <EventsPanel
+                accounts={data.accounts}
+                revision={data.generatedAt}
+              />
               <h2>Últimas solicitudes de IA</h2>
               <p>
                 Identificadores y métricas técnicas, sin contenido personal. Las
@@ -622,17 +690,74 @@ export function BruniaPanel({ session }: { session: PortalSession }) {
             aria-labelledby="operation-title"
             className="brunia-ops__modal"
           >
+            {error && <p role="alert">{error}</p>}
             <h2 id="operation-title">
-              {pending.action === "release"
-                ? "Levantar espera de la cuenta"
-                : pending.paused
-                  ? "Pausar la IA de Brunia"
-                  : "Reactivar la IA de Brunia"}
+              {pending.action === "policy"
+                ? "Configurar protecciones"
+                : pending.action === "release"
+                  ? "Levantar espera de la cuenta"
+                  : pending.paused
+                    ? "Pausar la IA de Brunia"
+                    : "Reactivar la IA de Brunia"}
             </h2>
             <p>
               La decisión quedará registrada con tu identidad. Los cuidados y
               datos siguen disponibles.
             </p>
+            {pending.action === "policy" && (
+              <>
+                <p>
+                  Los contadores muestran actividad real. Aquí cambias límites y
+                  esperas para nuevas solicitudes; no borras el consumo ni
+                  generas cargos extra.
+                </p>
+                {[
+                  "Presupuesto global",
+                  "Límites por cuenta",
+                  "Ráfagas y esperas",
+                ].map((group) => (
+                  <fieldset className="brunia-ops__policy-group" key={group}>
+                    <legend>{group}</legend>
+                    <div className="brunia-ops__policy-grid">
+                      {policyFields
+                        .filter((f) => f.group === group)
+                        .map((f) => (
+                          <label key={f.key}>
+                            {f.label}
+                            <input
+                              type="number"
+                              aria-label={f.label}
+                              required
+                              min={f.min}
+                              max={f.max}
+                              step={f.money ? "0.01" : "1"}
+                              value={policyDraft[f.key] ?? ""}
+                              onChange={(e) =>
+                                setPolicyDraft((v) => ({
+                                  ...v,
+                                  [f.key]: e.target.value,
+                                }))
+                              }
+                            />
+                            <small>{f.hint}</small>
+                          </label>
+                        ))}
+                    </div>
+                  </fieldset>
+                ))}
+                <p className="brunia-ops__muted">
+                  Las esperas deben ir de menor a mayor; el límite diario no
+                  puede superar al mensual. La infraestructura también puede
+                  limitar la concurrencia. Guardar no interrumpe solicitudes ya
+                  autorizadas.
+                </p>
+                {!validPolicy && (
+                  <p role="status">
+                    Revisa los valores y su relación antes de guardar.
+                  </p>
+                )}
+              </>
+            )}
             <label>
               Motivo
               <textarea
@@ -654,7 +779,11 @@ export function BruniaPanel({ session }: { session: PortalSession }) {
                 Cancelar
               </button>
               <button
-                disabled={busy || reason.trim().length < 3}
+                disabled={
+                  busy ||
+                  reason.trim().length < 3 ||
+                  (pending.action === "policy" && !validPolicy)
+                }
                 onClick={() => void confirm()}
               >
                 {busy ? "Aplicando…" : "Confirmar cambio"}
@@ -702,5 +831,313 @@ function Meter({
       </div>
       <progress aria-label={label} value={Math.min(used, limit)} max={limit} />
     </div>
+  )
+}
+
+const policyFields = [
+  {
+    key: "day_micro",
+    label: "Tope global diario · USD",
+    group: "Presupuesto global",
+    min: 0.06,
+    max: 10000,
+    money: true,
+    hint: "Gasto estimado de todas las cuentas.",
+  },
+  {
+    key: "month_micro",
+    label: "Tope global mensual · USD",
+    group: "Presupuesto global",
+    min: 0.06,
+    max: 100000,
+    money: true,
+    hint: "El consumo actual no se reinicia.",
+  },
+  {
+    key: "global_concurrency",
+    label: "Solicitudes simultáneas globales",
+    group: "Presupuesto global",
+    min: 1,
+    max: 8,
+    hint: "La capacidad de infraestructura puede ser menor.",
+  },
+  {
+    key: "account_day_micro",
+    label: "Tope diario por cuenta · USD",
+    group: "Límites por cuenta",
+    min: 0.06,
+    max: 1000,
+    money: true,
+    hint: "Protección adicional al cupo de créditos.",
+  },
+  {
+    key: "account_month_micro",
+    label: "Tope mensual por cuenta · USD",
+    group: "Límites por cuenta",
+    min: 0.06,
+    max: 10000,
+    money: true,
+    hint: "Estimación de gasto, no un cobro al usuario.",
+  },
+  {
+    key: "credit_day",
+    label: "Créditos diarios por cuenta",
+    group: "Límites por cuenta",
+    min: 1,
+    max: 1000000,
+    hint: "Conversación o plan: 3; audio: 4.",
+  },
+  {
+    key: "credit_month",
+    label: "Créditos mensuales por cuenta",
+    group: "Límites por cuenta",
+    min: 1,
+    max: 1000000,
+    hint: "Compartidos entre todos sus dispositivos.",
+  },
+  {
+    key: "text_month",
+    label: "Conversaciones y planes al mes",
+    group: "Límites por cuenta",
+    min: 1,
+    max: 1000000,
+    hint: "Tope adicional por función.",
+  },
+  {
+    key: "speech_month",
+    label: "Respuestas de voz al mes",
+    group: "Límites por cuenta",
+    min: 1,
+    max: 1000000,
+    hint: "Tope adicional para generar audio.",
+  },
+  {
+    key: "account_concurrency",
+    label: "Solicitudes simultáneas por cuenta",
+    group: "Límites por cuenta",
+    min: 1,
+    max: 4,
+    hint: "No puede superar el tope global.",
+  },
+  {
+    key: "per_minute",
+    label: "Intentos por minuto y cuenta",
+    group: "Ráfagas y esperas",
+    min: 1,
+    max: 120,
+    hint: "Superarlo activa una espera automática.",
+  },
+  {
+    key: "cooldown_first",
+    label: "Primera espera · segundos",
+    group: "Ráfagas y esperas",
+    min: 1,
+    max: 3600,
+    hint: "Primera ráfaga detectada.",
+  },
+  {
+    key: "cooldown_second",
+    label: "Segunda espera · segundos",
+    group: "Ráfagas y esperas",
+    min: 1,
+    max: 86400,
+    hint: "Si se repite dentro de 24 horas.",
+  },
+  {
+    key: "cooldown_third",
+    label: "Tercera espera · segundos",
+    group: "Ráfagas y esperas",
+    min: 1,
+    max: 86400,
+    hint: "Espera máxima por reincidencia.",
+  },
+]
+const reasons: Record<string, string> = {
+  plus_required: "La cuenta no tenía acceso Plus activo.",
+  global_paused: "La IA estaba pausada por administración.",
+  credits_exhausted: "Se alcanzó el cupo de créditos.",
+  account_safety_budget:
+    "Se alcanzó el presupuesto de protección de la cuenta.",
+  global_budget: "Se alcanzó el presupuesto global.",
+  repeated_requests: "Se detectaron demasiados intentos en poco tiempo.",
+  allowance_exhausted: "Se alcanzó el cupo incluido de la función.",
+  revalidation_required: "Se solicitó volver a verificar la suscripción.",
+}
+function EventsPanel({
+  accounts,
+  revision,
+}: {
+  accounts: Account[]
+  revision: string
+}) {
+  const [account, setAccount] = useState(""),
+    [days, setDays] = useState("7"),
+    [kind, setKind] = useState("")
+  const [rows, setRows] = useState<Event[]>([]),
+    [cursor, setCursor] = useState<number | null>(null),
+    [loading, setLoading] = useState(false),
+    [failure, setFailure] = useState("")
+  const sequence = useRef(0)
+  const fetchEvents = useCallback(
+    async (before?: number) => {
+      const current = ++sequence.current
+      if (!before) {
+        setRows([])
+        setCursor(null)
+      }
+      setLoading(true)
+      setFailure("")
+      const params = new URLSearchParams({
+        view: "events",
+        days,
+        ...(account ? { accountID: account } : {}),
+        ...(kind ? { kind } : {}),
+        ...(before ? { before: String(before) } : {}),
+      })
+      try {
+        const response = await fetch(endpoint + "?" + params, {
+          cache: "no-store",
+          signal: AbortSignal.timeout(12000),
+        })
+        if (!response.ok)
+          throw Error("No pudimos cargar las alertas. Intenta de nuevo.")
+        const result = (await response.json()) as {
+          events: Event[]
+          nextCursor: number | null
+        }
+        if (sequence.current !== current) return
+        setRows((old) => (before ? [...old, ...result.events] : result.events))
+        setCursor(result.nextCursor)
+      } catch (e) {
+        if (sequence.current === current)
+          setFailure(
+            e instanceof Error ? e.message : "No se pudieron leer las alertas.",
+          )
+      } finally {
+        if (sequence.current === current) setLoading(false)
+      }
+    },
+    [account, days, kind],
+  )
+  useEffect(() => {
+    const timer = setTimeout(() => void fetchEvents(), 0)
+    return () => clearTimeout(timer)
+  }, [fetchEvents, revision])
+
+  return (
+    <>
+      <div className="brunia-ops__filters">
+        <label>
+          Usuario
+          <select value={account} onChange={(e) => setAccount(e.target.value)}>
+            <option value="">Todas las cuentas</option>
+            <option value="system">Solo decisiones globales</option>
+            {accounts.map((a) => (
+              <option key={a.id} value={a.id}>
+                {a.email}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label>
+          Periodo
+          <select value={days} onChange={(e) => setDays(e.target.value)}>
+            <option value="1">Últimas 24 horas</option>
+            <option value="7">Últimos 7 días</option>
+            <option value="30">Últimos 30 días</option>
+            <option value="90">Últimos 90 días</option>
+          </select>
+        </label>
+        <details>
+          <summary>Tipo de evento{kind ? " · filtrado" : ""}</summary>
+          <label>
+            Mostrar
+            <select value={kind} onChange={(e) => setKind(e.target.value)}>
+              <option value="">Todos los tipos</option>
+              {[
+                "denied",
+                "cooldown",
+                "budget_cutoff",
+                "provider_error",
+                "admin_policy",
+                "admin_pause",
+                "admin_resume",
+                "admin_release",
+                "trial_granted",
+                "apple_verified",
+              ].map((k) => (
+                <option key={k} value={k}>
+                  {names[k] ?? k}
+                </option>
+              ))}
+            </select>
+          </label>
+        </details>
+        {(account || kind || days !== "7") && (
+          <button
+            onClick={() => {
+              setAccount("")
+              setKind("")
+              setDays("7")
+            }}
+          >
+            Limpiar filtros
+          </button>
+        )}
+      </div>
+      {failure && (
+        <p role="alert">
+          {failure}{" "}
+          <button onClick={() => void fetchEvents()}>Reintentar</button>
+        </p>
+      )}
+      <ol className="brunia-ops__events">
+        {rows.map((e) => (
+          <li key={e.id}>
+            <span className="brunia-ops__event-dot" />
+            <div>
+              <strong>{names[e.kind] ?? e.kind}</strong>
+              <small>
+                {e.email ??
+                  (e.account_id
+                    ? "Cuenta desvinculada"
+                    : "Sistema · todas las cuentas")}
+              </small>
+              <p>
+                {reasons[e.reason ?? ""] ?? e.reason ?? "Sin detalle adicional"}
+              </p>
+              {e.details && (
+                <details>
+                  <summary>Ver valores modificados</summary>
+                  <ul>
+                    {Object.entries(e.details).map(([key, v]) => (
+                      <li key={key}>
+                        {policyFields.find((f) => f.key === key)?.label ?? key}:{" "}
+                        {key.endsWith("_micro")
+                          ? `${money(v.before)} → ${money(v.after)}`
+                          : `${v.before} → ${v.after}`}
+                      </li>
+                    ))}
+                  </ul>
+                </details>
+              )}
+              <small>
+                {when(e.created_at)} ·{" "}
+                {e.actor === "system" ? "Automático" : e.actor}
+              </small>
+            </div>
+          </li>
+        ))}
+      </ol>
+      {loading && <p role="status">Cargando alertas…</p>}
+      {!loading && !failure && !rows.length && (
+        <p>No hay eventos para estos filtros.</p>
+      )}
+      {cursor && !loading && (
+        <button onClick={() => void fetchEvents(cursor)}>
+          Cargar anteriores
+        </button>
+      )}
+    </>
   )
 }

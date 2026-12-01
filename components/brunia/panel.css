@@ -345,7 +345,103 @@ body:has(.brunia-ops) .back-to-top {
   font-weight: 650;
 }
 
-.brunia-ops__header { --color-muted-foreground:#c7d4ca; --color-foreground:#f7f4e7; }
-[data-theme="dark"] .brunia-ops__alert { background:#3a2d1d; color:#f4d6a6; border-color:#735735; }
-[data-theme="dark"] .brunia-ops button.brunia-ops__danger { background:#3d2324; color:#ffc4b4; border-color:#865048; }
-.brunia-ops__badge { color:#143b37; }
+.brunia-ops__header {
+  --color-muted-foreground: #c7d4ca;
+  --color-foreground: #f7f4e7;
+}
+[data-theme="dark"] .brunia-ops__alert {
+  background: #3a2d1d;
+  color: #f4d6a6;
+  border-color: #735735;
+}
+[data-theme="dark"] .brunia-ops button.brunia-ops__danger {
+  background: #3d2324;
+  color: #ffc4b4;
+  border-color: #865048;
+}
+.brunia-ops__badge {
+  color: #143b37;
+}
+.brunia-ops button.brunia-ops__badge {
+  background: #d0e4ba;
+  color: #143b37;
+  border: 0;
+  border-radius: 99px;
+  min-height: 38px;
+}
+.brunia-ops button.brunia-ops__badge.warning {
+  background: #f2d3a2;
+}
+.brunia-ops__modal {
+  max-height: calc(100dvh - 48px);
+  overflow-y: auto;
+  width: min(100%, 760px);
+  overscroll-behavior: contain;
+}
+.brunia-ops__policy-group {
+  border: 0;
+  margin: 24px 0;
+  padding: 0;
+}
+.brunia-ops__policy-group legend {
+  font-weight: 650;
+  margin-bottom: 14px;
+}
+.brunia-ops__policy-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 18px;
+}
+.brunia-ops__policy-grid label {
+  font-size: 14px;
+}
+.brunia-ops__policy-grid input {
+  margin: 8px 0;
+}
+.brunia-ops__policy-grid small,
+.brunia-ops__muted {
+  color: var(--ops-muted);
+}
+.brunia-ops__filters {
+  display: flex;
+  align-items: flex-start;
+  gap: 16px;
+  flex-wrap: wrap;
+  margin: 24px 0;
+}
+.brunia-ops__filters label {
+  display: grid;
+  gap: 8px;
+  font-size: 14px;
+}
+.brunia-ops select {
+  background: var(--workspace-surface);
+  color: var(--workspace-ink);
+  border: 1px solid var(--workspace-border);
+  border-radius: 10px;
+  padding: 12px;
+  font: inherit;
+  max-width: 100%;
+}
+.brunia-ops__filters details {
+  padding-top: 26px;
+}
+.brunia-ops summary {
+  cursor: pointer;
+}
+.brunia-ops__filters details label {
+  margin-top: 12px;
+}
+.brunia-ops__notice {
+  background: var(--workspace-selected);
+  padding: 16px 22px;
+  border-radius: 14px;
+}
+@media (max-width: 600px) {
+  .brunia-ops__policy-grid {
+    grid-template-columns: 1fr;
+  }
+  .brunia-ops__filters > label {
+    width: 100%;
+  }
+}
