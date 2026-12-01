@@ -72,14 +72,22 @@ export function CommercialFunnel({
     data?.inbound_coverage_status !== "COMPLETE"
       ? "INBOUND_COVERAGE_UNKNOWN"
       : data.actionable_bottleneck
-  const actionTab =
-    !data || action === "UNKNOWN" || action === "OUTREACH_NOT_OBSERVED"
+  const needsFirstDraft =
+    data?.conversations === 0 &&
+    (data.new_email_companies ?? 0) > 0 &&
+    data.new_email_drafts === 0
+  const actionTab = needsFirstDraft
+    ? "Exploration"
+    : !data || action === "UNKNOWN" || action === "OUTREACH_NOT_OBSERVED"
       ? "SystemStatus"
       : action === "ADVANCE_POSITIVE_CONVERSATIONS"
         ? "Opportunities"
         : "Outreach"
-  const actionTitle =
-    !data || action === "UNKNOWN"
+  const actionTitle = needsFirstDraft
+    ? es
+      ? "Preparar el primer contacto"
+      : "Prepare the first outreach"
+    : !data || action === "UNKNOWN"
       ? es
         ? "Verificar la medición del ciclo"
         : "Verify cycle measurement"
@@ -106,8 +114,11 @@ export function CommercialFunnel({
                 : es
                   ? "Avanzar conversaciones positivas"
                   : "Advance positive conversations"
-  const actionHelp =
-    !data || action === "UNKNOWN"
+  const actionHelp = needsFirstDraft
+    ? es
+      ? "Revisa la empresa en Exploración. Si encaja con la oferta, prepara un borrador con una pregunta concreta."
+      : "Review the company in Exploration. If the offer fits, prepare a draft with a specific question."
+    : !data || action === "UNKNOWN"
       ? es
         ? "No hay evidencia suficiente para elegir una acción."
         : "There is not enough evidence to select an action."
@@ -140,7 +151,7 @@ export function CommercialFunnel({
   const valid =
     Number.isInteger(n) &&
     n >= 1 &&
-    n <= 100 &&
+    n <= 1000 &&
     Number.isFinite(p) &&
     p > 0 &&
     p <= 1
@@ -278,8 +289,12 @@ export function CommercialFunnel({
               data.new_email_companies === null ? "UNKNOWN" : "OBSERVED",
             )}{" "}
             {es
-              ? "empresas nuevas con correo registrado;"
-              : "new companies with email on record;"}{" "}
+              ? data.new_email_companies === 1
+                ? "empresa nueva con correo registrado ·"
+                : "empresas nuevas con correo registrado ·"
+              : data.new_email_companies === 1
+                ? "new company with email on record ·"
+                : "new companies with email on record ·"}{" "}
             {count(
               data.new_email_drafts,
               data.new_email_drafts === null ? "UNKNOWN" : "OBSERVED",
@@ -287,9 +302,11 @@ export function CommercialFunnel({
             {es
               ? "con borrador de correo vigente para la etapa seleccionada."
               : "with a current email draft for the selected stage."}{" "}
-            <button type="button" onClick={() => onNavigate("Exploration")}>
-              {es ? "Revisar ingreso" : "Review intake"}
-            </button>
+            {!needsFirstDraft && (
+              <button type="button" onClick={() => onNavigate("Exploration")}>
+                {es ? "Revisar ingreso" : "Review intake"}
+              </button>
+            )}
           </p>
           {data.channels && data.channels.length > 0 && (
             <div className="acq-funnel-channels">
@@ -378,17 +395,21 @@ export function CommercialFunnel({
               <p>{actionHelp}</p>
             </div>
             <button onClick={() => onNavigate(actionTab)}>
-              {actionTab === "Opportunities"
+              {actionTab === "Exploration"
                 ? es
-                  ? "Abrir oportunidades"
-                  : "Open opportunities"
-                : actionTab === "SystemStatus"
+                  ? "Abrir exploración"
+                  : "Open exploration"
+                : actionTab === "Opportunities"
                   ? es
-                    ? "Abrir controles"
-                    : "Open controls"
-                  : es
-                    ? "Abrir contacto"
-                    : "Open outreach"}
+                    ? "Abrir oportunidades"
+                    : "Open opportunities"
+                  : actionTab === "SystemStatus"
+                    ? es
+                      ? "Abrir controles"
+                      : "Open controls"
+                    : es
+                      ? "Abrir contacto"
+                      : "Open outreach"}
             </button>
           </div>
           {data.email_channel_approved !== true ||
@@ -412,8 +433,8 @@ export function CommercialFunnel({
             </summary>
             <p>
               {es
-                ? "Calculadora matemática, no pronóstico. Elige una tasa supuesta; no usa ni representa una tasa real del ciclo."
-                : "A mathematical illustration, not a forecast. Choose an assumed rate; it does not use or represent a real cycle rate."}
+                ? "Supone empresas independientes con la misma probabilidad de responder. Elige una tasa para explorar el efecto del volumen."
+                : "Assumes independent companies with the same chance of replying. Choose a rate to explore the effect of volume."}
             </p>
             <div className="acq-funnel-inputs">
               <label>
@@ -421,7 +442,7 @@ export function CommercialFunnel({
                 <input
                   type="number"
                   min="1"
-                  max="100"
+                  max="1000"
                   step="1"
                   value={volume}
                   onChange={(e) => setVolume(e.target.value)}
@@ -434,6 +455,8 @@ export function CommercialFunnel({
                   value={assumption}
                   onChange={(e) => setAssumption(e.target.value)}
                 >
+                  <option value="0.001">0.1%</option>
+                  <option value="0.01">1%</option>
                   <option value="0.05">5%</option>
                   <option value="0.1">10%</option>
                   <option value="0.2">20%</option>
@@ -442,8 +465,8 @@ export function CommercialFunnel({
             </div>
             <small id="funnel-volume-hint">
               {es
-                ? "Ingresa un número entero de 1 a 100. Este escenario no autoriza ni recomienda contacto."
-                : "Enter a whole number from 1 to 100. This scenario does not authorize or recommend outreach."}
+                ? "Ingresa un número entero de 1 a 1000. Este escenario no autoriza ni recomienda contacto."
+                : "Enter a whole number from 1 to 1000. This scenario does not authorize or recommend outreach."}
             </small>
             {valid ? (
               <p aria-live="polite">
@@ -459,8 +482,8 @@ export function CommercialFunnel({
             ) : (
               <p role="alert">
                 {es
-                  ? "Usa un volumen entero entre 1 y 100."
-                  : "Use a whole-number volume from 1 to 100."}
+                  ? "Usa un volumen entero entre 1 y 1000."
+                  : "Use a whole-number volume from 1 to 1000."}
               </p>
             )}
           </details>

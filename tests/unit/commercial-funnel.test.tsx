@@ -86,3 +86,30 @@ it("keeps unknown counts distinct from observed zero and validates hypothetical 
     ),
   )
 })
+
+it("routes an empty draft queue to exploration and models one thousand prospects", async () => {
+  vi.spyOn(api, "commercialFunnel").mockResolvedValue({
+    schemaVersion: "1",
+    funnel: {
+      ...observedFunnel,
+      conversations: 0,
+      positive_responses: 0,
+      inbound_coverage_status: "UNKNOWN_INBOUND_COVERAGE",
+    },
+  })
+  const navigate = vi.fn()
+  render(
+    <CommercialFunnel cycleId="cycle-1" locale="en" onNavigate={navigate} />,
+  )
+  fireEvent.click(
+    await screen.findByRole("button", { name: "Open exploration" }),
+  )
+  expect(navigate).toHaveBeenCalledWith("Exploration")
+  fireEvent.change(screen.getByLabelText("Hypothetical contacts"), {
+    target: { value: "1000" },
+  })
+  fireEvent.change(screen.getByLabelText("Assumed rate per contact"), {
+    target: { value: "0.001" },
+  })
+  expect(screen.getByText(/Hypothetical chance/)).toHaveTextContent("63.2%")
+})
