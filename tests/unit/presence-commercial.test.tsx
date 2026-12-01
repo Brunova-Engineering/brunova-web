@@ -139,3 +139,40 @@ it("accepts a decimal amount as typed and reuses the command after network failu
     dealAttestationId: "won",
   })
 })
+
+it("uses outcomes from comparable published pieces and preserves the current target", async () => {
+  const { recommendPiece } =
+    await import("@/components/presence/recommendation")
+  const idea = {
+    id: "i",
+    audience: "Finanzas",
+    offer: "Diagnóstico",
+    origin: "DEV01_HQ",
+    plan_version: 3,
+  }
+  const other = { ...idea, id: "j", origin: "JORGE" }
+  const pieces = ["a", "b", "prior1", "prior2"].map((id, index) => ({
+    id,
+    idea_id: id === "a" ? "j" : "i",
+    platform: "LINKEDIN",
+    status: index < 2 ? "IN_REVIEW" : "PUBLISHED",
+    created_at: String(index),
+  }))
+  const outcomes = ["prior1", "prior2"].map((draft_id) => ({
+    draft_id,
+    attributed_interactions: 1,
+    human_attested_won: 1,
+    attested_collected_by_currency: { MXN: "100.00" },
+  }))
+  expect(
+    recommendPiece(pieces, [idea, other], [], ["LINKEDIN"], 3, new Set())?.piece
+      .id,
+  ).toBe("a")
+  expect(
+    recommendPiece(pieces, [idea, other], outcomes, ["LINKEDIN"], 3, new Set())
+      ?.piece.id,
+  ).toBe("b")
+  expect(
+    recommendPiece(pieces, [idea, other], outcomes, ["FACEBOOK"], 3, new Set()),
+  ).toBeUndefined()
+})

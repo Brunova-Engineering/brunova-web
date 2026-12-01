@@ -137,7 +137,10 @@ export function CommercialResults({
     setReady(true)
   }, [read])
   useEffect(() => {
-    void refresh().catch((e) => setError(e.message))
+    const timer = setTimeout(() => {
+      void refresh().catch((e) => setError(e.message))
+    }, 0)
+    return () => clearTimeout(timer)
   }, [refresh])
   async function submit(
     e: FormEvent<HTMLFormElement>,
@@ -224,7 +227,8 @@ export function CommercialResults({
           </strong>
         </>
       )}
-      {canEdit &&
+      {ready &&
+        canEdit &&
         published.length > 0 &&
         interactions.some((i) => i.explicit_interest) && (
           <details>
@@ -351,6 +355,15 @@ export function CommercialResults({
             {row.dealCurrency &&
               " · " + money(Number(row.dealAmount), row.dealCurrency)}
           </p>
+          {drafts.find((d) => d.id === row.draftId)?.published_url && (
+            <a
+              href={drafts.find((d) => d.id === row.draftId)!.published_url!}
+              target="_blank"
+              rel="noreferrer"
+            >
+              {es ? "Ver publicación de origen" : "View attributed post"} ↗
+            </a>
+          )}
           {row.collectedCurrency && (
             <p>
               {es ? "Cobrado con comprobante" : "Collected with receipt"} ·{" "}
