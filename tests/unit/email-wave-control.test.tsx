@@ -5,7 +5,7 @@ import { acquisitionApi as api, type PortalSession } from "@/lib/acquisition-api
 
 afterEach(()=>vi.restoreAllMocks())
 const session={actor:{capabilities:["MANAGE_CYCLE"]},csrfToken:"csrf"} as PortalSession
-const active={id:"wave-1",current:true,used:6,remaining:6,expiresAt:"2026-12-31T23:00:00Z",revokedAt:null}
+const active={id:"wave-1",current:true,used:6,remaining:6,state:"OBSERVATION",nextEligibleAt:"2026-12-03T23:00:00Z",expiresAt:"2026-12-31T23:00:00Z",revokedAt:null}
 
 it("reads back the bounded standing approval and pauses only that policy",async()=>{
   const read=vi.spyOn(api,"emailWaves").mockResolvedValue({policy:null})
@@ -17,6 +17,7 @@ it("reads back the bounded standing approval and pauses only that policy",async(
   await screen.findByText("Envío por tandas desactivado")
   fireEvent.click(screen.getByRole("button",{name:"Autorizar tandas por 30 días"}))
   expect(await screen.findByText(/6 lugares disponibles/)).toBeVisible()
+  expect(screen.getByText(/Observando respuestas de la tanda anterior/)).toHaveTextContent("Disponible desde")
   expect(enable.mock.calls[0]?.[0]).toMatchObject({cycleId:"c",expectedMandateId:"m",expectedPolicyHash:"hash"})
   fireEvent.click(screen.getByRole("button",{name:"Pausar envíos por tandas"}))
   await waitFor(()=>expect(stop).toHaveBeenCalledWith("wave-1",expect.any(String),"csrf"))

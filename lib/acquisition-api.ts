@@ -477,7 +477,7 @@ export const acquisitionApi = {
   emailWaves: (cycle:string) => request(
     `/exploration/email-waves?cycleId=${id(cycle)}`, z.object({policy:z.object({
       id:z.string(),current:z.boolean(),expiresAt:z.string(),revokedAt:z.string().nullable(),
-      used:z.number().int().nonnegative(),remaining:z.number().int().nonnegative(),
+      used:z.number().int().nonnegative(),remaining:z.number().int().nonnegative(),state:z.string(),nextEligibleAt:z.string().nullable(),
     }).nullable()})),
   enableEmailWaves: (body:{commandId:string;cycleId:string;expectedMandateId:string;expectedPolicyHash:string;
     reason:string;expiresAt:string}, csrf:string) => request('/exploration/email-waves',z.object({status:z.string()}),
