@@ -138,3 +138,8 @@ body:has(.presence) .site-footer,
 body:has(.presence) .site-utilities--shell,
 body:has(.presence) .back-to-top { display:none; }
 .presence h1, .presence h2, .presence h3 { font-family:var(--font-body), Arial, sans-serif; }
+.presence__strategy { display:grid; gap:1rem; padding:0; margin:1.25rem 0; border:0; }
+.presence__strategy label { display:grid; gap:.4rem; }
+.presence__strategy details label:has(input[type=checkbox]) { display:flex; align-items:center; gap:.65rem; }
+.presence__strategy input[type=checkbox] { width:auto; }
+.presence__strategy details[open] summary { margin-bottom:.8rem; }
