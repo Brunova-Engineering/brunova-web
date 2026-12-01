@@ -132,3 +132,9 @@
 .presence input, .presence textarea, .presence select { border-radius:10px; }
 @media(max-width:800px) { .presence__hero { padding-top:24px; } .presence__hero-stat { margin-top:24px; width:fit-content; } }
 @media(max-width:600px) { .presence__shell { width:calc(100% - 32px); padding-top:22px; } .presence__masthead { padding:26px; } .presence__top .presence__identity { display:flex; } .presence__top .presence__identity > span { display:none; } .presence__panel { padding:20px; } }
+/* Keep the operations area focused; navigation and appearance are in its own header. */
+body:has(.presence) .site-header,
+body:has(.presence) .site-footer,
+body:has(.presence) .site-utilities--shell,
+body:has(.presence) .back-to-top { display:none; }
+.presence h1, .presence h2, .presence h3 { font-family:var(--font-body), Arial, sans-serif; }
