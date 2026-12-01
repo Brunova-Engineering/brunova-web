@@ -60,7 +60,7 @@
 .presence__error { margin: 16px 0; padding: 15px; background: color-mix(in srgb, var(--color-danger) 18%, var(--color-surface)); color: var(--color-foreground); }
 .presence__error button { margin-left: 10px; }
 
-@media (max-width: 800px) { .presence__grid { grid-template-columns: 1fr; } .presence__panel--wide { grid-row: auto; } .presence__channels { grid-template-columns: repeat(2, minmax(0, 1fr)); } .presence__steps { grid-template-columns: repeat(2, 1fr); } .presence__hero { display: block; min-height: auto; padding: 50px 0 30px; } .presence__hero-stat { margin-top: 30px; } .presence__top span:last-child { display: none; } }
+@media (max-width: 800px) { .presence__grid { grid-template-columns: 1fr; } .presence__panel--wide { grid-row: auto; } .presence__channels { grid-template-columns: repeat(2, minmax(0, 1fr)); } .presence__steps { grid-template-columns: repeat(2, 1fr); } .presence__hero { display: block; min-height: auto; padding: 50px 0 30px; } .presence__hero-stat { margin-top: 30px; } .presence__top > span:last-child { display: none; } }
 @media (max-width: 480px) { .presence__shell { width: min(100% - 28px, 1220px); } .presence__panel { padding: 19px; } .presence__channels { grid-template-columns: 1fr; } .presence__steps { grid-template-columns: 1fr 1fr; } .presence__inline { grid-template-columns: 1fr; } }
 
 /* Keep long evidence and URLs within each card, in either theme. */
