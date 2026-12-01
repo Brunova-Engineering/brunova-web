@@ -21,6 +21,7 @@ import { ExplorationMap } from "./exploration-map"
 import { UnplacedCompanyInbox } from "./unplaced-company-inbox"
 import { EvidenceDimensions } from "./evidence-dimensions"
 import { ProblemOwner } from "./problem-owner"
+import { CommercialFunnel } from "./commercial-funnel"
 import {
   acquisitionText,
   acquisitionErrorText,
@@ -525,6 +526,14 @@ export function AcquisitionPortal({
               cycleId={cycleId}
             />
           </details>
+        )}
+        {tab === "Overview" && cycle && (
+          <CommercialFunnel
+            key={`commercial-funnel:${cycleId}`}
+            cycleId={cycleId}
+            locale={locale}
+            onNavigate={setTab}
+          />
         )}
         {tab === "Overview" && cycle && (
           <ManagementOverview

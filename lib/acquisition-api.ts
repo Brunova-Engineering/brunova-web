@@ -301,6 +301,30 @@ const cycleReviewSchema = z.object({
 })
 export type CyclePolicyDefinition = z.infer<typeof cyclePolicySchema>
 export type CycleReview = z.infer<typeof cycleReviewSchema>
+const countOrUnknown = z.union([z.number(), z.string().transform(Number), z.null()])
+const rateOrUnknown = z.union([z.number(), z.string().transform(Number), z.null()])
+const commercialFunnelSchema = z.object({
+  cycle_id: z.string(), contacted_unique_prospects: countOrUnknown,
+  contacted_status: z.enum(["OBSERVED", "UNKNOWN"]), conversations: countOrUnknown,
+  conversations_status: z.enum(["OBSERVED", "UNKNOWN", "UNKNOWN_INBOUND_COVERAGE"]), replies_observed: countOrUnknown,
+  replies_evidence: z.enum(["ENGINE_REPLY_LEDGER_OBSERVED", "UNKNOWN", "UNKNOWN_INBOUND_COVERAGE"]), interpreted_replies: countOrUnknown,
+  positive_responses: countOrUnknown, positive_responses_status: z.enum(["OBSERVED", "UNKNOWN", "UNKNOWN_INBOUND_COVERAGE"]),
+  conversation_conversion: rateOrUnknown, conversation_conversion_status: z.enum(["OBSERVED", "UNKNOWN", "UNKNOWN_INBOUND_COVERAGE"]),
+  positive_conversion: rateOrUnknown, positive_conversion_status: z.enum(["OBSERVED", "UNKNOWN", "UNKNOWN_INBOUND_COVERAGE"]),
+  provider_accepted_send_events: countOrUnknown,
+  delivery_evidence: z.enum(["PROVIDER_ACCEPTED_NOT_INBOX_DELIVERY", "UNKNOWN"]),
+  actionable_bottleneck: z.enum(["OUTREACH_NOT_OBSERVED", "NO_ATTRIBUTED_CONVERSATIONS", "REPLY_INTERPRETATION_INCOMPLETE", "NO_POSITIVE_RESPONSES_OBSERVED", "ADVANCE_POSITIVE_CONVERSATIONS", "INBOUND_COVERAGE_UNKNOWN", "UNKNOWN"]),
+  funnel_scope: z.literal("ENGINE_OUTBOUND_ONLY"),
+  inbound_coverage_status: z.enum(["COMPLETE", "UNKNOWN_INBOUND_COVERAGE", "UNKNOWN"]),
+  email_channel_approved: z.boolean(), email_grant_current: z.boolean(),
+  channels: z.array(z.object({
+    channel: z.string(),
+    companies: countOrUnknown,
+    recorded_conversations: countOrUnknown,
+    interested_companies: countOrUnknown,
+  })).optional(),
+})
+export type CommercialFunnel = z.infer<typeof commercialFunnelSchema>
 const poolItemSchema = z.object({
   account_id: z.string(),
   display_name: z.string(),
@@ -2259,6 +2283,8 @@ export const acquisitionApi = {
       `/cycles/${id(cycle)}/review`,
       z.object({ schemaVersion: version, review: cycleReviewSchema }),
     ),
+  commercialFunnel: (cycle: string) =>
+    request(`/cycles/${id(cycle)}/commercial-funnel`, z.object({ schemaVersion: version, funnel: commercialFunnelSchema })),
   cycleCommand: (
     commandId: string,
     body: Record<string, unknown>,

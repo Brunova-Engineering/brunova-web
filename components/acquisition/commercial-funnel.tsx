@@ -1,0 +1,474 @@
+"use client"
+
+import { useEffect, useState } from "react"
+import {
+  acquisitionApi as api,
+  AcquisitionError,
+  type CommercialFunnel,
+} from "@/lib/acquisition-api"
+import type { Locale } from "@/lib/i18n"
+
+function interval95(successes: number, trials: number) {
+  if (trials <= 0 || successes < 0 || successes > trials) return null
+  const p = successes / trials
+  const z = 1.96
+  const d = 1 + (z * z) / trials
+  const center = (p + (z * z) / (2 * trials)) / d
+  const margin =
+    (z * Math.sqrt((p * (1 - p)) / trials + (z * z) / (4 * trials * trials))) /
+    d
+  return [Math.max(0, center - margin), Math.min(1, center + margin)] as const
+}
+
+export function CommercialFunnel({
+  cycleId,
+  locale,
+  onNavigate,
+}: {
+  cycleId: string
+  locale: Locale
+  onNavigate: (tab: string) => void
+}) {
+  const es = locale === "es"
+  const [data, setData] = useState<CommercialFunnel | null>(null)
+  const [failed, setFailed] = useState(false)
+  const [unavailable, setUnavailable] = useState(false)
+  const [volume, setVolume] = useState("10")
+  const [assumption, setAssumption] = useState("0.1")
+  useEffect(() => {
+    let live = true
+    api
+      .commercialFunnel(cycleId)
+      .then(({ funnel }) => {
+        if (live) setData(funnel)
+      })
+      .catch((error: unknown) => {
+        if (!live) return
+        if (error instanceof AcquisitionError && error.status === 404)
+          setUnavailable(true)
+        else setFailed(true)
+      })
+    return () => {
+      live = false
+    }
+  }, [cycleId])
+
+  const pct = (value: number | null) =>
+    value === null || !Number.isFinite(value)
+      ? es
+        ? "Desconocido"
+        : "Unknown"
+      : new Intl.NumberFormat(es ? "es-MX" : "en-US", {
+          style: "percent",
+          maximumFractionDigits: 1,
+        }).format(value)
+  const count = (value: number | null, status: string) =>
+    status !== "OBSERVED" || value === null
+      ? es
+        ? "Desconocido"
+        : "Unknown"
+      : new Intl.NumberFormat(es ? "es-MX" : "en-US").format(value)
+  const action = data?.actionable_bottleneck
+  const actionTab =
+    !data || action === "UNKNOWN" || action === "OUTREACH_NOT_OBSERVED"
+      ? "SystemStatus"
+      : action === "ADVANCE_POSITIVE_CONVERSATIONS"
+        ? "Opportunities"
+        : "Outreach"
+  const actionTitle =
+    !data || action === "UNKNOWN"
+      ? es
+        ? "Verificar la medición del ciclo"
+        : "Verify cycle measurement"
+      : action === "OUTREACH_NOT_OBSERVED"
+        ? es
+          ? "Revisar autorización de contacto"
+          : "Review contact authorization"
+        : action === "INBOUND_COVERAGE_UNKNOWN"
+          ? es
+            ? "Verificar cobertura de respuestas"
+            : "Verify reply coverage"
+          : action === "NO_ATTRIBUTED_CONVERSATIONS"
+            ? es
+              ? "Revisar conversaciones atribuidas"
+              : "Review attributed conversations"
+            : action === "REPLY_INTERPRETATION_INCOMPLETE"
+              ? es
+                ? "Completar interpretación de respuestas"
+                : "Complete reply interpretation"
+              : action === "NO_POSITIVE_RESPONSES_OBSERVED"
+                ? es
+                  ? "Revisar respuestas recibidas"
+                  : "Review received replies"
+                : es
+                  ? "Avanzar conversaciones positivas"
+                  : "Advance positive conversations"
+  const actionHelp =
+    !data || action === "UNKNOWN"
+      ? es
+        ? "No hay evidencia suficiente para elegir una acción."
+        : "There is not enough evidence to select an action."
+      : action === "OUTREACH_NOT_OBSERVED"
+        ? es
+          ? "Confirma las autorizaciones vigentes en Controles del ciclo. El panel no inicia envíos."
+          : "Check current approvals in cycle controls. This panel does not initiate messages."
+        : action === "INBOUND_COVERAGE_UNKNOWN"
+          ? es
+            ? "La cobertura de entrada está incompleta; cero respuestas no puede interpretarse como ausencia de conversaciones. Revisa el registro de contacto."
+            : "Inbound coverage is incomplete; zero replies cannot be read as no conversations. Review the contact log."
+          : action === "NO_ATTRIBUTED_CONVERSATIONS"
+            ? es
+              ? "Verifica las respuestas vinculadas a intentos confirmados."
+              : "Check replies linked to confirmed attempts."
+            : action === "REPLY_INTERPRETATION_INCOMPLETE"
+              ? es
+                ? "Hay respuestas que requieren interpretación antes de evaluar intención."
+                : "Some replies need interpretation before intent can be assessed."
+              : action === "NO_POSITIVE_RESPONSES_OBSERVED"
+                ? es
+                  ? "Revisa las respuestas y sus interpretaciones registradas."
+                  : "Review replies and their recorded interpretations."
+                : es
+                  ? "Revisa las oportunidades antes de registrar el siguiente avance."
+                  : "Review opportunities before recording the next stage."
+
+  const n = Number(volume)
+  const p = Number(assumption)
+  const valid =
+    Number.isInteger(n) &&
+    n >= 1 &&
+    n <= 100 &&
+    Number.isFinite(p) &&
+    p > 0 &&
+    p <= 1
+  const probability = valid ? 1 - Math.pow(1 - p, n) : null
+  const interval =
+    data?.positive_responses_status === "OBSERVED" &&
+    data?.conversations_status === "OBSERVED" &&
+    data.conversations !== null &&
+    data.positive_responses !== null
+      ? interval95(data.positive_responses, data.conversations)
+      : null
+  const conversionObserved =
+    data?.positive_conversion_status === "OBSERVED" &&
+    data.positive_conversion !== null
+  const sparse =
+    !data ||
+    data.conversations_status !== "OBSERVED" ||
+    (data.conversations ?? 0) < 30
+
+  return (
+    <section
+      className="acq-panel acq-commercial-funnel"
+      aria-labelledby="commercial-funnel-title"
+    >
+      <div className="acq-section-heading">
+        <div>
+          <p className="acq-kicker">
+            {es ? "Vista comercial" : "Commercial view"}
+          </p>
+          <h2 id="commercial-funnel-title">
+            {es ? "Del contacto al resultado" : "From contact to outcome"}
+          </h2>
+        </div>
+        <span className="acq-funnel-scope">
+          {es ? "Sólo contacto saliente del motor" : "Engine outbound only"}
+        </span>
+      </div>
+      {unavailable ? (
+        <p role="status">
+          {es
+            ? "Este ciclo no tiene una medición comercial disponible; las etapas no se interpretan como cero."
+            : "This cycle has no commercial measurement available; its stages are not treated as zero."}
+        </p>
+      ) : failed ? (
+        <p role="alert">
+          {es
+            ? "No se pudo consultar el embudo comercial. Actualiza para volver a intentarlo."
+            : "The commercial funnel could not be loaded. Refresh to try again."}
+        </p>
+      ) : !data ? (
+        <p role="status">
+          {es
+            ? "Consultando resultados verificados…"
+            : "Loading verified results…"}
+        </p>
+      ) : (
+        <>
+          <div className="acq-commercial-stages">
+            <div>
+              <span>
+                {es
+                  ? "Prospectos únicos con envío aceptado por proveedor"
+                  : "Unique prospects with provider-accepted sends"}
+              </span>
+              <strong>
+                {count(data.contacted_unique_prospects, data.contacted_status)}
+              </strong>
+            </div>
+            <div>
+              <span>
+                {es
+                  ? "Respuestas registradas"
+                  : "Replies recorded in the Engine ledger"}
+              </span>
+              <strong>
+                {count(
+                  data.replies_observed,
+                  data.replies_evidence === "ENGINE_REPLY_LEDGER_OBSERVED"
+                    ? "OBSERVED"
+                    : "UNKNOWN",
+                )}
+              </strong>
+              <small>
+                {data.conversation_conversion !== null
+                  ? es
+                    ? "Tasa mínima observada (cobertura sin verificar)"
+                    : "Observed lower-bound rate (coverage unverified)"
+                  : es
+                    ? "Tasa del registro"
+                    : "Ledger rate"}
+                : {pct(data.conversation_conversion)}
+              </small>
+            </div>
+            <div>
+              <span>
+                {es ? "Interpretaciones positivas" : "Positive interpretations"}
+              </span>
+              <strong>
+                {count(data.positive_responses, data.positive_responses_status)}
+              </strong>
+              <small>
+                {es ? "Tasa positiva del registro" : "Positive ledger rate"}:{" "}
+                {pct(
+                  data.positive_conversion_status === "OBSERVED"
+                    ? data.positive_conversion
+                    : null,
+                )}
+              </small>
+            </div>
+            <div className="is-unavailable">
+              <span>
+                {es
+                  ? "Oportunidades calificadas / reservadas"
+                  : "Qualified / booked opportunities"}
+              </span>
+              <strong>{es ? "Sin medición" : "Not measured"}</strong>
+            </div>
+            <div className="is-unavailable">
+              <span>{es ? "Ganado" : "Won"}</span>
+              <strong>{es ? "Sin medición" : "Not measured"}</strong>
+            </div>
+            <div className="is-unavailable">
+              <span>{es ? "Cobrado" : "Collected"}</span>
+              <strong>{es ? "Sin medición" : "Not measured"}</strong>
+            </div>
+          </div>
+          {data.channels && data.channels.length > 0 && (
+            <div className="acq-funnel-channels">
+              <table>
+                <caption>
+                  {es
+                    ? "Actividad registrada por canal"
+                    : "Recorded activity by channel"}
+                </caption>
+                <thead>
+                  <tr>
+                    <th scope="col">{es ? "Canal" : "Channel"}</th>
+                    <th scope="col">{es ? "Empresas" : "Companies"}</th>
+                    <th scope="col">
+                      {es
+                        ? "Conversaciones registradas"
+                        : "Recorded conversations"}
+                    </th>
+                    <th scope="col">
+                      {es ? "Empresas interesadas" : "Interested companies"}
+                    </th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {data.channels.map((item) => (
+                    <tr key={item.channel}>
+                      <th scope="row">{item.channel.replaceAll("_", " ")}</th>
+                      <td>
+                        {count(
+                          item.companies,
+                          item.companies === null ? "UNKNOWN" : "OBSERVED",
+                        )}
+                      </td>
+                      <td>
+                        {count(
+                          item.recorded_conversations,
+                          item.recorded_conversations === null
+                            ? "UNKNOWN"
+                            : "OBSERVED",
+                        )}
+                      </td>
+                      <td>
+                        {count(
+                          item.interested_companies,
+                          item.interested_companies === null
+                            ? "UNKNOWN"
+                            : "OBSERVED",
+                        )}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+              <p className="acq-muted">
+                {es
+                  ? "Conteos descriptivos; la cobertura de respuestas no está verificada y las muestras pequeñas no permiten comparar canales."
+                  : "Descriptive counts; reply coverage is unverified and small samples do not support channel comparisons."}
+              </p>
+            </div>
+          )}
+          <p className="acq-muted">
+            {data.inbound_coverage_status === "UNKNOWN_INBOUND_COVERAGE"
+              ? es
+                ? "La cobertura de entrada no está verificada. La tasa de respuestas es un límite inferior observado en el registro del motor, no la tasa total de respuesta. Las etapas CRM posteriores no se presentan como ceros porque no hay atribución confiable."
+                : "Inbound coverage is unverified. The reply rate is an observed lower bound from the Engine ledger, not the full reply rate. Later CRM stages are not shown as zero because trustworthy attribution is unavailable."
+              : es
+                ? "Las etapas CRM posteriores no se presentan como ceros porque no hay atribución confiable."
+                : "Later CRM stages are not shown as zero because trustworthy attribution is unavailable."}
+          </p>
+          {conversionObserved && interval && (
+            <p className="acq-muted">
+              {sparse ? (es ? "Muestra pequeña: " : "Small sample: ") : ""}
+              {es
+                ? "Intervalo orientativo del 95% para la conversión positiva observada:"
+                : "Approximate 95% interval for observed positive conversion:"}{" "}
+              {pct(interval[0])}–{pct(interval[1])} ({data.conversations}{" "}
+              {es ? "conversaciones" : "conversations"})
+            </p>
+          )}
+          <div className="acq-funnel-next">
+            <div>
+              <p className="acq-kicker">
+                {es ? "Siguiente mejor acción" : "Next best action"}
+              </p>
+              <h3>{actionTitle}</h3>
+              <p>{actionHelp}</p>
+            </div>
+            <button onClick={() => onNavigate(actionTab)}>
+              {actionTab === "Opportunities"
+                ? es
+                  ? "Abrir oportunidades"
+                  : "Open opportunities"
+                : actionTab === "SystemStatus"
+                  ? es
+                    ? "Abrir controles"
+                    : "Open controls"
+                  : es
+                    ? "Abrir contacto"
+                    : "Open outreach"}
+            </button>
+          </div>
+          {data.email_channel_approved === false ||
+          data.email_grant_current === false ? (
+            <p className="acq-funnel-authority" role="note">
+              {es
+                ? "Falta al menos un requisito de permiso de correo. Revisa los controles del ciclo; estos permisos no equivalen a un envío habilitado."
+                : "At least one email permission prerequisite is missing. Review cycle controls; these permissions do not mean sending is enabled."}
+            </p>
+          ) : null}
+          <details className="acq-funnel-calculator">
+            <summary>
+              {es
+                ? "Explorar un escenario hipotético"
+                : "Explore a hypothetical scenario"}
+            </summary>
+            <p>
+              {es
+                ? "Calculadora matemática, no pronóstico. Elige una tasa supuesta; no usa ni representa una tasa real del ciclo."
+                : "A mathematical illustration, not a forecast. Choose an assumed rate; it does not use or represent a real cycle rate."}
+            </p>
+            <div className="acq-funnel-inputs">
+              <label>
+                {es ? "Contactos hipotéticos" : "Hypothetical contacts"}
+                <input
+                  type="number"
+                  min="1"
+                  max="100"
+                  step="1"
+                  value={volume}
+                  onChange={(e) => setVolume(e.target.value)}
+                  aria-describedby="funnel-volume-hint"
+                />
+              </label>
+              <label>
+                {es ? "Tasa supuesta por contacto" : "Assumed rate per contact"}
+                <select
+                  value={assumption}
+                  onChange={(e) => setAssumption(e.target.value)}
+                >
+                  <option value="0.05">5%</option>
+                  <option value="0.1">10%</option>
+                  <option value="0.2">20%</option>
+                </select>
+              </label>
+            </div>
+            <small id="funnel-volume-hint">
+              {es
+                ? "Ingresa un número entero de 1 a 100. Este escenario no autoriza ni recomienda contacto."
+                : "Enter a whole number from 1 to 100. This scenario does not authorize or recommend outreach."}
+            </small>
+            {valid ? (
+              <p aria-live="polite">
+                <strong>
+                  {es
+                    ? "Probabilidad hipotética de ≥1 resultado:"
+                    : "Hypothetical chance of ≥1 outcome:"}{" "}
+                  {pct(probability)}
+                </strong>
+                <br />
+                P(≥1) = 1 − (1 − p)<sup>n</sup> · p = {pct(p)}, n = {n}
+              </p>
+            ) : (
+              <p role="alert">
+                {es
+                  ? "Usa un volumen entero entre 1 y 100."
+                  : "Use a whole-number volume from 1 to 100."}
+              </p>
+            )}
+          </details>
+          <details className="acq-funnel-evidence">
+            <summary>
+              {es ? "Definiciones y evidencia" : "Definitions and evidence"}
+            </summary>
+            <p>
+              {es
+                ? "Contacto único = empresa con evento de envío aceptado por el proveedor. Esto no confirma entrega a bandeja. Conversación = empresa con respuesta atribuida a ese intento; positiva = empresa con interpretación positiva. Eventos aceptados por proveedor: "
+                : "Unique contact = company with a provider accepted send event. This does not confirm inbox delivery. Conversation = company with a reply attributed to that attempt; positive = company with a positive interpretation. Provider accepted send events: "}
+              {count(
+                data.provider_accepted_send_events,
+                data.delivery_evidence === "UNKNOWN" ? "UNKNOWN" : "OBSERVED",
+              )}
+              .
+            </p>
+            <p>
+              {es
+                ? "Respuestas observadas / interpretadas: "
+                : "Replies observed / interpreted: "}
+              {count(
+                data.replies_observed,
+                data.replies_evidence === "UNKNOWN" ? "UNKNOWN" : "OBSERVED",
+              )}
+              {" / "}
+              {count(
+                data.interpreted_replies,
+                data.replies_evidence === "UNKNOWN" ? "UNKNOWN" : "OBSERVED",
+              )}
+              .
+            </p>
+            <p>
+              {es
+                ? "Los datos de presencia y las confirmaciones humanas se excluyen de esta atribución."
+                : "Presence data and human attestations are excluded from this attribution."}
+            </p>
+          </details>
+        </>
+      )}
+    </section>
+  )
+}

@@ -2361,6 +2361,29 @@ body:has(.acq[data-authenticated="true"]) .back-to-top {
 .acq-tabs button { background:transparent; border-color:transparent; color:var(--workspace-muted); border-radius:12px; font-weight:600; }
 .acq-tabs button[aria-current], .acq-tabs button:hover:not(:disabled) { background:var(--workspace-selected); color:var(--workspace-ink); }
 .acq-panel, .acq-cards article, .acq-empty, .acq-contact-card { border-radius:20px; }
+
+.acq-commercial-funnel { margin: 1.25rem 0 2rem; }
+.acq-funnel-scope { color: var(--color-muted-foreground); font-size: .82rem; }
+.acq-commercial-stages { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .8rem; margin: 1.25rem 0; }
+.acq-commercial-stages > div { border: 1px solid var(--color-border); border-radius: var(--radius-sm); padding: 1rem; min-width: 0; }
+.acq-commercial-stages span, .acq-commercial-stages small { display: block; color: var(--color-muted-foreground); font-size: .82rem; }
+.acq-commercial-stages strong { display: block; margin: .45rem 0; font: 500 1.4rem var(--font-display); }
+.acq-commercial-stages .is-unavailable { background: color-mix(in srgb, var(--color-surface) 88%, var(--color-muted-foreground)); }
+.acq-funnel-next { display: flex; align-items: center; justify-content: space-between; gap: 1rem; border-left: 4px solid var(--color-accent); background: color-mix(in srgb, var(--color-accent) 8%, var(--color-surface)); padding: 1rem 1.2rem; margin: 1rem 0; }
+.acq-funnel-next h3 { margin: .25rem 0; }
+.acq-funnel-next p { margin: .25rem 0; }
+.acq-funnel-authority { border: 1px solid var(--color-border); border-radius: var(--radius-sm); padding: .8rem 1rem; }
+.acq-funnel-channels { overflow-x: auto; margin: 1.25rem 0; }
+.acq-funnel-channels table { width: 100%; border-collapse: collapse; text-align: left; }
+.acq-funnel-channels caption { text-align: left; font-weight: 600; padding: .6rem 0; }
+.acq-funnel-channels th, .acq-funnel-channels td { padding: .65rem .75rem; border-bottom: 1px solid var(--color-border); }
+.acq-funnel-calculator, .acq-funnel-evidence { border-top: 1px solid var(--color-border); padding: .8rem 0; }
+.acq-funnel-calculator summary, .acq-funnel-evidence summary { cursor: pointer; font-weight: 600; }
+.acq-funnel-inputs { display: flex; flex-wrap: wrap; gap: 1rem; align-items: end; margin: .8rem 0 .35rem; }
+.acq-funnel-inputs label { min-width: 12rem; }
+.acq-funnel-inputs input, .acq-funnel-inputs select { min-height: 44px; border: 1px solid var(--color-border); border-radius: var(--radius-sm); background: var(--color-surface); color: inherit; padding: .5rem .7rem; }
+@media (max-width: 760px) { .acq-commercial-stages { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 500px) { .acq-commercial-stages { grid-template-columns: 1fr; } .acq-funnel-next { align-items: stretch; flex-direction: column; } }
 .acq h2 { font-weight:650; }
 .acq input, .acq textarea, .acq select { border-radius:10px; }
 .acq-dialog { border-radius:24px; }
