@@ -1,5 +1,8 @@
 "use client"
 
+import Link from "next/link"
+import { ThemeControl } from "@/components/theme/theme-control"
+
 import { useCallback, useEffect, useRef, useState } from "react"
 import { CrmBoundarySection } from "./crm-boundary"
 import { CycleControlSection } from "./cycle-control"
@@ -321,6 +324,7 @@ export function AcquisitionPortal({
     >
       <header className="acq-heading">
         <div>
+          <Link className="workspace-back" href={localizedPath(locale, "/portal")}>← Portal Brunova</Link>
           <p className="acq-kicker">{t("Portal / Adquisición")}</p>
           <h1>{locale === "es" ? "Adquisición" : "Acquisition"}</h1>
           <p>
@@ -329,7 +333,9 @@ export function AcquisitionPortal({
               : "Brunova Acquisition Engine · Observe, review, and decide."}
           </p>
         </div>
-        <div className="acq-actions">
+        <div className="acq-header-tools">
+          <ThemeControl compact locale={locale} />
+          <div className="acq-actions">
           <button
             aria-current={tab === "SystemStatus" ? "page" : undefined}
             onClick={() => setTab("SystemStatus")}
@@ -364,6 +370,7 @@ export function AcquisitionPortal({
           >
             {t("Cerrar sesión")}
           </button>
+        </div>
         </div>
       </header>
       {error && (

@@ -1,6 +1,7 @@
 "use client"
 import { useCallback, useEffect, useRef, useState } from "react"
 import Link from "next/link"
+import { ThemeControl } from "@/components/theme/theme-control"
 import type { PortalSession } from "@/lib/acquisition-api"
 import "./panel.css"
 
@@ -226,6 +227,7 @@ export function BruniaPanel({ session }: { session: PortalSession }) {
           <p>Actividad, consumo y protecciones de la aplicación.</p>
         </div>
         <div className="brunia-ops__status">
+          <ThemeControl compact locale="es" />
           <span
             className={
               data?.policy.paused
@@ -421,10 +423,9 @@ export function BruniaPanel({ session }: { session: PortalSession }) {
                 <p>
                   {data.policy.credit_month} créditos al mes, máximo{" "}
                   {data.policy.credit_day} por día. Conversación o plan: 3 ·
-                  audio: 4 · retrato: 25. La voz combina conversación y audio.
+                  audio: 4. La voz combina conversación y audio.
                   Los fallos no descuentan créditos, aunque pueden generar gasto
-                  del proveedor. Hay un máximo adicional de{" "}
-                  {data.policy.image_month} retratos por mes. El presupuesto de
+                  del proveedor. La generación de avatares está retirada. El presupuesto de
                   protección por cuenta es{" "}
                   {money(data.policy.account_day_micro)} USD diarios y{" "}
                   {money(data.policy.account_month_micro)} USD mensuales. El uso

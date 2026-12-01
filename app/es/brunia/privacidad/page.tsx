@@ -13,7 +13,7 @@ const sections = [
   ],
   [
     "Inteligencia artificial con tu permiso",
-    "Cuando autorizas BrunIA, enviamos tus mensajes escritos o transcritos y el contexto de cuidados necesario a Google Cloud para generar respuestas. Para leer una respuesta en voz alta, enviamos ese texto a Google Cloud. Los saludos y algunas respuestas locales pueden usar la voz del dispositivo. Para generar un retrato enviamos solamente las fotos que seleccionas. Puedes retirar estos permisos en Perfil. No usamos estas funciones para publicidad ni seguimiento entre aplicaciones.",
+    "Cuando autorizas BrunIA, enviamos tus mensajes escritos o transcritos y el contexto de cuidados necesario a Google Cloud para generar respuestas. Para leer una respuesta en voz alta, enviamos ese texto a Google Cloud. Los saludos y algunas respuestas locales pueden usar la voz del dispositivo. Puedes retirar estos permisos en Perfil. No usamos estas funciones para publicidad ni seguimiento entre aplicaciones.",
   ],
   [
     "Lectura de documentos",
@@ -25,11 +25,11 @@ const sections = [
   ],
   [
     "Resultados temporales para evitar duplicados",
-    "Los resultados de IA, que pueden contener texto, audio o un retrato, se guardan cifrados temporalmente para que un reintento no genere otra llamada al proveedor. Se eliminan del sistema activo después de 24 horas mediante una limpieza periódica cada cinco minutos. No guardamos los mensajes de entrada en esta caché ni en los registros operativos. Las copias de seguridad protegidas rotan en aproximadamente ocho días.",
+    "Los resultados de IA, que pueden contener texto o audio, se guardan cifrados temporalmente para que un reintento no genere otra llamada al proveedor. Se eliminan del sistema activo después de 24 horas mediante una limpieza periódica cada cinco minutos. No guardamos los mensajes de entrada en esta caché ni en los registros operativos. Las copias de seguridad protegidas rotan en aproximadamente ocho días.",
   ],
   [
     "Cupos y pausas",
-    "Mi plan muestra los créditos de uso de IA, el cupo diario y mensual y la renovación. Son unidades de uso incluidas, no dinero, y no generan cobros adicionales. Conversación o plan: 3 créditos; audio: 4; retrato: 25. Una interacción de voz puede combinar conversación y audio. Las ráfagas repetidas pueden activar esperas progresivas de 1, 5 o 30 minutos. Una interrupción técnica o protección global de presupuesto puede pausar la IA. Los cuidados, recordatorios, historial, sincronización y las funciones locales siguen disponibles. Los fallos técnicos no descuentan créditos de uso, aunque pueden haber generado gasto del proveedor. Los cupos de las pruebas actuales se renuevan por día y mes UTC; cualquier oferta de pago debe mostrar lo incluido antes de contratar.",
+    "Mi plan muestra los créditos de uso de IA, el cupo diario y mensual y la renovación. Son unidades de uso incluidas, no dinero, y no generan cobros adicionales. Conversación o plan: 3 créditos; audio: 4. Una interacción de voz puede combinar conversación y audio. Las ráfagas repetidas pueden activar esperas progresivas de 1, 5 o 30 minutos. Una interrupción técnica o protección global de presupuesto puede pausar la IA. Los cuidados, recordatorios, historial, sincronización y las funciones locales siguen disponibles. Los fallos técnicos no descuentan créditos de uso, aunque pueden haber generado gasto del proveedor. Los cupos de las pruebas actuales se renuevan por día y mes UTC; cualquier oferta de pago debe mostrar lo incluido antes de contratar.",
   ],
   [
     "Control y eliminación",

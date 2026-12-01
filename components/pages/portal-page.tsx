@@ -1,6 +1,5 @@
 import "@/app/core-routes.css"
 import Link from "next/link"
-import Image from "next/image"
 import { Container } from "@/components/layout/container"
 import { RouteContext } from "@/components/layout/route-context"
 import { Heading } from "@/components/layout/section-heading"
@@ -124,12 +123,7 @@ export function PortalPageView({
                   href={localizedPath(locale, "/portal/brunia")}
                 >
                   <span className="portal-app-card__icon" aria-hidden="true">
-                    <Image
-                      src="/brunia/mark.svg"
-                      width={40}
-                      height={40}
-                      alt=""
-                    />
+                    <span className="portal-brunia-mark" />
                   </span>
                   <strong>Brunia</strong>
                   <span>

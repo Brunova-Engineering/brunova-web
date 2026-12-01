@@ -9,7 +9,7 @@ const themeOptions = [
   { value: "dark", label: "Dark" },
 ] as const
 
-export function ThemeControl({ compact = false }: { compact?: boolean }) {
+export function ThemeControl({ compact = false, locale = "en" }: { compact?: boolean; locale?: string }) {
   const { theme, setTheme } = useTheme()
   const controlId = useId()
   const mounted = useSyncExternalStore(
@@ -28,7 +28,7 @@ export function ThemeControl({ compact = false }: { compact?: boolean }) {
       data-state={mounted ? "ready" : "loading"}
       disabled={!mounted}
     >
-      <legend className="theme-control__legend">Theme</legend>
+      <legend className="theme-control__legend">{locale === "es" ? "Apariencia" : "Theme"}</legend>
       <div className="theme-control__options">
         {themeOptions.map((option) => (
           <label className="theme-control__option" key={option.value}>
@@ -39,7 +39,7 @@ export function ThemeControl({ compact = false }: { compact?: boolean }) {
               type="radio"
               value={option.value}
             />
-            <span>{option.label}</span>
+            <span>{locale === "es" ? ({ system: "Sistema", light: "Claro", dark: "Oscuro" })[option.value] : option.label}</span>
           </label>
         ))}
       </div>

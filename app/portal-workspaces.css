@@ -1,0 +1,41 @@
+/* Shared, theme-aware operations palette. next-themes resolves System on data-theme. */
+:root, [data-theme="light"] {
+  --workspace-bg:#f7f4e7;
+  --workspace-surface:#fffef9;
+  --workspace-ink:#143b37;
+  --workspace-muted:#596e69;
+  --workspace-border:#dce3d8;
+  --workspace-selected:#e6eddf;
+  --workspace-header:#143b37;
+  --workspace-accent:#22665a;
+}
+[data-theme="dark"] {
+  --workspace-bg:#0b191c;
+  --workspace-surface:#14282c;
+  --workspace-ink:#f7f4e7;
+  --workspace-muted:#b2c5bf;
+  --workspace-border:#344d4e;
+  --workspace-selected:#29453e;
+  --workspace-header:#143b37;
+  --workspace-accent:#b9dba8;
+}
+body:has(.presence, .acq[data-authenticated="true"], .brunia-ops) {
+  background:var(--workspace-bg);
+  color:var(--workspace-ink);
+}
+.presence, .acq, .acq-dialog {
+  --color-background:var(--workspace-bg);
+  --color-surface:var(--workspace-surface);
+  --color-surface-raised:var(--workspace-selected);
+  --color-foreground:var(--workspace-ink);
+  --color-muted-foreground:var(--workspace-muted);
+  --color-border:var(--workspace-border);
+  --color-muted:var(--workspace-selected);
+  --color-accent:var(--workspace-accent);
+  --color-accent-foreground:var(--workspace-bg);
+  --color-focus:var(--workspace-accent);
+  color:var(--workspace-ink);
+}
+.workspace-back { display:inline-block; color:#b9dba8; font-size:14px; margin-bottom:26px; text-decoration:none; }
+.workspace-back:hover { text-decoration:underline; }
+.workspace-back:focus-visible { outline:2px solid #b9dba8; outline-offset:5px; }

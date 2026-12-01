@@ -1,7 +1,7 @@
 .brunia-ops {
-  --ops-bg: #f7f4e7;
-  --ops-ink: #143b37;
-  --ops-muted: #596e69;
+  --ops-bg: var(--workspace-bg);
+  --ops-ink: var(--workspace-ink);
+  --ops-muted: var(--workspace-muted);
   max-width: 1320px;
   margin: 0 auto;
   padding: 48px 32px 100px;
@@ -14,7 +14,7 @@
   align-items: center;
   padding: 36px;
   border-radius: 28px;
-  background: #143b37;
+  background: var(--workspace-header);
   color: #f7f4e7;
 }
 .brunia-ops__header a {
@@ -59,7 +59,7 @@
   display: inline-block;
   border-radius: 99px;
   background: #d0e4ba;
-  color: #143b37;
+  color: var(--workspace-ink);
   font-size: 13px;
   padding: 8px 14px;
   font-weight: 650;
@@ -71,10 +71,10 @@
   cursor: pointer;
   min-height: 44px;
   padding: 10px 17px;
-  border: 1px solid #b3c8bd;
+  border: 1px solid var(--workspace-border);
   border-radius: 12px;
-  background: #fffef9;
-  color: #143b37;
+  background: var(--workspace-surface);
+  color: var(--workspace-ink);
   font: inherit;
   font-weight: 600;
   font-size: 14px;
@@ -101,8 +101,8 @@
   color: var(--ops-muted);
 }
 .brunia-ops__tabs button[aria-current="page"] {
-  background: #e6eddf;
-  color: #143b37;
+  background: var(--workspace-selected);
+  color: var(--workspace-ink);
 }
 .brunia-ops__metrics {
   display: grid;
@@ -112,8 +112,8 @@
 }
 .brunia-ops__metric,
 .brunia-ops__card {
-  background: #fffef9;
-  border: 1px solid #e1e6da;
+  background: var(--workspace-surface);
+  border: 1px solid var(--workspace-border);
   border-radius: 20px;
   padding: 26px;
 }
@@ -152,7 +152,7 @@
   color: var(--ops-muted);
 }
 .brunia-ops__limits strong {
-  color: #143b37;
+  color: var(--workspace-ink);
   font-size: 20px;
 }
 .brunia-ops button.brunia-ops__danger {
@@ -186,7 +186,7 @@
 .brunia-ops td,
 .brunia-ops th {
   padding: 17px 14px;
-  border-bottom: 1px solid #e4e9e0;
+  border-bottom: 1px solid var(--workspace-border);
   vertical-align: top;
 }
 .brunia-ops td:first-child,
@@ -216,9 +216,9 @@
 .brunia-ops input,
 .brunia-ops textarea {
   display: block;
-  background: #fff;
-  color: #143b37;
-  border: 1px solid #b7c7bb;
+  background: var(--workspace-surface);
+  color: var(--workspace-ink);
+  border: 1px solid var(--workspace-border);
   border-radius: 10px;
   padding: 12px;
   font: inherit;
@@ -246,7 +246,7 @@
   display: flex;
   gap: 17px;
   padding: 20px 0;
-  border-bottom: 1px solid #e4e9e0;
+  border-bottom: 1px solid var(--workspace-border);
 }
 .brunia-ops__events p {
   margin: 6px 0;
@@ -275,7 +275,7 @@
   padding: 24px;
 }
 .brunia-ops__modal {
-  background: #fffef9;
+  background: var(--workspace-surface);
   padding: 32px;
   border-radius: 24px;
   width: min(100%, 520px);
@@ -328,8 +328,8 @@
 
 /* Use the same focused workspace boundary as the other authenticated portal sections. */
 body:has(.brunia-ops) {
-  background: #f7f4e7;
-  color: #143b37;
+  background: var(--workspace-bg);
+  color: var(--workspace-ink);
 }
 body:has(.brunia-ops) .site-header,
 body:has(.brunia-ops) .site-footer,
@@ -344,3 +344,8 @@ body:has(.brunia-ops) .back-to-top {
 .brunia-ops h2 {
   font-weight: 650;
 }
+
+.brunia-ops__header { --color-muted-foreground:#c7d4ca; --color-foreground:#f7f4e7; }
+[data-theme="dark"] .brunia-ops__alert { background:#3a2d1d; color:#f4d6a6; border-color:#735735; }
+[data-theme="dark"] .brunia-ops button.brunia-ops__danger { background:#3d2324; color:#ffc4b4; border-color:#865048; }
+.brunia-ops__badge { color:#143b37; }

@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState, type FormEvent } from "react"
 import Link from "next/link"
+import { ThemeControl } from "@/components/theme/theme-control"
 import type { PortalSession } from "@/lib/acquisition-api"
 import type { Locale } from "@/lib/i18n"
 import { PresenceWorkPlan, type WorkPlan } from "./work-plan"
@@ -134,8 +135,8 @@ export function PresencePageView({ locale, session }: { locale: Locale; session:
   }
   return <main className="presence" id="main-content" lang={locale}>
     <div className="presence__shell">
-      <header className="presence__top"><Link href={es ? "/es/portal" : "/portal"}>← {es ? "Portal" : "Portal"}</Link><span>BRUNOVA / PRESENCIA</span><span>{session.actor.email}</span></header>
-      <section className="presence__hero"><div><p className="presence__eyebrow">PRESENCE ENGINE</p><h1>{es ? "Ideas que llegan a la gente." : "Ideas that reach people."}</h1><p>{es ? "Aquí decides qué investigar, revisas el contenido antes de publicarlo y ves qué conversaciones y resultados produjo." : "Choose what to research, review content before publishing, and see the conversations and results it generated."}</p></div><div className="presence__hero-stat"><strong>{dashboard?.awaitingReview ?? "—"}</strong><span>{es ? "textos esperando tu revisión" : "drafts waiting for review"}</span></div></section>
+      <div className="presence__masthead"><header className="presence__top"><Link href={es ? "/es/portal" : "/portal"}>← Portal Brunova</Link><span>BRUNOVA / PRESENCIA</span><div className="presence__identity"><span>{session.actor.email}</span><ThemeControl compact locale={locale} /></div></header>
+      <section className="presence__hero"><div><p className="presence__eyebrow">PRESENCE ENGINE</p><h1>{es ? "Ideas que llegan a la gente." : "Ideas that reach people."}</h1><p>{es ? "Aquí decides qué investigar, revisas el contenido antes de publicarlo y ves qué conversaciones y resultados produjo." : "Choose what to research, review content before publishing, and see the conversations and results it generated."}</p></div><div className="presence__hero-stat"><strong>{dashboard?.awaitingReview ?? "—"}</strong><span>{es ? "textos esperando tu revisión" : "drafts waiting for review"}</span></div></section></div>
       <nav className="presence__tabs" aria-label={es ? "Secciones de Presence Engine" : "Presence Engine sections"}>{nav.map(([key,label,count]) => <button key={key} type="button" className={tab===key ? "active" : ""} onClick={() => setTab(key)}>{label}{count !== null && <span>{count ?? "—"}</span>}</button>)}</nav>
       {error && <div className="presence__error" role="alert">{error} <button onClick={() => void load()}>{es ? "Reintentar" : "Retry"}</button></div>}
       {tab==="overview" && <div className="presence__grid">

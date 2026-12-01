@@ -3375,3 +3375,6 @@ body:has(.portal-page[data-authenticated="true"]) .back-to-top {
     transition-duration: var(--dur-reduced);
   }
 }
+
+.portal-brunia-mark { display:block; width:40px; height:40px; background:#165851; mask:url("/brunia/mark.svg") center / contain no-repeat; }
+[data-theme="dark"] .portal-brunia-mark { background:#f7f4e7; }
