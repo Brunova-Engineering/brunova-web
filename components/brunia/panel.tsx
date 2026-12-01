@@ -1099,7 +1099,15 @@ function EventsPanel({
               <strong>{names[e.kind] ?? e.kind}</strong>
               <small>
                 {e.email ??
-                  (e.account_id
+                  (e.account_id ||
+                  ![
+                    "admin_policy",
+                    "admin_pause",
+                    "admin_resume",
+                    "policy_calibration",
+                    "budget_cutoff",
+                    "budget_estimate_exceeded",
+                  ].includes(e.kind)
                     ? "Cuenta desvinculada"
                     : "Sistema · todas las cuentas")}
               </small>
