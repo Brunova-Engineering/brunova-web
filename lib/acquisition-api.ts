@@ -2288,6 +2288,18 @@ export const acquisitionApi = {
     ),
   commercialFunnel: (cycle: string) =>
     request(`/cycles/${id(cycle)}/commercial-funnel`, z.object({ schemaVersion: version, funnel: commercialFunnelSchema })),
+  commercialRevenueTraces: (cycle: string) => request(
+    `/commercial-revenue/traces?cycleId=${id(cycle)}`,
+    z.object({truncated:z.boolean(),items:z.array(z.object({
+      companyId:z.string(),companyName:z.string(),replyId:z.string(),intentId:z.string(),
+      channel:z.string(),receivedAt:z.string(),replyClassification:z.string().nullable(),interestSummary:z.string().nullable(),
+      qualifiedProviderCompanyId:z.string().nullable(),qualificationConfirmedAt:z.string().nullable(),
+      wonAttestationId:z.string().nullable(),wonAmount:z.string().nullable(),wonCurrency:z.string().nullable(),
+      wonEvidenceUrl:z.string().nullable(),wonEvidenceNote:z.string().nullable(),wonAttestedAt:z.string().nullable(),
+      collectedAmount:z.string().nullable(),collectionStage:z.string(),receiptRefs:z.array(z.string()),
+      receiptEvidenceUrls:z.array(z.string()),receiptAttestedAt:z.string().nullable(),
+    }))}),
+  ),
   cycleCommand: (
     commandId: string,
     body: Record<string, unknown>,

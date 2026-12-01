@@ -1,10 +1,12 @@
 "use client"
 
-import { useEffect, useState } from "react"
+import { useCallback, useEffect, useState } from "react"
+import type { FormEvent } from "react"
 import {
   acquisitionApi as api,
   AcquisitionError,
   type CommercialFunnel,
+  type PortalSession,
 } from "@/lib/acquisition-api"
 import type { Locale } from "@/lib/i18n"
 
@@ -23,10 +25,12 @@ function interval95(successes: number, trials: number) {
 export function CommercialFunnel({
   cycleId,
   locale,
+  session,
   onNavigate,
 }: {
   cycleId: string
   locale: Locale
+  session: PortalSession
   onNavigate: (tab: string) => void
 }) {
   const es = locale === "es"
@@ -35,6 +39,26 @@ export function CommercialFunnel({
   const [unavailable, setUnavailable] = useState(false)
   const [volume, setVolume] = useState("10")
   const [assumption, setAssumption] = useState("0.1")
+  const [traces, setTraces] = useState<Awaited<ReturnType<typeof api.commercialRevenueTraces>>["items"]>([])
+  const [traceProblem, setTraceProblem] = useState("")
+  const [traceBusy, setTraceBusy] = useState(false)
+  const canAttestRevenue = session.actor.capabilities.includes("MANAGE_CRM_BOUNDARY")
+  const collectionLabel = (stage: string) => stage === "NOT_COLLECTED"
+    ? (es ? "Sin cobro registrado" : "No receipt recorded")
+    : stage === "PARTIALLY_COLLECTED"
+      ? (es ? "Cobro parcial registrado" : "Partial collection recorded")
+      : stage === "COLLECTED"
+        ? (es ? "Cobrado" : "Collected")
+        : (es ? "Desconocido" : "Unknown")
+  const loadTraces = useCallback(async () => {
+    try {
+      const result = await api.commercialRevenueTraces(cycleId)
+      setTraces(result.items)
+      setTraceProblem("")
+    } catch {
+      setTraceProblem(es ? "No se pudo consultar el seguimiento por empresa." : "Company-level traces could not be loaded.")
+    }
+  }, [cycleId, es])
   useEffect(() => {
     let live = true
     api
@@ -52,6 +76,30 @@ export function CommercialFunnel({
       live = false
     }
   }, [cycleId])
+  useEffect(() => {
+    const timer = window.setTimeout(() => void loadTraces(), 0)
+    return () => window.clearTimeout(timer)
+  }, [loadTraces])
+
+  async function attest(e: FormEvent<HTMLFormElement>, path: string, ids: Record<string,string>) {
+    e.preventDefault()
+    if (traceBusy) return
+    setTraceBusy(true)
+    setTraceProblem("")
+    const form=e.currentTarget
+    const fields=Object.fromEntries(new FormData(form))
+    try {
+      const response=await fetch("/api/acquisition/v1/commercial-revenue/"+path,{
+        method:"POST",headers:{"content-type":"application/json","x-csrf-token":session.csrfToken},
+        body:JSON.stringify({...ids,...fields,commandId:crypto.randomUUID()}),
+      })
+      if(!response.ok){const result=await response.json().catch(()=>({}));throw Error(result.code||String(response.status))}
+      form.reset()
+      await loadTraces()
+    } catch(error) {
+      setTraceProblem(es?`No se guardó la constancia (${error instanceof Error?error.message:"error"}).`:`Attestation was not saved (${error instanceof Error?error.message:"error"}).`)
+    } finally {setTraceBusy(false)}
+  }
 
   const pct = (value: number | null) =>
     value === null || !Number.isFinite(value)
@@ -524,6 +572,52 @@ export function CommercialFunnel({
           </details>
         </>
       )}
+      <section className="acq-panel acq-commercial-traces" aria-labelledby="commercial-traces-title">
+        <h2 id="commercial-traces-title">{es ? "Seguimiento por empresa" : "Company-level follow-through"}</h2>
+        <p className="acq-muted">{es
+          ? "Conversaciones basadas en respuestas registradas. La calificación solo aparece cuando el mapeo de CRM está confirmado. Ventas y cobros se muestran únicamente con constancia humana y evidencia."
+          : "Conversations come from recorded replies. Qualification appears only when the CRM mapping is confirmed. Won deals and collections require a human attestation with evidence."}</p>
+        {traceProblem && <p role="alert">{traceProblem}</p>}
+        {traces.length===0 && !traceProblem && <p className="acq-muted">{es?"Aún no hay respuestas registradas para este ciclo.":"No recorded replies are available for this cycle yet."}</p>}
+        {traces.map((trace)=> <article className="acq-commercial-trace" key={`${trace.companyId}:${trace.replyId}`}>
+          <h3>{trace.companyName}</h3>
+          <p>{trace.channel} · {new Date(trace.receivedAt).toLocaleString(es?"es-MX":"en-US")}</p>
+          <p>{trace.interestSummary || (trace.replyClassification ? (es?`Respuesta: ${trace.replyClassification}`:`Reply: ${trace.replyClassification}`) : (es?"Respuesta registrada; clasificación pendiente":"Reply recorded; classification pending"))}</p>
+          <ol>
+            <li>{es?"Conversación":"Conversation"}: {trace.replyId}</li>
+            <li>{es?"Calificación CRM":"CRM qualification"}: {trace.qualifiedProviderCompanyId
+              ? (es?`Confirmada · empresa CRM ${trace.qualifiedProviderCompanyId}`:`Confirmed · CRM company ${trace.qualifiedProviderCompanyId}`)
+              : (es?"Desconocida; no hay mapeo de calificación confirmado":"Unknown; no confirmed qualification mapping")}</li>
+            <li>{es?"Venta ganada":"Won deal"}: {trace.wonAttestationId
+              ? `${trace.wonAmount} ${trace.wonCurrency} · ${es?"constancia humana":"human attestation"}`
+              : (es?"Sin constancia":"No attestation")}</li>
+            <li>{es?"Cobrado":"Collected"}: {trace.wonAttestationId
+              ? trace.collectionStage === "NOT_COLLECTED"
+                ? collectionLabel(trace.collectionStage)
+                : `${trace.collectedAmount} ${trace.wonCurrency} · ${collectionLabel(trace.collectionStage)}`
+              : (es?"Desconocido hasta confirmar una venta ganada":"Unknown until a won deal is attested")}</li>
+          </ol>
+          {trace.wonEvidenceUrl && <p><a href={trace.wonEvidenceUrl} target="_blank" rel="noreferrer">{es?"Evidencia de venta":"Won evidence"} ↗</a>{trace.wonEvidenceNote?` · ${trace.wonEvidenceNote}`:""}</p>}
+          {trace.receiptRefs.map((ref,index)=><p key={ref}>{es?"Comprobante":"Receipt"} {ref}{trace.receiptEvidenceUrls[index]&&<> · <a href={trace.receiptEvidenceUrls[index]} target="_blank" rel="noreferrer">{es?"Ver evidencia":"View evidence"} ↗</a></>}</p>)}
+          {canAttestRevenue && trace.qualifiedProviderCompanyId && !trace.wonAttestationId && <details><summary>{es?"Registrar venta ganada verificada":"Record verified won deal"}</summary>
+            <form onSubmit={(event)=>void attest(event,"confirmed-win",{cycleId,companyId:trace.companyId,replyId:trace.replyId})}>
+              <label>{es?"Importe confirmado":"Confirmed amount"}<input name="amount" type="number" min="0.01" step="0.01" required/></label>
+              <label>{es?"Moneda":"Currency"}<input name="currency" defaultValue="MXN" pattern="[A-Z]{3}" maxLength={3} required/></label>
+              <label>{es?"Enlace HTTPS a evidencia":"HTTPS evidence link"}<input name="evidenceUrl" type="url" pattern="https://.*" required/></label>
+              <label>{es?"Qué verificaste":"What you verified"}<textarea name="evidenceAttestation" minLength={10} maxLength={2000} required/></label>
+              <button disabled={traceBusy}>{es?"Guardar constancia":"Save attestation"}</button>
+            </form></details>}
+          {canAttestRevenue && trace.wonAttestationId && trace.collectionStage!=="COLLECTED" && <details><summary>{es?"Registrar comprobante de cobro":"Record collection receipt"}</summary>
+            <form onSubmit={(event)=>void attest(event,"verified-receipt",{wonAttestationId:trace.wonAttestationId!})}>
+              <label>{es?"Referencia única del comprobante":"Unique receipt reference"}<input name="receiptRef" maxLength={300} required/></label>
+              <label>{es?"Importe recibido":"Amount received"}<input name="amount" type="number" min="0.01" step="0.01" required/></label>
+              <label>{es?"Moneda":"Currency"}<input name="currency" value={trace.wonCurrency||""} readOnly required/></label>
+              <label>{es?"Enlace HTTPS al comprobante":"HTTPS receipt evidence link"}<input name="evidenceUrl" type="url" pattern="https://.*" required/></label>
+              <label>{es?"Qué verificaste":"What you verified"}<textarea name="evidenceAttestation" minLength={10} maxLength={2000} required/></label>
+              <button disabled={traceBusy}>{es?"Guardar cobro verificado":"Save verified collection"}</button>
+            </form></details>}
+        </article>)}
+      </section>
     </section>
   )
 }
