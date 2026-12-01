@@ -10,6 +10,7 @@ import { PolicySettings } from "./policy-settings"
 import { WorkHealthSummary } from "./work-health-summary"
 import { C6Preview } from "./c6-preview"
 import { ContactChannelPolicyControl } from "./contact-channel-policy-control"
+import { EmailWaveControl } from "./email-wave-control"
 import { ContactEffectGrantControl } from "./contact-effect-grant-control"
 import { ExecutiveSystemStatus } from "./executive-system-status"
 import { ActivationPreflight } from "./activation-preflight"
@@ -494,6 +495,9 @@ export function AcquisitionPortal({
         )}
         {tab === "SystemStatus" && cycleId && (
           <ContactChannelPolicyControl cycleId={cycleId} locale={locale} session={session} />
+        )}
+        {tab === "SystemStatus" && cycleId && (
+          <EmailWaveControl key={cycleId} cycleId={cycleId} locale={locale} session={session} />
         )}
         {tab === "SystemStatus" && cycleId && (
           <ContactEffectGrantControl cycleId={cycleId} locale={locale} session={session} />
