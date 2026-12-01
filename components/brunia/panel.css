@@ -325,3 +325,22 @@
     flex-wrap: wrap;
   }
 }
+
+/* Use the same focused workspace boundary as the other authenticated portal sections. */
+body:has(.brunia-ops) {
+  background: #f7f4e7;
+  color: #143b37;
+}
+body:has(.brunia-ops) .site-header,
+body:has(.brunia-ops) .site-footer,
+body:has(.brunia-ops) .site-utilities--shell,
+body:has(.brunia-ops) .back-to-top {
+  display: none;
+}
+.brunia-ops {
+  max-width: 1440px;
+}
+.brunia-ops h1,
+.brunia-ops h2 {
+  font-weight: 650;
+}

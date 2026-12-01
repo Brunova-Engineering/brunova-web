@@ -1,5 +1,5 @@
 "use client"
-import { useCallback, useEffect, useState } from "react"
+import { useCallback, useEffect, useRef, useState } from "react"
 import Link from "next/link"
 import type { PortalSession } from "@/lib/acquisition-api"
 import "./panel.css"
@@ -74,7 +74,7 @@ const money = (n: number) =>
   new Intl.NumberFormat("es-MX", {
     style: "currency",
     currency: "USD",
-    maximumFractionDigits: 2,
+    maximumFractionDigits: 4,
   }).format(n / 1_000_000)
 const when = (s: string | null) =>
   s
@@ -114,6 +114,41 @@ export function BruniaPanel({ session }: { session: PortalSession }) {
     paused?: boolean
     accountID?: string
   } | null>(null)
+  const dialog = useRef<HTMLElement>(null)
+  useEffect(() => {
+    if (!pending) return
+    const previous = document.activeElement as HTMLElement | null
+    const overflow = document.body.style.overflow
+    document.body.style.overflow = "hidden"
+    dialog.current?.querySelector("textarea")?.focus()
+    const handle = (event: KeyboardEvent) => {
+      if (event.key === "Escape" && !busy) {
+        event.preventDefault()
+        setPending(null)
+        setReason("")
+      }
+      if (event.key !== "Tab") return
+      const controls = dialog.current?.querySelectorAll<HTMLElement>(
+        "textarea,button:not([disabled])",
+      )
+      const first = controls?.[0],
+        last = controls?.[controls.length - 1]
+      if (event.shiftKey && document.activeElement === first) {
+        event.preventDefault()
+        last?.focus()
+      }
+      if (!event.shiftKey && document.activeElement === last) {
+        event.preventDefault()
+        first?.focus()
+      }
+    }
+    document.addEventListener("keydown", handle)
+    return () => {
+      document.removeEventListener("keydown", handle)
+      document.body.style.overflow = overflow
+      previous?.focus()
+    }
+  }, [pending, busy])
   const canManage = session.actor.capabilities.includes("MANAGE_BRUNIA")
   const load = useCallback(async () => {
     try {
@@ -185,7 +220,7 @@ export function BruniaPanel({ session }: { session: PortalSession }) {
         <div>
           <Link href="/es/portal">← Portal Brunova</Link>
           <p className="brunia-ops__eyebrow">BRUNIA · CENTRO DE OPERACIÓN</p>
-          <h1>Todo bajo cuidado.</h1>
+          <h1>Operación de Brunia</h1>
           <p>Actividad, consumo y protecciones de la aplicación.</p>
         </div>
         <div className="brunia-ops__status">
@@ -259,12 +294,12 @@ export function BruniaPanel({ session }: { session: PortalSession }) {
                 <Metric
                   label="Gasto protegido de hoy"
                   value={money(data.usage.day)}
-                  detail={`de ${money(data.policy.day_micro)} USD diarios`}
+                  detail={`de ${money(data.policy.day_micro)} diarios`}
                 />
                 <Metric
                   label="Gasto protegido del mes"
                   value={money(data.usage.month)}
-                  detail={`de ${money(data.policy.month_micro)} USD mensuales`}
+                  detail={`de ${money(data.policy.month_micro)} mensuales`}
                 />
                 <Metric
                   label="Solicitudes en curso"
@@ -578,6 +613,7 @@ export function BruniaPanel({ session }: { session: PortalSession }) {
       {pending && (
         <div className="brunia-ops__modal-backdrop">
           <section
+            ref={dialog}
             role="dialog"
             aria-modal="true"
             aria-labelledby="operation-title"
