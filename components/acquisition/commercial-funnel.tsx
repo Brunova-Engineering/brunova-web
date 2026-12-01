@@ -22,6 +22,15 @@ function interval95(successes: number, trials: number) {
   return [Math.max(0, center - margin), Math.min(1, center + margin)] as const
 }
 
+function httpsHostname(value: string) {
+  try {
+    const url = new URL(value)
+    return url.protocol === "https:" ? url.hostname : null
+  } catch {
+    return null
+  }
+}
+
 export function CommercialFunnel({
   cycleId,
   locale,
@@ -40,6 +49,7 @@ export function CommercialFunnel({
   const [volume, setVolume] = useState("10")
   const [assumption, setAssumption] = useState("0.1")
   const [traces, setTraces] = useState<Awaited<ReturnType<typeof api.commercialRevenueTraces>>["items"]>([])
+  const [tracesReady, setTracesReady] = useState(false)
   const [traceProblem, setTraceProblem] = useState("")
   const [traceBusy, setTraceBusy] = useState(false)
   const canAttestRevenue = session.actor.capabilities.includes("MANAGE_CRM_BOUNDARY")
@@ -54,8 +64,10 @@ export function CommercialFunnel({
     try {
       const result = await api.commercialRevenueTraces(cycleId)
       setTraces(result.items)
+      setTracesReady(true)
       setTraceProblem("")
     } catch {
+      setTracesReady(true)
       setTraceProblem(es ? "No se pudo consultar el seguimiento por empresa." : "Company-level traces could not be loaded.")
     }
   }, [cycleId, es])
@@ -116,6 +128,20 @@ export function CommercialFunnel({
         ? "Desconocido"
         : "Unknown"
       : new Intl.NumberFormat(es ? "es-MX" : "en-US").format(value)
+  const money=(value:number,currency:string)=>new Intl.NumberFormat(es?"es-MX":"en-US",{
+    style:"currency",currency,currencyDisplay:"code",maximumFractionDigits:2,
+  }).format(value)
+  const wonTotals:Record<string,number>={},collectedTotals:Record<string,number>={}
+  let wonCount=0
+  for(const trace of traces){
+    if(trace.wonAttestationId&&trace.wonCurrency&&trace.wonAmount){
+      wonCount++
+      wonTotals[trace.wonCurrency]=(wonTotals[trace.wonCurrency]??0)+Number(trace.wonAmount)
+    }
+    if(trace.wonAttestationId&&trace.wonCurrency&&Number(trace.collectedAmount)>0)
+      collectedTotals[trace.wonCurrency]=(collectedTotals[trace.wonCurrency]??0)+Number(trace.collectedAmount)
+  }
+  const moneyTotals=(totals:Record<string,number>)=>Object.entries(totals).map(([currency,amount])=>money(amount,currency)).join(" · ")
   const action =
     data?.inbound_coverage_status !== "COMPLETE"
       ? "INBOUND_COVERAGE_UNKNOWN"
@@ -323,11 +349,19 @@ export function CommercialFunnel({
             </div>
             <div className="is-unavailable">
               <span>{es ? "Ganado" : "Won"}</span>
-              <strong>{es ? "Sin medición" : "Not measured"}</strong>
+              <strong>{!tracesReady||traceProblem
+                ? (es?"Desconocido":"Unknown")
+                : wonCount>0
+                  ? `${wonCount} · ${moneyTotals(wonTotals)}`
+                  : (es?"Sin constancia de venta":"No won attestation recorded")}</strong>
             </div>
             <div className="is-unavailable">
               <span>{es ? "Cobrado" : "Collected"}</span>
-              <strong>{es ? "Sin medición" : "Not measured"}</strong>
+              <strong>{!tracesReady||traceProblem
+                ? (es?"Desconocido":"Unknown")
+                : Object.keys(collectedTotals).length>0
+                  ? moneyTotals(collectedTotals)
+                  : (es?"Sin cobro registrado":"No receipt recorded")}</strong>
             </div>
           </div>
           <p className="acq-funnel-intake">
@@ -581,16 +615,22 @@ export function CommercialFunnel({
         {traces.length===0 && !traceProblem && <p className="acq-muted">{es?"Aún no hay respuestas registradas para este ciclo.":"No recorded replies are available for this cycle yet."}</p>}
         {traces.map((trace)=> <article className="acq-commercial-trace" key={`${trace.companyId}:${trace.replyId}`}>
           <h3>{trace.companyName}</h3>
-          <p>{trace.channel} · {new Date(trace.receivedAt).toLocaleString(es?"es-MX":"en-US")}</p>
-          <p>{trace.interestSummary || (trace.replyClassification ? (es?`Respuesta: ${trace.replyClassification}`:`Reply: ${trace.replyClassification}`) : (es?"Respuesta registrada; clasificación pendiente":"Reply recorded; classification pending"))}</p>
+          <p>{trace.contactChannels.join(", ")} · {trace.outboundAttemptCount} {es?"intentos confirmados":"confirmed attempts"}
+            {trace.receivedAt ? ` · ${new Date(trace.receivedAt).toLocaleString(es?"es-MX":"en-US")}` : ` · ${es?"respuesta no observada; cobertura sin confirmar":"reply not observed; coverage unverified"}`}</p>
+          <p>{es?"Referencias de envío":"Send references"}: {[...trace.intentRefs,...trace.providerReceiptRefs].join(" · ")}</p>
+          {trace.contactEvidenceUrls.length>0 && <p>{es?"Evidencia de contacto":"Contact evidence"}: {trace.contactEvidenceUrls.map((url,index)=>{
+            const hostname=httpsHostname(url)
+            return hostname ? <span key={url}>{index>0?" · ":""}<a href={url} target="_blank" rel="noreferrer">{hostname} ↗</a></span> : null
+          })}</p>}
+          <p>{trace.interestSummary || (trace.replyClassification ? (es?`Respuesta: ${trace.replyClassification}`:`Reply: ${trace.replyClassification}`) : trace.replyId ? (es?"Respuesta registrada; clasificación pendiente":"Reply recorded; classification pending") : (es?"Desconocido; no hay respuesta en el registro del Engine":"Unknown; no reply in Engine ledger"))}</p>
           <ol>
-            <li>{es?"Conversación":"Conversation"}: {trace.replyId}</li>
+            <li>{es?"Conversación":"Conversation"}: {trace.replyId ?? (es?"Desconocido · sin respuesta registrada":"Unknown · no reply recorded")}</li>
             <li>{es?"Calificación CRM":"CRM qualification"}: {trace.qualifiedProviderCompanyId
               ? (es?`Confirmada · empresa CRM ${trace.qualifiedProviderCompanyId}`:`Confirmed · CRM company ${trace.qualifiedProviderCompanyId}`)
               : (es?"Desconocida; no hay mapeo de calificación confirmado":"Unknown; no confirmed qualification mapping")}</li>
             <li>{es?"Venta ganada":"Won deal"}: {trace.wonAttestationId
               ? `${trace.wonAmount} ${trace.wonCurrency} · ${es?"constancia humana":"human attestation"}`
-              : (es?"Sin constancia":"No attestation")}</li>
+              : (es?"Desconocido · sin constancia de venta":"Unknown · no won attestation")}</li>
             <li>{es?"Cobrado":"Collected"}: {trace.wonAttestationId
               ? trace.collectionStage === "NOT_COLLECTED"
                 ? collectionLabel(trace.collectionStage)
@@ -599,8 +639,8 @@ export function CommercialFunnel({
           </ol>
           {trace.wonEvidenceUrl && <p><a href={trace.wonEvidenceUrl} target="_blank" rel="noreferrer">{es?"Evidencia de venta":"Won evidence"} ↗</a>{trace.wonEvidenceNote?` · ${trace.wonEvidenceNote}`:""}</p>}
           {trace.receiptRefs.map((ref,index)=><p key={ref}>{es?"Comprobante":"Receipt"} {ref}{trace.receiptEvidenceUrls[index]&&<> · <a href={trace.receiptEvidenceUrls[index]} target="_blank" rel="noreferrer">{es?"Ver evidencia":"View evidence"} ↗</a></>}</p>)}
-          {canAttestRevenue && trace.qualifiedProviderCompanyId && !trace.wonAttestationId && <details><summary>{es?"Registrar venta ganada verificada":"Record verified won deal"}</summary>
-            <form onSubmit={(event)=>void attest(event,"confirmed-win",{cycleId,companyId:trace.companyId,replyId:trace.replyId})}>
+          {canAttestRevenue && trace.qualifiedProviderCompanyId && trace.replyId && !trace.wonAttestationId && <details><summary>{es?"Registrar venta ganada verificada":"Record verified won deal"}</summary>
+            <form onSubmit={(event)=>void attest(event,"confirmed-win",{cycleId,companyId:trace.companyId,replyId:trace.replyId!})}>
               <label>{es?"Importe confirmado":"Confirmed amount"}<input name="amount" type="number" min="0.01" step="0.01" required/></label>
               <label>{es?"Moneda":"Currency"}<input name="currency" defaultValue="MXN" pattern="[A-Z]{3}" maxLength={3} required/></label>
               <label>{es?"Enlace HTTPS a evidencia":"HTTPS evidence link"}<input name="evidenceUrl" type="url" pattern="https://.*" required/></label>

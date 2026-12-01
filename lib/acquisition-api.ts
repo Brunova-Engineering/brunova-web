@@ -2291,8 +2291,10 @@ export const acquisitionApi = {
   commercialRevenueTraces: (cycle: string) => request(
     `/commercial-revenue/traces?cycleId=${id(cycle)}`,
     z.object({truncated:z.boolean(),items:z.array(z.object({
-      companyId:z.string(),companyName:z.string(),replyId:z.string(),intentId:z.string(),
-      channel:z.string(),receivedAt:z.string(),replyClassification:z.string().nullable(),interestSummary:z.string().nullable(),
+      companyId:z.string(),companyName:z.string(),outboundAttemptCount:z.number(),contactChannels:z.array(z.string()),
+      intentRefs:z.array(z.string()),providerReceiptRefs:z.array(z.string()),contactEvidenceUrls:z.array(z.string()),
+      replyId:z.string().nullable(),intentId:z.string().nullable(),channel:z.string().nullable(),receivedAt:z.string().nullable(),
+      replyClassification:z.string().nullable(),interestSummary:z.string().nullable(),
       qualifiedProviderCompanyId:z.string().nullable(),qualificationConfirmedAt:z.string().nullable(),
       wonAttestationId:z.string().nullable(),wonAmount:z.string().nullable(),wonCurrency:z.string().nullable(),
       wonEvidenceUrl:z.string().nullable(),wonEvidenceNote:z.string().nullable(),wonAttestedAt:z.string().nullable(),
