@@ -17,6 +17,7 @@ export function PortalPageView({
 }) {
   const es = locale === "es"
   const acquisition = session?.actor.capabilities.includes("VIEW_ACQUISITION")
+  const brunia = session?.actor.capabilities.includes("VIEW_BRUNIA")
   const presence = session?.actor.capabilities.includes("VIEW_PRESENCE")
   return (
     <main
@@ -68,7 +69,7 @@ export function PortalPageView({
                 {es ? "Continuar con Google" : "Continue with Google"}
               </a>
             </>
-          ) : acquisition || presence ? (
+          ) : acquisition || presence || brunia ? (
             <div className="portal-app-links" aria-label={es ? "Elegir espacio de trabajo" : "Choose a workspace"}>
               {acquisition && <Link className="portal-app-card" aria-label={es ? "Adquisición" : "Acquisition"} href={localizedPath(locale, "/portal/acquisition")}>
                 <span className="portal-app-card__icon" aria-hidden="true">↗</span>
@@ -81,6 +82,11 @@ export function PortalPageView({
                 <strong>Presence Engine</strong>
                 <span>{es ? "Organiza ideas, revisa contenido y acompaña las conversaciones en redes." : "Organize ideas, review content and follow social conversations."}</span>
                 <span className="portal-app-card__action">{es ? "Abrir Presence Engine" : "Open Presence Engine"} →</span>
+              </Link>}
+              {brunia && <Link className="portal-app-card" aria-label="Brunia" href={localizedPath(locale, "/portal/brunia")}>
+                <span className="portal-app-card__icon" aria-hidden="true">♡</span>
+                <strong>Brunia</strong><span>{es ? "Supervisa usuarios, consumo de IA y protecciones de la aplicación." : "Monitor users, AI usage and application safeguards."}</span>
+                <span className="portal-app-card__action">{es ? "Abrir Brunia" : "Open Brunia"} →</span>
               </Link>}
             </div>
           ) : (
