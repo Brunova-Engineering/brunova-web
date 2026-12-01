@@ -21,7 +21,7 @@ const sections = [
   ],
   [
     "Protección de consumo y diagnóstico",
-    "Registramos identificadores de cuenta, función utilizada, fecha, resultado técnico, versión reportada de la app, última sincronización, duración, tokens o caracteres procesados y coste estimado. Estos datos permiten proteger el servicio frente al abuso, evitar gasto duplicado y diagnosticar fallos. El panel operativo no muestra conversaciones, documentos ni audio; su acceso está restringido a operadores autorizados. Los metadatos operativos se conservan hasta 90 días.",
+    "Registramos identificadores de cuenta, función utilizada, fecha, resultado técnico, un identificador aleatorio de instalación para distinguir dispositivos de sesiones, versión reportada de la app, última sincronización, duración, tokens o caracteres procesados y coste estimado. Estos datos permiten proteger el servicio frente al abuso, evitar gasto duplicado y diagnosticar fallos. El panel operativo no muestra conversaciones, documentos ni audio; su acceso está restringido a operadores autorizados. Los metadatos operativos se conservan hasta 90 días.",
   ],
   [
     "Resultados temporales para evitar duplicados",
@@ -29,7 +29,7 @@ const sections = [
   ],
   [
     "Cupos y pausas",
-    "Mi plan muestra los créditos de uso de IA, el cupo diario y mensual y la renovación. Son unidades de uso incluidas, no dinero, y no generan cobros adicionales. Conversación o plan: 3 créditos; audio: 4. Una interacción de voz puede combinar conversación y audio. Las ráfagas repetidas pueden activar esperas progresivas de 1, 5 o 30 minutos. Una interrupción técnica o protección global de presupuesto puede pausar la IA. Los cuidados, recordatorios, historial, sincronización y las funciones locales siguen disponibles. Los fallos técnicos no descuentan créditos de uso, aunque pueden haber generado gasto del proveedor. Los cupos de las pruebas actuales se renuevan por día y mes UTC; cualquier oferta de pago debe mostrar lo incluido antes de contratar.",
+    "Mi plan muestra los créditos de uso de IA, el cupo diario y mensual y la renovación. Son unidades de uso incluidas, no dinero, y no generan cobros adicionales. Conversación o plan: 3 créditos; audio: 4. Una interacción de voz puede combinar conversación y audio. Las ráfagas repetidas pueden activar esperas progresivas, por defecto de 1, 5 o 30 minutos. Una interrupción técnica o protección global de presupuesto puede pausar la IA. Los cuidados, recordatorios, historial, sincronización y las funciones locales siguen disponibles. Los fallos técnicos no descuentan créditos de uso, aunque pueden haber generado gasto del proveedor. Los cupos de las pruebas actuales se renuevan por día y mes UTC; cualquier oferta de pago debe mostrar lo incluido antes de contratar.",
   ],
   [
     "Control y eliminación",
