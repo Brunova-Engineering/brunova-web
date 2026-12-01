@@ -67,6 +67,56 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 describe("Brunia operations", () => {
+  it("suspends Plus with a visible reason and restores only access, without claiming Apple cancellation", async () => {
+    let suspended = false
+    const fetch = vi.fn(async (_url: string, init?: RequestInit) => {
+      if (init?.method === "POST") {
+        suspended = JSON.parse(String(init.body)).action === "suspend"
+        return new Response('{"ok":true}')
+      }
+      return new Response(
+        JSON.stringify({
+          ...snapshot,
+          accounts: snapshot.accounts.map((a) => ({
+            ...a,
+            suspended_at: suspended ? "2026-12-01T00:00:00Z" : null,
+            suspension_reason: suspended ? "Uso automatizado confirmado" : null,
+          })),
+        }),
+      )
+    })
+    vi.stubGlobal("fetch", fetch)
+    render(<BruniaPanel session={session} />)
+    await screen.findByText("Usuarios registrados")
+    fireEvent.click(screen.getByRole("button", { name: "Usuarios" }))
+    fireEvent.click(
+      screen.getByRole("button", { name: "Suspender acceso Plus" }),
+    )
+    const dialog = screen.getByRole("dialog")
+    expect(within(dialog).getByText(/Esto no cancela/)).toBeVisible()
+    fireEvent.change(within(dialog).getByRole("textbox"), {
+      target: { value: "Uso automatizado confirmado" },
+    })
+    fireEvent.click(
+      within(dialog).getByRole("button", { name: "Confirmar cambio" }),
+    )
+    await screen.findByText("Gratis · Plus suspendido")
+    expect(
+      fetch.mock.calls.some(
+        ([, init]) =>
+          init?.method === "POST" &&
+          JSON.parse(String(init.body)).action === "suspend",
+      ),
+    ).toBe(true)
+    fireEvent.click(
+      screen.getByRole("button", { name: "Revisar y restaurar acceso" }),
+    )
+    fireEvent.change(screen.getByRole("textbox"), {
+      target: { value: "Revisión completada" },
+    })
+    fireEvent.click(screen.getByRole("button", { name: "Confirmar cambio" }))
+    await screen.findByRole("button", { name: "Suspender acceso Plus" })
+  })
   it("shows actual metadata, filters accounts and keeps missing activity honest", async () => {
     vi.stubGlobal(
       "fetch",

@@ -8,6 +8,8 @@ import "./panel.css"
 type Account = {
   id: string
   email: string
+  suspended_at?: string | null
+  suspension_reason?: string | null
   entitlement: string
   expires_at: string | null
   cooldown_until: string | null
@@ -112,6 +114,9 @@ const names: Record<string, string> = {
   admin_pause: "IA pausada",
   admin_resume: "IA reactivada",
   admin_release: "Espera levantada",
+  admin_suspend: "Acceso Plus suspendido",
+  admin_restore: "Suspensión de Plus retirada",
+  plus_suspended: "Plus suspendido por políticas de uso",
   trial_granted: "Prueba autorizada",
   apple_verified: "Suscripción verificada",
 }
@@ -123,7 +128,7 @@ export function BruniaPanel({ session }: { session: PortalSession }) {
     [query, setQuery] = useState(""),
     [reason, setReason] = useState("")
   const [pending, setPending] = useState<{
-    action: "pause" | "release" | "policy"
+    action: "pause" | "release" | "policy" | "suspend" | "restore"
     expectedVersion?: number
     paused?: boolean
     accountID?: string
@@ -554,11 +559,13 @@ export function BruniaPanel({ session }: { session: PortalSession }) {
                           <small>{a.id}</small>
                         </td>
                         <td>
-                          {a.entitlement === "trial"
-                            ? "Prueba"
-                            : a.entitlement === "apple"
-                              ? "Apple"
-                              : "Gratis"}
+                          {a.suspended_at
+                            ? "Gratis · Plus suspendido"
+                            : a.entitlement === "trial"
+                              ? "Prueba"
+                              : a.entitlement === "apple"
+                                ? "Apple"
+                                : "Gratis"}
                           <small>
                             {a.expires_at
                               ? `Hasta ${when(a.expires_at)}`
@@ -587,6 +594,29 @@ export function BruniaPanel({ session }: { session: PortalSession }) {
                           <small>{a.requests_day} solicitudes hoy</small>
                         </td>
                         <td>
+                          {a.suspended_at && (
+                            <>
+                              <strong>Plus suspendido</strong>
+                              <small>{a.suspension_reason}</small>
+                            </>
+                          )}
+                          {canManage && (
+                            <button
+                              onClick={() => {
+                                setReason("")
+                                setPending({
+                                  action: a.suspended_at
+                                    ? "restore"
+                                    : "suspend",
+                                  accountID: a.id,
+                                })
+                              }}
+                            >
+                              {a.suspended_at
+                                ? "Revisar y restaurar acceso"
+                                : "Suspender acceso Plus"}
+                            </button>
+                          )}
                           {a.cooldown_until &&
                           new Date(a.cooldown_until) > new Date() ? (
                             <>
@@ -707,16 +737,32 @@ export function BruniaPanel({ session }: { session: PortalSession }) {
             <h2 id="operation-title">
               {pending.action === "policy"
                 ? "Configurar protecciones"
-                : pending.action === "release"
-                  ? "Levantar espera de la cuenta"
-                  : pending.paused
-                    ? "Pausar la IA de Brunia"
-                    : "Reactivar la IA de Brunia"}
+                : pending.action === "suspend"
+                  ? "Suspender acceso Plus"
+                  : pending.action === "restore"
+                    ? "Retirar suspensión de Plus"
+                    : pending.action === "release"
+                      ? "Levantar espera de la cuenta"
+                      : pending.paused
+                        ? "Pausar la IA de Brunia"
+                        : "Reactivar la IA de Brunia"}
             </h2>
             <p>
               La decisión quedará registrada con tu identidad. Los cuidados y
               datos siguen disponibles.
             </p>
+            {(pending.action === "suspend" || pending.action === "restore") && (
+              <p>
+                {pending.action === "suspend"
+                  ? "La cuenta pasará automáticamente a las funciones Gratis. El motivo se mostrará en la app al conectarse. Conserva mascotas, historial y sincronización."
+                  : "Se quitará la restricción. Solo recuperará Plus si su prueba o suscripción sigue vigente; no se concede ni se extiende un plan."}{" "}
+                <strong>
+                  Esto no cancela la suscripción ni los cobros de Apple.
+                </strong>{" "}
+                Revisa el caso y la facturación antes de confirmar. La persona
+                podrá solicitar revisión desde la app.
+              </p>
+            )}
             {pending.action === "policy" && (
               <>
                 <p>
@@ -772,7 +818,9 @@ export function BruniaPanel({ session }: { session: PortalSession }) {
               </>
             )}
             <label>
-              Motivo
+              {pending.action === "suspend"
+                ? "Motivo visible para el usuario"
+                : "Motivo"}
               <textarea
                 autoFocus
                 value={reason}
@@ -1076,6 +1124,8 @@ function EventsPanel({
                 "admin_pause",
                 "admin_resume",
                 "admin_release",
+                "admin_suspend",
+                "admin_restore",
                 "trial_granted",
                 "apple_verified",
               ].map((k) => (
