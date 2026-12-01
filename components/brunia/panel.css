@@ -445,3 +445,13 @@ body:has(.brunia-ops) .back-to-top {
     width: 100%;
   }
 }
+
+.brunia-ops .brunia-ops__close {
+  float: right;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  margin: -8px -8px 12px 16px;
+  font-size: 26px;
+  line-height: 1;
+}

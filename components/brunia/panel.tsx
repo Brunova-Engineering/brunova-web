@@ -395,7 +395,9 @@ export function BruniaPanel({ session }: { session: PortalSession }) {
                   </span>
                   <span>
                     <strong>{data.policy.account_concurrency}</strong>{" "}
-                    solicitudes simultáneas por cuenta
+                    {data.policy.account_concurrency === 1
+                      ? "solicitud simultánea por cuenta"
+                      : "solicitudes simultáneas por cuenta"}
                     <small>
                       Hasta {data.policy.global_concurrency} globales
                     </small>
@@ -628,7 +630,7 @@ export function BruniaPanel({ session }: { session: PortalSession }) {
                 accounts={data.accounts}
                 revision={data.generatedAt}
               />
-              <h2>Últimas solicitudes de IA</h2>
+              <h2>Últimas solicitudes de IA · todas las cuentas</h2>
               <p>
                 Identificadores y métricas técnicas, sin contenido personal. Las
                 cuentas eliminadas se muestran desvinculadas.
@@ -691,6 +693,17 @@ export function BruniaPanel({ session }: { session: PortalSession }) {
             className="brunia-ops__modal"
           >
             {error && <p role="alert">{error}</p>}
+            <button
+              className="brunia-ops__close"
+              aria-label="Cerrar configuración"
+              disabled={busy}
+              onClick={() => {
+                setPending(null)
+                setReason("")
+              }}
+            >
+              ×
+            </button>
             <h2 id="operation-title">
               {pending.action === "policy"
                 ? "Configurar protecciones"
