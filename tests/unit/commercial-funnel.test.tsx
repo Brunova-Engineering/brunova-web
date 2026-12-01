@@ -1,9 +1,13 @@
-import { afterEach, expect, it, vi } from "vitest"
+import { afterEach, beforeEach, expect, it, vi } from "vitest"
 import { fireEvent, render, screen, waitFor } from "@testing-library/react"
 import { CommercialFunnel } from "@/components/acquisition/commercial-funnel"
 import { acquisitionApi as api } from "@/lib/acquisition-api"
 
 afterEach(() => vi.restoreAllMocks())
+beforeEach(() => {
+  vi.spyOn(api,"commercialRevenueTraces").mockResolvedValue({truncated:false,items:[]})
+})
+const session = {authenticated:true as const,actor:{email:"viewer@brunova.mx",capabilities:["VIEW_ACQUISITION"]},csrfToken:"csrf",expiresAt:"2030-01-01T00:00:00Z"}
 
 const observedFunnel = {
   cycle_id: "cycle-1",
@@ -39,7 +43,7 @@ it("shows sparse observed stages, unknown downstream outcomes, and routes its ne
   })
   const navigate = vi.fn()
   render(
-    <CommercialFunnel cycleId="cycle-1" locale="en" onNavigate={navigate} />,
+    <CommercialFunnel cycleId="cycle-1" locale="en" session={session} onNavigate={navigate} />,
   )
   expect(await screen.findByText("1")).toBeVisible()
   expect(
@@ -73,7 +77,7 @@ it("keeps unknown counts distinct from observed zero and validates hypothetical 
     },
   })
   render(
-    <CommercialFunnel cycleId="cycle-1" locale="es" onNavigate={vi.fn()} />,
+    <CommercialFunnel cycleId="cycle-1" locale="es" session={session} onNavigate={vi.fn()} />,
   )
   expect(await screen.findAllByText("Desconocido")).toHaveLength(2)
   expect(screen.getByText("Verificar cobertura de respuestas")).toBeVisible()
@@ -99,7 +103,7 @@ it("routes an empty draft queue to exploration and models one thousand prospects
   })
   const navigate = vi.fn()
   render(
-    <CommercialFunnel cycleId="cycle-1" locale="en" onNavigate={navigate} />,
+    <CommercialFunnel cycleId="cycle-1" locale="en" session={session} onNavigate={navigate} />,
   )
   fireEvent.click(
     await screen.findByRole("button", { name: "Open exploration" }),
@@ -112,4 +116,32 @@ it("routes an empty draft queue to exploration and models one thousand prospects
     target: { value: "0.001" },
   })
   expect(screen.getByText(/Hypothetical chance/)).toHaveTextContent("63.2%")
+})
+
+it("shows company reply, confirmed qualification mapping, and attested revenue stages",async()=>{
+  vi.spyOn(api,"commercialRevenueTraces").mockResolvedValue({truncated:false,items:[{
+    companyId:"company-1",companyName:"Fixture Foods",replyId:"reply-7",intentId:"intent-2",channel:"EMAIL",
+    receivedAt:"2026-11-30T12:00:00.000Z",replyClassification:"POSITIVE",interestSummary:"Requested a buyer discussion.",
+    qualifiedProviderCompanyId:"98765",qualificationConfirmedAt:"2026-11-30T13:00:00.000Z",
+    wonAttestationId:null,wonAmount:null,wonCurrency:null,wonEvidenceUrl:null,wonEvidenceNote:null,wonAttestedAt:null,
+    collectedAmount:null,collectionStage:"UNKNOWN",receiptRefs:[],receiptEvidenceUrls:[],receiptAttestedAt:null,
+  }]})
+  vi.spyOn(api,"commercialFunnel").mockResolvedValue({schemaVersion:"1",funnel:observedFunnel})
+  const operatorSession={...session,actor:{...session.actor,capabilities:["VIEW_ACQUISITION","MANAGE_CRM_BOUNDARY"]}}
+  render(<CommercialFunnel cycleId="cycle-1" locale="en" session={operatorSession} onNavigate={vi.fn()}/>)
+  expect(await screen.findByRole("heading",{name:"Fixture Foods"})).toBeVisible()
+  expect(screen.getByText(/Confirmed · CRM company 98765/)).toBeVisible()
+  expect(screen.getByText(/No attestation/)).toBeVisible()
+  fireEvent.click(screen.getByText("Record verified won deal"))
+  expect(screen.getByLabelText("Confirmed amount")).toBeVisible()
+  const fetchMock=vi.spyOn(global,"fetch").mockResolvedValue({ok:true} as Response)
+  fireEvent.change(screen.getByLabelText("Confirmed amount"),{target:{value:"1500"}})
+  fireEvent.change(screen.getByLabelText("HTTPS evidence link"),{target:{value:"https://evidence.example/contract"}})
+  fireEvent.change(screen.getByLabelText("What you verified"),{target:{value:"Reviewed the signed agreement and confirmed the won status."}})
+  fireEvent.click(screen.getByRole("button",{name:"Save attestation"}))
+  await waitFor(()=>expect(fetchMock).toHaveBeenCalled())
+  const [url,request]=fetchMock.mock.calls[0]!
+  expect(url).toBe("/api/acquisition/v1/commercial-revenue/confirmed-win")
+  const payload=JSON.parse(String(request?.body))
+  expect(payload).toMatchObject({cycleId:"cycle-1",companyId:"company-1",replyId:"reply-7",amount:"1500",currency:"MXN"})
 })

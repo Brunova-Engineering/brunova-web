@@ -532,6 +532,7 @@ export function AcquisitionPortal({
             key={`commercial-funnel:${cycleId}`}
             cycleId={cycleId}
             locale={locale}
+            session={session}
             onNavigate={setTab}
           />
         )}
