@@ -24,9 +24,11 @@ const observedFunnel = {
   delivery_evidence: "PROVIDER_ACCEPTED_NOT_INBOX_DELIVERY" as const,
   actionable_bottleneck: "ADVANCE_POSITIVE_CONVERSATIONS" as const,
   funnel_scope: "ENGINE_OUTBOUND_ONLY" as const,
-  inbound_coverage_status: "UNKNOWN_INBOUND_COVERAGE" as const,
+  inbound_coverage_status: "COMPLETE" as const,
   email_channel_approved: false,
   email_grant_current: false,
+  new_email_companies: 1,
+  new_email_drafts: 0,
 }
 
 it("shows sparse observed stages, unknown downstream outcomes, and routes its next action", async () => {
@@ -47,6 +49,8 @@ it("shows sparse observed stages, unknown downstream outcomes, and routes its ne
   expect(screen.getByText(/permission prerequisite is missing/i)).toBeVisible()
   fireEvent.click(screen.getByRole("button", { name: "Open opportunities" }))
   expect(navigate).toHaveBeenCalledWith("Opportunities")
+  fireEvent.click(screen.getByRole("button", { name: "Review intake" }))
+  expect(navigate).toHaveBeenCalledWith("Exploration")
 })
 
 it("keeps unknown counts distinct from observed zero and validates hypothetical volume", async () => {
@@ -60,6 +64,7 @@ it("keeps unknown counts distinct from observed zero and validates hypothetical 
       positive_responses_status: "UNKNOWN",
       positive_conversion: null,
       positive_conversion_status: "UNKNOWN",
+      inbound_coverage_status: "UNKNOWN_INBOUND_COVERAGE",
       actionable_bottleneck: "UNKNOWN",
     },
   })
@@ -67,6 +72,7 @@ it("keeps unknown counts distinct from observed zero and validates hypothetical 
     <CommercialFunnel cycleId="cycle-1" locale="es" onNavigate={vi.fn()} />,
   )
   expect(await screen.findAllByText("Desconocido")).toHaveLength(2)
+  expect(screen.getByText("Verificar cobertura de respuestas")).toBeVisible()
   fireEvent.click(screen.getByText("Explorar un escenario hipotético"))
   const volume = screen.getByLabelText("Contactos hipotéticos")
   fireEvent.change(volume, { target: { value: "0" } })

@@ -315,8 +315,10 @@ const commercialFunnelSchema = z.object({
   delivery_evidence: z.enum(["PROVIDER_ACCEPTED_NOT_INBOX_DELIVERY", "UNKNOWN"]),
   actionable_bottleneck: z.enum(["OUTREACH_NOT_OBSERVED", "NO_ATTRIBUTED_CONVERSATIONS", "REPLY_INTERPRETATION_INCOMPLETE", "NO_POSITIVE_RESPONSES_OBSERVED", "ADVANCE_POSITIVE_CONVERSATIONS", "INBOUND_COVERAGE_UNKNOWN", "UNKNOWN"]),
   funnel_scope: z.literal("ENGINE_OUTBOUND_ONLY"),
-  inbound_coverage_status: z.enum(["COMPLETE", "UNKNOWN_INBOUND_COVERAGE", "UNKNOWN"]),
-  email_channel_approved: z.boolean(), email_grant_current: z.boolean(),
+  inbound_coverage_status: z.enum(["COMPLETE", "UNKNOWN_INBOUND_COVERAGE", "UNKNOWN"]).optional(),
+  email_channel_approved: z.boolean().optional(), email_grant_current: z.boolean().optional(),
+  new_email_companies: countOrUnknown.optional(),
+  new_email_drafts: countOrUnknown.optional(),
   channels: z.array(z.object({
     channel: z.string(),
     companies: countOrUnknown,

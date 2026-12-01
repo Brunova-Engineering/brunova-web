@@ -2373,6 +2373,7 @@ body:has(.acq[data-authenticated="true"]) .back-to-top {
 .acq-funnel-next h3 { margin: .25rem 0; }
 .acq-funnel-next p { margin: .25rem 0; }
 .acq-funnel-authority { border: 1px solid var(--color-border); border-radius: var(--radius-sm); padding: .8rem 1rem; }
+.acq-funnel-intake { display: flex; flex-wrap: wrap; align-items: center; gap: .3rem; }
 .acq-funnel-channels { overflow-x: auto; margin: 1.25rem 0; }
 .acq-funnel-channels table { width: 100%; border-collapse: collapse; text-align: left; }
 .acq-funnel-channels caption { text-align: left; font-weight: 600; padding: .6rem 0; }

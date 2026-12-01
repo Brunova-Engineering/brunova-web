@@ -62,13 +62,16 @@ export function CommercialFunnel({
           style: "percent",
           maximumFractionDigits: 1,
         }).format(value)
-  const count = (value: number | null, status: string) =>
-    status !== "OBSERVED" || value === null
+  const count = (value: number | null | undefined, status: string) =>
+    status !== "OBSERVED" || value == null
       ? es
         ? "Desconocido"
         : "Unknown"
       : new Intl.NumberFormat(es ? "es-MX" : "en-US").format(value)
-  const action = data?.actionable_bottleneck
+  const action =
+    data?.inbound_coverage_status !== "COMPLETE"
+      ? "INBOUND_COVERAGE_UNKNOWN"
+      : data.actionable_bottleneck
   const actionTab =
     !data || action === "UNKNOWN" || action === "OUTREACH_NOT_OBSERVED"
       ? "SystemStatus"
@@ -264,6 +267,26 @@ export function CommercialFunnel({
               <strong>{es ? "Sin medición" : "Not measured"}</strong>
             </div>
           </div>
+          <p className="acq-funnel-intake">
+            <strong>{es ? "Ingreso de contacto" : "Contact intake"}</strong>:{" "}
+            {count(
+              data.new_email_companies,
+              data.new_email_companies === null ? "UNKNOWN" : "OBSERVED",
+            )}{" "}
+            {es
+              ? "empresas nuevas con correo registrado;"
+              : "new companies with email on record;"}{" "}
+            {count(
+              data.new_email_drafts,
+              data.new_email_drafts === null ? "UNKNOWN" : "OBSERVED",
+            )}{" "}
+            {es
+              ? "con borrador de correo vigente para la etapa seleccionada."
+              : "with a current email draft for the selected stage."}{" "}
+            <button type="button" onClick={() => onNavigate("Exploration")}>
+              {es ? "Revisar ingreso" : "Review intake"}
+            </button>
+          </p>
           {data.channels && data.channels.length > 0 && (
             <div className="acq-funnel-channels">
               <table>
@@ -324,7 +347,7 @@ export function CommercialFunnel({
             </div>
           )}
           <p className="acq-muted">
-            {data.inbound_coverage_status === "UNKNOWN_INBOUND_COVERAGE"
+            {data.inbound_coverage_status !== "COMPLETE"
               ? es
                 ? "La cobertura de entrada no está verificada. La tasa de respuestas es un límite inferior observado en el registro del motor, no la tasa total de respuesta. Las etapas CRM posteriores no se presentan como ceros porque no hay atribución confiable."
                 : "Inbound coverage is unverified. The reply rate is an observed lower bound from the Engine ledger, not the full reply rate. Later CRM stages are not shown as zero because trustworthy attribution is unavailable."
@@ -364,12 +387,17 @@ export function CommercialFunnel({
                     : "Open outreach"}
             </button>
           </div>
-          {data.email_channel_approved === false ||
-          data.email_grant_current === false ? (
+          {data.email_channel_approved !== true ||
+          data.email_grant_current !== true ? (
             <p className="acq-funnel-authority" role="note">
-              {es
-                ? "Falta al menos un requisito de permiso de correo. Revisa los controles del ciclo; estos permisos no equivalen a un envío habilitado."
-                : "At least one email permission prerequisite is missing. Review cycle controls; these permissions do not mean sending is enabled."}
+              {data.email_channel_approved === false ||
+              data.email_grant_current === false
+                ? es
+                  ? "Falta al menos un requisito de permiso de correo. Revisa los controles del ciclo; estos permisos no equivalen a un envío habilitado."
+                  : "At least one email permission prerequisite is missing. Review cycle controls; these permissions do not mean sending is enabled."
+                : es
+                  ? "No se pudo verificar el estado de permisos de correo. Revisa los controles del ciclo; los permisos no equivalen a un envío habilitado."
+                  : "Email permission status could not be verified. Review cycle controls; permissions do not mean sending is enabled."}
             </p>
           ) : null}
           <details className="acq-funnel-calculator">
