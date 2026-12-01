@@ -84,6 +84,8 @@ const when = (s: string | null) =>
       })
     : "Sin actividad registrada"
 const names: Record<string, string> = {
+  budget_estimate_exceeded: "Diferencia de coste detectada",
+  policy_calibration: "Presupuesto de protección actualizado",
   completed: "Completada",
   reserved: "En curso",
   failed: "Fallida",
@@ -361,10 +363,10 @@ export function BruniaPanel({ session }: { session: PortalSession }) {
                 <p>
                   Importes en USD. Cada llamada reserva una cantidad
                   conservadora y la ajusta con los tokens o caracteres medidos.
-                  Los retratos y fallos inciertos conservan su reserva. No son
-                  cargos al usuario ni sustituyen la factura de Google. Los
-                  reintentos con resultado guardado no vuelven a llamar al
-                  proveedor.
+                  Las llamadas sin medición fiable y los fallos inciertos
+                  conservan su reserva. No son cargos al usuario ni sustituyen
+                  la factura de Google. Los reintentos con resultado guardado no
+                  vuelven a llamar al proveedor.
                 </p>
                 <Meter
                   label="Hoy"
