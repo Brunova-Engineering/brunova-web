@@ -1,5 +1,6 @@
 import "@/app/core-routes.css"
 import Link from "next/link"
+import Image from "next/image"
 import { Container } from "@/components/layout/container"
 import { RouteContext } from "@/components/layout/route-context"
 import { Heading } from "@/components/layout/section-heading"
@@ -70,24 +71,77 @@ export function PortalPageView({
               </a>
             </>
           ) : acquisition || presence || brunia ? (
-            <div className="portal-app-links" aria-label={es ? "Elegir espacio de trabajo" : "Choose a workspace"}>
-              {acquisition && <Link className="portal-app-card" aria-label={es ? "Adquisición" : "Acquisition"} href={localizedPath(locale, "/portal/acquisition")}>
-                <span className="portal-app-card__icon" aria-hidden="true">↗</span>
-                <strong>{es ? "Adquisición" : "Acquisition"}</strong>
-                <span>{es ? "Descubre empresas, sigue oportunidades y revisa el trabajo comercial." : "Discover companies, follow opportunities and review commercial work."}</span>
-                <span className="portal-app-card__action">{es ? "Abrir Adquisición" : "Open Acquisition"} →</span>
-              </Link>}
-              {presence && <Link className="portal-app-card" aria-label={es ? "Presencia" : "Presence"} href={localizedPath(locale, "/portal/presence")}>
-                <span className="portal-app-card__icon" aria-hidden="true">✦</span>
-                <strong>Presence Engine</strong>
-                <span>{es ? "Organiza ideas, revisa contenido y acompaña las conversaciones en redes." : "Organize ideas, review content and follow social conversations."}</span>
-                <span className="portal-app-card__action">{es ? "Abrir Presence Engine" : "Open Presence Engine"} →</span>
-              </Link>}
-              {brunia && <Link className="portal-app-card" aria-label="Brunia" href={localizedPath(locale, "/portal/brunia")}>
-                <span className="portal-app-card__icon" aria-hidden="true">♡</span>
-                <strong>Brunia</strong><span>{es ? "Supervisa usuarios, consumo de IA y protecciones de la aplicación." : "Monitor users, AI usage and application safeguards."}</span>
-                <span className="portal-app-card__action">{es ? "Abrir Brunia" : "Open Brunia"} →</span>
-              </Link>}
+            <div
+              className="portal-app-links"
+              aria-label={
+                es ? "Elegir espacio de trabajo" : "Choose a workspace"
+              }
+            >
+              {acquisition && (
+                <Link
+                  className="portal-app-card"
+                  aria-label={es ? "Adquisición" : "Acquisition"}
+                  href={localizedPath(locale, "/portal/acquisition")}
+                >
+                  <span className="portal-app-card__icon" aria-hidden="true">
+                    ↗
+                  </span>
+                  <strong>{es ? "Adquisición" : "Acquisition"}</strong>
+                  <span>
+                    {es
+                      ? "Descubre empresas, sigue oportunidades y revisa el trabajo comercial."
+                      : "Discover companies, follow opportunities and review commercial work."}
+                  </span>
+                  <span className="portal-app-card__action">
+                    {es ? "Abrir Adquisición" : "Open Acquisition"} →
+                  </span>
+                </Link>
+              )}
+              {presence && (
+                <Link
+                  className="portal-app-card"
+                  aria-label={es ? "Presencia" : "Presence"}
+                  href={localizedPath(locale, "/portal/presence")}
+                >
+                  <span className="portal-app-card__icon" aria-hidden="true">
+                    ✦
+                  </span>
+                  <strong>Presence Engine</strong>
+                  <span>
+                    {es
+                      ? "Organiza ideas, revisa contenido y acompaña las conversaciones en redes."
+                      : "Organize ideas, review content and follow social conversations."}
+                  </span>
+                  <span className="portal-app-card__action">
+                    {es ? "Abrir Presence Engine" : "Open Presence Engine"} →
+                  </span>
+                </Link>
+              )}
+              {brunia && (
+                <Link
+                  className="portal-app-card"
+                  aria-label="Brunia"
+                  href={localizedPath(locale, "/portal/brunia")}
+                >
+                  <span className="portal-app-card__icon" aria-hidden="true">
+                    <Image
+                      src="/brunia/mark.svg"
+                      width={40}
+                      height={40}
+                      alt=""
+                    />
+                  </span>
+                  <strong>Brunia</strong>
+                  <span>
+                    {es
+                      ? "Supervisa usuarios, consumo de IA y protecciones de la aplicación."
+                      : "Monitor users, AI usage and application safeguards."}
+                  </span>
+                  <span className="portal-app-card__action">
+                    {es ? "Abrir Brunia" : "Open Brunia"} →
+                  </span>
+                </Link>
+              )}
             </div>
           ) : (
             <p>

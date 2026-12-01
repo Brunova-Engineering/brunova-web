@@ -34,6 +34,18 @@ type Route = {
   errors: number
   latency_ms: number | null
 }
+type Trace = {
+  id: string
+  account_id: string | null
+  route: string
+  status: string
+  cost_micro: number
+  provider_calls: number
+  input_tokens: number | null
+  output_tokens: number | null
+  duration_ms: number | null
+  created_at: string
+}
 type Snapshot = {
   registered: number
   appleConfigured: boolean
@@ -55,6 +67,7 @@ type Snapshot = {
   accounts: Account[]
   events: Event[]
   routes: Route[]
+  requests: Trace[]
 }
 const endpoint = "/api/brunia/v1/operations"
 const money = (n: number) =>
@@ -71,6 +84,10 @@ const when = (s: string | null) =>
       })
     : "Sin actividad registrada"
 const names: Record<string, string> = {
+  completed: "Completada",
+  reserved: "En curso",
+  failed: "Fallida",
+  uncertain: "Sin confirmación",
   "/v1/agent": "Conversación",
   "/v1/plan": "Planes",
   "/v1/speak": "Voz",
@@ -308,8 +325,9 @@ export function BruniaPanel({ session }: { session: PortalSession }) {
                 <h2>Consumo estimado, no factura</h2>
                 <p>
                   Importes en USD. Cada llamada reserva una cantidad
-                  conservadora; los fallos inciertos conservan su reserva. No
-                  son cargos al usuario ni sustituyen la factura de Google. Los
+                  conservadora y la ajusta con los tokens o caracteres medidos.
+                  Los retratos y fallos inciertos conservan su reserva. No son
+                  cargos al usuario ni sustituyen la factura de Google. Los
                   reintentos con resultado guardado no vuelven a llamar al
                   proveedor.
                 </p>
@@ -364,10 +382,12 @@ export function BruniaPanel({ session }: { session: PortalSession }) {
               <section className="brunia-ops__card">
                 <h2>Cupo mensual por cuenta · prueba actual</h2>
                 <p>
-                  {data.policy.credit_month} créditos al mes, máximo {data.policy.credit_day} por día.
-                  Conversación o plan: 3 · audio: 4 · retrato: 25. La voz combina conversación y audio.
-                  Los fallos no descuentan créditos, aunque pueden generar gasto del proveedor.
-                  Hay un máximo adicional de {data.policy.image_month} retratos por mes. El presupuesto de
+                  {data.policy.credit_month} créditos al mes, máximo{" "}
+                  {data.policy.credit_day} por día. Conversación o plan: 3 ·
+                  audio: 4 · retrato: 25. La voz combina conversación y audio.
+                  Los fallos no descuentan créditos, aunque pueden generar gasto
+                  del proveedor. Hay un máximo adicional de{" "}
+                  {data.policy.image_month} retratos por mes. El presupuesto de
                   protección por cuenta es{" "}
                   {money(data.policy.account_day_micro)} USD diarios y{" "}
                   {money(data.policy.account_month_micro)} USD mensuales. El uso
@@ -385,8 +405,8 @@ export function BruniaPanel({ session }: { session: PortalSession }) {
             <section className="brunia-ops__card">
               <h2>Usuarios de la aplicación</h2>
               <p>
-                Hasta 100 cuentas, ordenadas por consumo mensual. La actividad
-                mostrada corresponde al control de acceso y uso de IA.
+                Hasta 100 cuentas, ordenadas por consumo mensual. Se distingue
+                el uso de IA de la última sincronización con el servidor.
               </p>
               <label className="brunia-ops__search">
                 Buscar por correo o identificador
@@ -428,7 +448,15 @@ export function BruniaPanel({ session }: { session: PortalSession }) {
                               : "Sin suscripción"}
                           </small>
                         </td>
-                        <td>IA: {when(a.last_seen_at)}<small>Sincronización: {when(a.last_sync_at)}{a.last_sync_status ? ` · HTTP ${a.last_sync_status}` : ""}</small></td>
+                        <td>
+                          IA: {when(a.last_seen_at)}
+                          <small>
+                            Sincronización: {when(a.last_sync_at)}
+                            {a.last_sync_status
+                              ? ` · HTTP ${a.last_sync_status}`
+                              : ""}
+                          </small>
+                        </td>
                         <td>
                           {a.app_version || "Versión no reportada"}
                           <small>{a.devices} dispositivos</small>
@@ -494,6 +522,55 @@ export function BruniaPanel({ session }: { session: PortalSession }) {
                 ))}
               </ol>
               {data.events.length === 0 && <p>No hay alertas registradas.</p>}
+              <h2>Últimas solicitudes de IA</h2>
+              <p>
+                Identificadores y métricas técnicas, sin contenido personal. Las
+                cuentas eliminadas se muestran desvinculadas.
+              </p>
+              <div className="brunia-ops__scroll">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>Solicitud</th>
+                      <th>Función</th>
+                      <th>Resultado</th>
+                      <th>Proveedor</th>
+                      <th>Entrada / salida</th>
+                      <th>Estimado</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {(data.requests ?? []).map((r) => (
+                      <tr key={r.id}>
+                        <td>
+                          <strong>{when(r.created_at)}</strong>
+                          <small>{r.id}</small>
+                          <small>{r.account_id ?? "Cuenta desvinculada"}</small>
+                        </td>
+                        <td>{names[r.route] ?? r.route}</td>
+                        <td>
+                          {names[r.status] ?? r.status}
+                          <small>
+                            {r.duration_ms === null
+                              ? ""
+                              : `${(r.duration_ms / 1000).toFixed(1)} s`}
+                          </small>
+                        </td>
+                        <td>{r.provider_calls} llamadas</td>
+                        <td>
+                          {r.input_tokens === null ? "—" : r.input_tokens} /{" "}
+                          {r.output_tokens === null ? "—" : r.output_tokens}{" "}
+                          tokens
+                        </td>
+                        <td>{money(r.cost_micro)}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+              {!data.requests?.length && (
+                <p>Aún no hay solicitudes registradas.</p>
+              )}
             </section>
           )}
         </>
