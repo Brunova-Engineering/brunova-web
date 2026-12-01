@@ -107,3 +107,15 @@ it("submits a bounded priority only after a human confirmation", async () => {
   await waitFor(() => expect(submit).toHaveBeenCalledOnce())
   expect(submit.mock.calls[0]?.[1]).toMatchObject({sessionId:"routine-session",cycleId:"cycle-one",priorityBlock:"ENRICHMENT",maxUnitMinutes:15})
 })
+
+
+it("shows a failed scheduled window with the actual stop time in Mexico City", async () => {
+  vi.spyOn(api, "discovery").mockResolvedValue({routineOperatingSessions: [{
+    ...activeSession, operational_status: "TERMINAL", early_stop_reason: "INFRASTRUCTURE_DEGRADED",
+    closed_at: "2026-12-01T23:00:34Z",
+  }]} as unknown as DiscoveryTruth)
+  vi.spyOn(api, "routineSupervision").mockResolvedValue({direction:null})
+  render(<ExecutiveSystemStatus locale="es" health={null} csrf="" canManage={false} onAttention={() => {}} />)
+  expect(await screen.findByText("Interrumpida por falla técnica")).toBeVisible()
+  expect(screen.getByText("Último cierre · 17:00 CDMX")).toBeVisible()
+})

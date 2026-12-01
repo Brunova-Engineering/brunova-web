@@ -178,12 +178,13 @@ export function ExecutiveSystemStatus({
   const synced = useRef("")
   useEffect(() => {
     let active = true
-    readDiscovery()
-      .then((value) => { if (active) setData(value) })
+    const refresh = () => readDiscovery()
+      .then((value) => { if (active) { setData(value); setError(false) } })
       .catch(() => { if (active) setError(true) })
+    void refresh()
     const tick = setInterval(() => {
       setNow(Date.now())
-      readDiscovery().then((value) => { if (active) setData(value) }).catch(() => { if (active) setError(true) })
+      void refresh()
     }, 30_000)
     return () => { active = false; clearInterval(tick) }
   }, [])
@@ -191,6 +192,11 @@ export function ExecutiveSystemStatus({
   const pieces = data ? executiveFlowPieces(session, health, locale) : []
   const remaining = remainingTime(session, now, es)
   const active = session?.operational_status === "ACTIVE"
+  const technicalStop = !active && session?.early_stop_reason === "INFRASTRUCTURE_DEGRADED"
+  const closedAt = technicalStop && session?.closed_at ? Date.parse(session.closed_at) : NaN
+  const stopTime = Number.isFinite(closedAt) ? new Intl.DateTimeFormat(es ? "es-MX" : "en-US", {
+    timeZone: "America/Mexico_City", hour: "2-digit", minute: "2-digit", hourCycle: "h23",
+  }).format(closedAt) : null
   const stopPending = cancelRequested || Boolean(session?.cancel_requested_at)
   useEffect(() => {
     if (!canManage) return
@@ -325,9 +331,9 @@ export function ExecutiveSystemStatus({
         </div>
         <div className="acq-executive-session" role="status">
           <span className={`acq-executive-state ${active ? "is-active" : ""}`}>
-            {stopPending && active ? es ? "Cierre solicitado" : "Closure requested" : active ? es ? "En curso" : "In progress" : session?.operational_status === "INTERRUPTED" ? es ? "Interrumpida" : "Interrupted" : session ? es ? "Sin sesión activa" : "No active session" : es ? "Sin sesión publicada" : "No published session"}
+            {stopPending && active ? es ? "Cierre solicitado" : "Closure requested" : active ? es ? "En curso" : "In progress" : technicalStop ? es ? "Interrumpida por falla técnica" : "Stopped by a technical issue" : session?.operational_status === "INTERRUPTED" ? es ? "Interrumpida" : "Interrupted" : session ? es ? "Sin sesión activa" : "No active session" : es ? "Sin sesión publicada" : "No published session"}
           </span>
-          <strong>{remaining ?? (es ? "Ventana de hasta 2 horas" : "Up to 2-hour window")}</strong>
+          <strong>{stopTime ? (es ? `Último cierre · ${stopTime} CDMX` : `Last stop · ${stopTime} Mexico City`) : remaining ?? (es ? "Ventana de hasta 2 horas" : "Up to 2-hour window")}</strong>
         </div>
       </div>
       {canManage && <div className="acq-executive-manual-start">
