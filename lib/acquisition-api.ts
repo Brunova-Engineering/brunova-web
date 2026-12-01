@@ -474,6 +474,17 @@ export const acquisitionApi = {
         externalEffect:z.literal(false)}),
       {method:'POST',headers:{'content-type':'application/json','x-csrf-token':csrf},
         body:JSON.stringify({revisionId,reason})}),
+  emailWaves: (cycle:string) => request(
+    `/exploration/email-waves?cycleId=${id(cycle)}`, z.object({policy:z.object({
+      id:z.string(),current:z.boolean(),expiresAt:z.string(),revokedAt:z.string().nullable(),
+      used:z.number().int().nonnegative(),remaining:z.number().int().nonnegative(),
+    }).nullable()})),
+  enableEmailWaves: (body:{commandId:string;cycleId:string;expectedMandateId:string;expectedPolicyHash:string;
+    reason:string;expiresAt:string}, csrf:string) => request('/exploration/email-waves',z.object({status:z.string()}),
+    {method:'POST',headers:{'content-type':'application/json','x-csrf-token':csrf},body:JSON.stringify(body)}),
+  stopEmailWaves: (policyId:string,reason:string,csrf:string) => request('/exploration/email-waves/revoke',
+    z.object({status:z.string()}),{method:'POST',headers:{'content-type':'application/json','x-csrf-token':csrf},
+      body:JSON.stringify({policyId,reason})}),
   candidateContactEffectGrants: (cycle:string) => request(
     `/exploration/contact-effect-grants?cycleId=${id(cycle)}`,
     z.object({cycleId:z.string(),grants:z.array(z.object({
