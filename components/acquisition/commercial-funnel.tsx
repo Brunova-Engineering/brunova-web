@@ -250,12 +250,16 @@ export function CommercialFunnel({
                 )}
               </small>
             </div>
-            <div className="is-unavailable">
+            <div>
               <span>
                 {es
-                  ? "Oportunidades calificadas / reservadas"
-                  : "Qualified / booked opportunities"}
+                  ? "Empresas calificadas en HubSpot"
+                  : "Companies qualified in HubSpot"}
               </span>
+              <strong>{count(data.qualified_companies, "OBSERVED")}</strong>
+            </div>
+            <div className="is-unavailable">
+              <span>{es ? "Reuniones agendadas" : "Meetings booked"}</span>
               <strong>{es ? "Sin medición" : "Not measured"}</strong>
             </div>
             <div className="is-unavailable">

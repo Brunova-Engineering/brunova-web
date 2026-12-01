@@ -319,6 +319,7 @@ const commercialFunnelSchema = z.object({
   email_channel_approved: z.boolean().optional(), email_grant_current: z.boolean().optional(),
   new_email_companies: countOrUnknown.optional(),
   new_email_drafts: countOrUnknown.optional(),
+  qualified_companies: countOrUnknown.optional(),
   channels: z.array(z.object({
     channel: z.string(),
     companies: countOrUnknown,

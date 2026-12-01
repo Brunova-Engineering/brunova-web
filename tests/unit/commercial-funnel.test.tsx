@@ -29,6 +29,7 @@ const observedFunnel = {
   email_grant_current: false,
   new_email_companies: 1,
   new_email_drafts: 0,
+  qualified_companies: 0,
 }
 
 it("shows sparse observed stages, unknown downstream outcomes, and routes its next action", async () => {
@@ -41,6 +42,9 @@ it("shows sparse observed stages, unknown downstream outcomes, and routes its ne
     <CommercialFunnel cycleId="cycle-1" locale="en" onNavigate={navigate} />,
   )
   expect(await screen.findByText("1")).toBeVisible()
+  expect(
+    screen.getByText("Companies qualified in HubSpot").parentElement,
+  ).toHaveTextContent("0")
   expect(screen.getAllByText("Not measured")).toHaveLength(3)
   expect(screen.getByText(/Small sample:/)).toBeVisible()
   expect(
