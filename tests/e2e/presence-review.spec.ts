@@ -23,6 +23,7 @@ type Mutation = {
 async function fixtureRoutes(page: Page) {
   const data = presenceFixture()
   const mutations: Mutation[] = []
+  const mediaRequests: string[] = []
   await page.route("**/api/presence/v1/**", async (route) => {
     const request = route.request()
     const path = new URL(request.url()).pathname.replace(
@@ -47,19 +48,25 @@ async function fixtureRoutes(page: Page) {
   await page.route("**/api/presence-media/**", (route) =>
     route.fulfill({ contentType: "image/svg+xml", body: editorialImage }),
   )
-  await page.route("https://media.example.test/**", (route) =>
-    route.fulfill({
-      contentType: "video/mp4",
-      body: Buffer.from(videoBase64, "base64"),
-    }),
-  )
-  await page.route("https://drive.google.com/**", (route) =>
-    route.fulfill({
+  await page.route("https://media.example.test/**", (route) => {
+    mediaRequests.push(route.request().url())
+    return route.fulfill(
+      route.request().url().endsWith(".mp4")
+        ? {
+            contentType: "video/mp4",
+            body: Buffer.from(videoBase64, "base64"),
+          }
+        : { contentType: "image/svg+xml", body: editorialImage },
+    )
+  })
+  await page.route("https://drive.google.com/**", (route) => {
+    mediaRequests.push(route.request().url())
+    return route.fulfill({
       contentType: "text/html",
       body: '<!doctype html><html lang="es"><body style="margin:0;background:#f5efd9;color:#163d39;font:24px Arial;padding:40px"><h1>Vista de Drive de prueba</h1><p>Material completo del carrusel de Brunova.</p></body></html>',
-    }),
-  )
-  return { data, mutations }
+    })
+  })
+  return { data, mutations, mediaRequests }
 }
 
 async function assertFits(page: Page) {
@@ -133,6 +140,17 @@ test("Nat sees a full social preview and can request changes without opening tec
       .getByRole("button", { name: "Aprobar pieza", exact: true })
       .evaluate((element) => element.closest("details") === null),
   ).toBe(true)
+  await expect(desk.locator(".presence__creative-brief dd").last()).toHaveText(
+    "Iniciar una conversación útil para encontrar el primer piloto",
+  )
+  const writerInstruction = desk.getByText(
+    "Preparar una pieza genérica en español con instrucciones para el redactor.",
+    { exact: false },
+  )
+  await expect(writerInstruction).toBeHidden()
+  await desk.getByText("Origen, derechos y detalles", { exact: true }).click()
+  await expect(writerInstruction).toBeVisible()
+  await desk.getByText("Origen, derechos y detalles", { exact: true }).click()
   expect(mutations).toHaveLength(0)
   await desk.scrollIntoViewIfNeeded()
   await assertFits(page)
@@ -178,6 +196,25 @@ test("pending, channel and status filters keep copy, images, Drive and playable 
     status.getByRole("button", { name: "Por revisar", exact: true }),
   ).toHaveAttribute("aria-pressed", "true")
   await expect(page.locator(".presence__row .social-preview")).toHaveCount(3)
+  const youtube = page.getByRole("article", {
+    name: "Publicación de Brunova en YouTube",
+    exact: true,
+  })
+  await expect(youtube).toContainText(
+    "Un minuto para ver cómo fluye la información.",
+  )
+  await expect(youtube).not.toContainText(
+    "Plano 1: mostrar una hoja de cálculo",
+  )
+  const productionNotes = page.locator(
+    ".social-preview[data-platform=youtube] .social-preview__production",
+  )
+  await expect(productionNotes).not.toHaveAttribute("open")
+  await productionNotes.locator("summary").click()
+  await expect(productionNotes).toContainText(
+    "Plano 1: mostrar una hoja de cálculo",
+  )
+  await productionNotes.locator("summary").click()
   const video = page.locator(".social-preview video")
   await expect(video).toBeVisible()
   await expect
@@ -229,7 +266,7 @@ test("pending, channel and status filters keep copy, images, Drive and playable 
 test("assets, proposed dates and suggested replies each have an inline review view", async ({
   page,
 }) => {
-  const { mutations } = await fixtureRoutes(page)
+  const { mutations, mediaRequests } = await fixtureRoutes(page)
   await page.goto("/es/portal/presence")
   await page.getByRole("button", { name: /^Archivos y fechas/ }).click()
   await expect(page.locator(".presence__row .social-preview")).toHaveCount(4)
@@ -242,6 +279,31 @@ test("assets, proposed dates and suggested replies each have an inline review vi
       exact: true,
     }),
   ).toHaveCount(2)
+  const status = page.getByRole("group", {
+    name: "Estado de los archivos",
+    exact: true,
+  })
+  await expect(
+    status.getByRole("button", { name: "Por revisar", exact: true }),
+  ).toHaveAttribute("aria-pressed", "true")
+  expect(
+    mediaRequests.some((url) => /historical-image|fixturePaused/.test(url)),
+  ).toBe(false)
+  await status.getByRole("button", { name: "Aprobados", exact: true }).click()
+  await expect(page.locator(".presence__row .social-preview")).toHaveCount(2)
+  await expect(
+    page.getByText(
+      "Esta pieza ya está aprobada para preparar su publicación.",
+      { exact: true },
+    ),
+  ).toBeVisible()
+  await status
+    .getByRole("button", { name: "Todas las etapas", exact: true })
+    .click()
+  await expect(page.locator(".presence__row .social-preview")).toHaveCount(5)
+  expect(mediaRequests.some((url) => url.includes("fixturePaused"))).toBe(false)
+  await status.getByRole("button", { name: "Por revisar", exact: true }).click()
+  await expect(page.locator(".presence__row .social-preview")).toHaveCount(4)
   await screenshot(page, "assets-calendar")
   await page.getByRole("button", { name: /^Conversaciones/ }).click()
   const reply = page.locator(".presence__reply-preview")

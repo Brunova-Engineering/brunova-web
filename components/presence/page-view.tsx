@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react"
 import Link from "next/link"
-import { SocialPostPreview } from "./post-preview"
+import { SocialPostPreview, parsePostPresentation } from "./post-preview"
 import type { PortalSession } from "@/lib/acquisition-api"
 import type { Locale } from "@/lib/i18n"
 import { PresenceWorkPlan, type WorkPlan } from "./work-plan"
@@ -306,6 +306,7 @@ export function PresencePageView({
     | "results"
   >("overview")
   const [draftStatus, setDraftStatus] = useState("IN_REVIEW")
+  const [assetStatus, setAssetStatus] = useState("IN_REVIEW")
   const [draftChannel, setDraftChannel] = useState("ALL")
   const [dashboard, setDashboard] = useState<Dashboard | null>(null)
   const [ideas, setIdeas] = useState<Idea[]>([])
@@ -476,6 +477,14 @@ export function PresencePageView({
       (draftStatus === "ALL" || d.status === draftStatus) &&
       (draftChannel === "ALL" || d.platform === draftChannel),
   )
+  const visibleAssets = assets.filter((asset) => {
+    const draft = drafts.find((item) => item.id === asset.draft_id)
+    return (
+      draft &&
+      dashboard?.activePlatforms.includes(draft.platform) &&
+      (assetStatus === "ALL" || asset.status === assetStatus)
+    )
+  })
   const manualRun = dashboard?.latestRuns.find(
     (r) => r.id === dashboard.manualRequest?.run_id,
   )
@@ -560,6 +569,7 @@ export function PresencePageView({
       (item) => item.draft_id === draft.id && item.status === "APPROVED",
     )
     const ready = draft.status === "APPROVED"
+    const presentation = parsePostPresentation(draft.body, draft.platform)
     const text = [
       `# ${idea?.title || platformNames[draft.platform] || "Brunova"}`,
       `Canal: ${platformNames[draft.platform] || draft.platform}`,
@@ -571,9 +581,28 @@ export function PresencePageView({
         ? `Fecha propuesta aprobada: ${new Date(approvedDate.proposed_for).toLocaleString(locale)}`
         : "Fecha: pendiente de selección humana",
       "",
+      ...(draft.platform === "YOUTUBE" && presentation.videoTitle
+        ? [
+            es ? "## Título para YouTube" : "## YouTube publication title",
+            presentation.videoTitle,
+            "",
+          ]
+        : []),
       "## Texto para la red",
-      draft.body,
+      presentation.caption ??
+        (es
+          ? "Texto de publicación pendiente. No copies el guion como caption."
+          : "Publication caption pending. Do not use the production script as a caption."),
       "",
+      ...(presentation.productionNotes
+        ? [
+            es
+              ? "## Guion y notas de producción (no pegar como caption)"
+              : "## Production script and notes (not a caption)",
+            presentation.productionNotes,
+            "",
+          ]
+        : []),
       ready ? "## Archivos aprobados" : "## Archivos para revisar",
       ...(selectedAssets.length
         ? selectedAssets.map(
@@ -715,8 +744,8 @@ export function PresencePageView({
                       </dd>
                       <dt>{es ? "Qué queremos que haga" : "The next step"}</dt>
                       <dd>
-                        {recommendedIdea?.next_action ||
-                          dashboard?.workPlan.brief?.objective ||
+                        {dashboard?.workPlan.brief?.objective ||
+                          recommendedIdea?.next_action ||
                           "—"}
                       </dd>
                     </dl>
@@ -762,6 +791,14 @@ export function PresencePageView({
                             ? "Viene de un plan anterior; comprueba que siga encajando."
                             : "From an earlier plan; check the audience fit."}
                       </p>
+                      {recommendedIdea?.next_action && (
+                        <p>
+                          {es
+                            ? "Indicación de preparación:"
+                            : "Production instruction:"}{" "}
+                          {recommendedIdea.next_action}
+                        </p>
+                      )}
                       {recommendedIdea?.evidence && (
                         <p>
                           {recommendedIdea.origin === "JORGE"
@@ -1285,7 +1322,27 @@ export function PresencePageView({
                   ? "Archivos con derechos claros"
                   : "Assets with clear rights"}
               </h2>
-              {assets.map((a) => (
+              <div
+                className="presence__filters"
+                role="group"
+                aria-label={es ? "Estado de los archivos" : "Asset status"}
+              >
+                {[
+                  ["IN_REVIEW", es ? "Por revisar" : "To review"],
+                  ["APPROVED", es ? "Aprobados" : "Approved"],
+                  ["ALL", es ? "Todas las etapas" : "All stages"],
+                ].map(([value, label]) => (
+                  <button
+                    key={value}
+                    type="button"
+                    aria-pressed={assetStatus === value}
+                    onClick={() => setAssetStatus(value!)}
+                  >
+                    {label}
+                  </button>
+                ))}
+              </div>
+              {visibleAssets.map((a) => (
                 <article className="presence__row" key={a.id}>
                   <div className="presence__row-head">
                     <span className="presence__badge">{a.kind}</span>
@@ -1294,8 +1351,9 @@ export function PresencePageView({
                     </span>
                   </div>
                   <h3>
-                    {drafts.find((d) => d.id === a.draft_id)?.platform ||
-                      a.draft_id}
+                    {platformNames[
+                      drafts.find((d) => d.id === a.draft_id)?.platform || ""
+                    ] || (es ? "Pieza visual" : "Visual piece")}
                   </h3>
                   <SocialPostPreview
                     locale={locale}
@@ -1313,10 +1371,6 @@ export function PresencePageView({
                     <p>{a.rights_note}</p>
                     <small>{a.rights_basis}</small>
                   </details>
-                  <small>{a.rights_basis}</small> ·{" "}
-                  <a href={a.asset_url} target="_blank" rel="noreferrer">
-                    {es ? "Abrir archivo" : "Open asset"} ↗
-                  </a>
                   {a.review_note && <p>{a.review_note}</p>}
                   {canManage && a.status === "IN_REVIEW" && (
                     <ReviewForm
@@ -1330,11 +1384,11 @@ export function PresencePageView({
                   )}
                 </article>
               ))}
-              {!assets.length && (
+              {!visibleAssets.length && (
                 <p className="presence__muted">
                   {es
-                    ? "Aún no hay archivos registrados."
-                    : "No registered assets yet."}
+                    ? "No hay archivos en este filtro."
+                    : "No assets in this filter."}
                 </p>
               )}
             </section>
