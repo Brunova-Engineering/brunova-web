@@ -1,7 +1,6 @@
 "use client"
 
 import Link from "next/link"
-import { ThemeControl } from "@/components/theme/theme-control"
 
 import { useCallback, useEffect, useRef, useState } from "react"
 import { CrmBoundarySection } from "./crm-boundary"
@@ -336,7 +335,6 @@ export function AcquisitionPortal({
           </p>
         </div>
         <div className="acq-header-tools">
-          <ThemeControl compact locale={locale} />
           <div className="acq-actions">
           <button
             aria-current={tab === "SystemStatus" ? "page" : undefined}

@@ -541,3 +541,16 @@
 .social-preview {
   scroll-margin-top: calc(var(--site-header-height, 80px) + 80px);
 }
+
+@media (max-width: 900px), (max-height: 600px) {
+  .social-preview .social-preview__video,
+  .social-preview[data-platform="tiktok"] .social-preview__video,
+  .social-preview[data-platform="youtube"] .social-preview__video {
+    /* Leave room for the persistent header, tabs and browser safe area. */
+    max-height: calc(100svh - var(--site-header-height, 80px) - 104px);
+    max-height: calc(100dvh - var(--site-header-height, 80px) - 104px);
+    object-fit: contain;
+    aspect-ratio: auto;
+    scroll-margin-top: calc(var(--site-header-height, 80px) + 80px);
+  }
+}

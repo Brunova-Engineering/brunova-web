@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react"
 import Link from "next/link"
 import { SocialPostPreview, parsePostPresentation } from "./post-preview"
+import { CaptionEditor, type EditablePresenceDraft } from "./caption-editor"
 import type { PortalSession } from "@/lib/acquisition-api"
 import type { Locale } from "@/lib/i18n"
 import { PresenceWorkPlan, type WorkPlan } from "./work-plan"
@@ -37,6 +38,7 @@ type Draft = {
   review_note: string | null
   published_url: string | null
   created_at: string
+  updated_at?: string
 }
 type Interaction = {
   id: string
@@ -339,7 +341,19 @@ export function PresencePageView({
   )
   const [responses, setResponses] = useState<ResponseSuggestion[]>([])
   const [error, setError] = useState("")
+  const [reviewConflict, setReviewConflict] = useState(false)
   const [busy, setBusy] = useState(false)
+  const latestLoad = useRef(0)
+  const [editingDrafts, setEditingDrafts] = useState<Set<string>>(new Set())
+  const handleEditorOpen = useCallback((draftId: string, open: boolean) => {
+    if (open) latestLoad.current += 1
+    setEditingDrafts((previous) => {
+      const next = new Set(previous)
+      if (open) next.add(draftId)
+      else next.delete(draftId)
+      return next
+    })
+  }, [])
   const [outcomes, setOutcomes] = useState<Outcome[]>([])
   useEffect(() => {
     if (tab !== "overview") return
@@ -355,7 +369,6 @@ export function PresencePageView({
       .catch(() => {})
     return () => controller.abort()
   }, [tab])
-  const latestLoad = useRef(0)
   const load = useCallback(async () => {
     const generation = ++latestLoad.current
     const pathsByTab = {
@@ -426,6 +439,20 @@ export function PresencePageView({
         setError(cause instanceof Error ? cause.message : "Error")
     }
   }, [es, tab])
+  const applyDraftRevision = useCallback(
+    async (confirmed: EditablePresenceDraft) => {
+      // A poll that started before this confirmed save must not restore old copy.
+      latestLoad.current += 1
+      setDrafts((previous) =>
+        previous.map((draft) =>
+          draft.id === confirmed.id ? { ...draft, ...confirmed } : draft,
+        ),
+      )
+      // Idempotent receipts describe their original save; fetch any newer edit.
+      await load()
+    },
+    [load],
+  )
   useEffect(() => {
     const timer = setTimeout(() => {
       void load()
@@ -433,15 +460,16 @@ export function PresencePageView({
     return () => clearTimeout(timer)
   }, [load])
   useEffect(() => {
-    if (tab !== "overview") return
+    if (tab !== "overview" || editingDrafts.size > 0) return
     const timer = setInterval(() => {
       void load()
     }, 15000)
     return () => clearInterval(timer)
-  }, [tab, load])
+  }, [tab, load, editingDrafts.size])
   async function post(path: string, payload: Record<string, unknown>) {
     setBusy(true)
     setError("")
+    setReviewConflict(false)
     try {
       const response = await fetch(`${endpoint}/${path}`, {
         method: "POST",
@@ -453,6 +481,14 @@ export function PresencePageView({
       })
       if (!response.ok) {
         const data = await response.json().catch(() => ({}))
+        if (response.status === 409 && data.code === "DRAFT_REVIEW_CONFLICT") {
+          setReviewConflict(true)
+          throw Error(
+            es
+              ? "Esta pieza cambió desde que la viste. Actualiza la vista y revisa el texto antes de decidir."
+              : "This piece changed since you saw it. Refresh the view and review the copy before deciding.",
+          )
+        }
         throw Error(
           data.code || (es ? "No se pudo guardar." : "Could not save."),
         )
@@ -707,7 +743,13 @@ export function PresencePageView({
           <div className="presence__error" role="alert">
             {error}{" "}
             <button onClick={() => void load()}>
-              {es ? "Reintentar" : "Retry"}
+              {reviewConflict
+                ? es
+                  ? "Actualizar vista"
+                  : "Refresh view"
+                : es
+                  ? "Reintentar"
+                  : "Retry"}
             </button>
           </div>
         )}
@@ -738,14 +780,26 @@ export function PresencePageView({
                   )}
                 </div>
                 <div className="presence__creative-layout">
-                  <SocialPostPreview
-                    locale={locale}
-                    expandCopy
-                    platform={recommended.platform}
-                    body={recommended.body}
-                    assets={previewAssets(recommendedAssets)}
-                    title={recommendedIdea?.title}
-                  />
+                  <div className="presence__editable-preview">
+                    <SocialPostPreview
+                      locale={locale}
+                      expandCopy
+                      platform={recommended.platform}
+                      body={recommended.body}
+                      assets={previewAssets(recommendedAssets)}
+                      title={recommendedIdea?.title}
+                    />
+                    <CaptionEditor
+                      key={recommended.id}
+                      draft={recommended}
+                      locale={locale}
+                      csrfToken={session.csrfToken}
+                      canManage={canManage}
+                      disabled={busy}
+                      onSaved={applyDraftRevision}
+                      onOpenChange={handleEditorOpen}
+                    />
+                  </div>
                   <aside className="presence__creative-brief">
                     <h3>
                       {es
@@ -782,11 +836,12 @@ export function PresencePageView({
                       <PackageDecision
                         key={recommended.id}
                         es={es}
-                        busy={busy}
+                        busy={busy || editingDrafts.has(recommended.id)}
                         submit={(decision, note) =>
                           post(`drafts/${recommended.id}/package-review`, {
                             decision,
                             note,
+                            expectedUpdatedAt: recommended.updated_at,
                             assetIds: recommendedAssets
                               .filter((a) => a.status === "IN_REVIEW")
                               .map((a) => a.id),
@@ -1200,6 +1255,15 @@ export function PresencePageView({
                     title={ideas.find((i) => i.id === d.idea_id)?.title}
                     publishedUrl={d.published_url || undefined}
                   />
+                  <CaptionEditor
+                    draft={d}
+                    locale={locale}
+                    csrfToken={session.csrfToken}
+                    canManage={canManage}
+                    disabled={busy}
+                    onSaved={applyDraftRevision}
+                    onOpenChange={handleEditorOpen}
+                  />
                   <details className="presence__provenance">
                     <summary>
                       {es
@@ -1268,9 +1332,13 @@ export function PresencePageView({
                     <ReviewForm
                       approveLabel={es ? "Aprobar texto" : "Approve copy"}
                       locale={locale}
-                      busy={busy}
+                      busy={busy || editingDrafts.has(d.id)}
                       onReview={(decision, note) =>
-                        void post(`drafts/${d.id}/review`, { decision, note })
+                        void post(`drafts/${d.id}/review`, {
+                          decision,
+                          note,
+                          expectedUpdatedAt: d.updated_at,
+                        })
                       }
                     />
                   )}
@@ -1380,11 +1448,7 @@ export function PresencePageView({
               <p className="presence__eyebrow">
                 {es ? "DISEÑO Y PRODUCCIÓN" : "DESIGN AND PRODUCTION"}
               </p>
-              <h2>
-                {es
-                  ? "Archivos con derechos claros"
-                  : "Assets with clear rights"}
-              </h2>
+              <h2>{es ? "Imágenes y videos" : "Images and videos"}</h2>
               <div
                 className="presence__filters"
                 role="group"
@@ -1408,7 +1472,15 @@ export function PresencePageView({
               {visibleAssets.map((a) => (
                 <article className="presence__row" key={a.id}>
                   <div className="presence__row-head">
-                    <span className="presence__badge">{a.kind}</span>
+                    <span className="presence__badge">
+                      {(
+                        {
+                          IMAGE: es ? "Imagen" : "Image",
+                          VIDEO: "Video",
+                          SCREEN_CAPTURE: es ? "Captura" : "Screen capture",
+                        } as Record<string, string>
+                      )[a.kind] || (es ? "Archivo" : "File")}
+                    </span>
                     <span className="presence__badge">
                       {statusNames[a.status] || a.status}
                     </span>
