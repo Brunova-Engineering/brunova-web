@@ -151,28 +151,112 @@ export function parsePostPresentation(
     : { caption: body, productionNotes: null, videoTitle: null }
 }
 
-function PostText({ body }: { body: string }) {
+function PostActionIcon({
+  kind,
+}: {
+  kind:
+    | "like"
+    | "heart"
+    | "comment"
+    | "share"
+    | "save"
+    | "more"
+    | "previous"
+    | "next"
+    | "external"
+}) {
+  const paths = {
+    like: "M7 10v11H3V10h4Zm0 0 4-7c1-1 3 0 2 3l-1 4h6c2 0 3 1 2 3l-2 7H7",
+    heart:
+      "M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1.1-1.1a5.5 5.5 0 0 0-7.8 7.8L12 21l8.8-8.6a5.5 5.5 0 0 0 0-7.8Z",
+    comment:
+      "M21 11.5a8.4 8.4 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.4 8.4 0 0 1-3.8-.9L3 21l1.9-5.7a8.4 8.4 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.4 8.4 0 0 1 3.8-.9h.5a8.5 8.5 0 0 1 8 8v.5Z",
+    share: "m22 2-7 20-4-9-9-4L22 2Zm0 0L11 13",
+    save: "M5 3h14v19l-7-5-7 5V3Z",
+    previous: "m15 18-6-6 6-6",
+    next: "m9 18 6-6-6-6",
+    external:
+      "M14 3h7v7m0-7L10 14m-1-9H4a1 1 0 0 0-1 1v14a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-5",
+    more: "",
+  }
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      width="20"
+      height="20"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.6"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+      focusable="false"
+    >
+      {kind === "more" ? (
+        <>
+          <circle cx="5" cy="12" r="1" fill="currentColor" />
+          <circle cx="12" cy="12" r="1" fill="currentColor" />
+          <circle cx="19" cy="12" r="1" fill="currentColor" />
+        </>
+      ) : (
+        <path d={paths[kind]} />
+      )}
+    </svg>
+  )
+}
+
+function PostText({
+  body,
+  locale,
+  initiallyExpanded,
+}: {
+  body: string
+  locale: Locale
+  initiallyExpanded: boolean
+}) {
+  const [expanded, setExpanded] = useState(initiallyExpanded)
+  const textId = useId()
+  const longCopy = body.length > 260 || body.split("\n").length > 6
   const tokens = body.split(/(https?:\/\/[^\s<>]+|#[\p{L}\p{N}_]+)/gu)
   return (
-    <div className="social-preview__copy">
-      {tokens.map((token, index) => {
-        if (token.startsWith("https://")) {
-          const url = safeSource(token)
-          if (url)
+    <div className="social-preview__copy" data-expanded={expanded || !longCopy}>
+      <div id={textId} className="social-preview__copy-content">
+        {tokens.map((token, index) => {
+          if (token.startsWith("https://")) {
+            const url = safeSource(token)
+            if (url)
+              return (
+                <a key={index} href={url} target="_blank" rel="noreferrer">
+                  {token}
+                </a>
+              )
+          }
+          if (/^#[\p{L}\p{N}_]+$/u.test(token))
             return (
-              <a key={index} href={url} target="_blank" rel="noreferrer">
+              <span className="social-preview__hashtag" key={index}>
                 {token}
-              </a>
+              </span>
             )
-        }
-        if (/^#[\p{L}\p{N}_]+$/u.test(token))
-          return (
-            <span className="social-preview__hashtag" key={index}>
-              {token}
-            </span>
-          )
-        return token
-      })}
+          return token
+        })}
+      </div>
+      {longCopy && (
+        <button
+          type="button"
+          className="social-preview__read-more"
+          aria-expanded={expanded}
+          aria-controls={textId}
+          onClick={() => setExpanded(!expanded)}
+        >
+          {expanded
+            ? locale === "es"
+              ? "Ver menos"
+              : "Show less"
+            : locale === "es"
+              ? "Ver texto completo"
+              : "Read full text"}
+        </button>
+      )}
     </div>
   )
 }
@@ -241,7 +325,7 @@ function MediaItem({ asset, locale }: { asset: PreviewAsset; locale: Locale }) {
         />
       ) : (
         <div className="social-preview__unavailable">
-          <span aria-hidden="true">↗</span>
+          <PostActionIcon kind="external" />
           <p>
             {es
               ? "Este archivo necesita abrirse en su origen."
@@ -272,7 +356,7 @@ function MediaItem({ asset, locale }: { asset: PreviewAsset; locale: Locale }) {
         {openUrl && (
           <a href={openUrl} target="_blank" rel="noreferrer">
             {es ? "Abrir material completo" : "Open full material"}{" "}
-            <span aria-hidden="true">↗</span>
+            <PostActionIcon kind="external" />
           </a>
         )}
       </figcaption>
@@ -311,7 +395,7 @@ function MediaGallery({
             disabled={current === 0}
             onClick={() => setSelected(current - 1)}
           >
-            ←
+            <PostActionIcon kind="previous" />
           </button>
           <span aria-live="polite">
             {current + 1} / {assets.length}
@@ -322,7 +406,7 @@ function MediaGallery({
             disabled={current === assets.length - 1}
             onClick={() => setSelected(current + 1)}
           >
-            →
+            <PostActionIcon kind="next" />
           </button>
         </div>
       )}
@@ -337,6 +421,7 @@ export function SocialPostPreview({
   assets,
   title,
   publishedUrl,
+  expandCopy = false,
 }: {
   locale: Locale
   platform: string
@@ -344,6 +429,7 @@ export function SocialPostPreview({
   assets: PreviewAsset[]
   title?: string
   publishedUrl?: string | null
+  expandCopy?: boolean
 }) {
   const es = locale === "es"
   const network = networks[platform] ?? {
@@ -370,7 +456,11 @@ export function SocialPostPreview({
         </span>
       </div>
     ) : (
-      <PostText body={presentation.caption} />
+      <PostText
+        body={presentation.caption}
+        locale={locale}
+        initiallyExpanded={expandCopy}
+      />
     )
   const videoTitle = presentation.videoTitle ?? title
   const media = (
@@ -408,7 +498,8 @@ export function SocialPostPreview({
         </div>
         {publicLink && (
           <a href={publicLink} target="_blank" rel="noreferrer">
-            {es ? "Ver publicación" : "View post"} ↗
+            {es ? "Ver publicación" : "View post"}{" "}
+            <PostActionIcon kind="external" />
           </a>
         )}
       </div>
@@ -441,7 +532,7 @@ export function SocialPostPreview({
             </span>
           </div>
           <span className="social-preview__more" aria-hidden="true">
-            •••
+            <PostActionIcon kind="more" />
           </span>
         </header>
         {platform === "YOUTUBE" && videoTitle && (
@@ -451,24 +542,34 @@ export function SocialPostPreview({
         {assets.length > 0 && media}
         {visualFirst && text}
         <div className="social-preview__reactions" aria-hidden="true">
-          {platform === "INSTAGRAM" ? (
+          {platform === "INSTAGRAM" || platform === "TIKTOK" ? (
             <>
-              <span>♡</span>
-              <span>◯</span>
-              <span>↗</span>
-              <span className="social-preview__save">▱</span>
-            </>
-          ) : platform === "TIKTOK" ? (
-            <>
-              <span>♡</span>
-              <span>◯</span>
-              <span>↗</span>
+              <span>
+                <PostActionIcon kind="heart" />
+              </span>
+              <span>
+                <PostActionIcon kind="comment" />
+              </span>
+              <span>
+                <PostActionIcon kind="share" />
+              </span>
+              {platform === "INSTAGRAM" && (
+                <span className="social-preview__save">
+                  <PostActionIcon kind="save" />
+                </span>
+              )}
             </>
           ) : (
             <>
-              <span>♡ {es ? "Me gusta" : "Like"}</span>
-              <span>◯ {es ? "Comentar" : "Comment"}</span>
-              <span>↗ {es ? "Compartir" : "Share"}</span>
+              <span>
+                <PostActionIcon kind="like" /> {es ? "Me gusta" : "Like"}
+              </span>
+              <span>
+                <PostActionIcon kind="comment" /> {es ? "Comentar" : "Comment"}
+              </span>
+              <span>
+                <PostActionIcon kind="share" /> {es ? "Compartir" : "Share"}
+              </span>
             </>
           )}
         </div>
@@ -497,8 +598,8 @@ export function SocialPostPreview({
       )}
       <p className="social-preview__disclaimer">
         {es
-          ? "Simulación para revisar el contenido. La interfaz final puede variar; aquí no se inventan métricas ni se publica al interactuar."
-          : "Content-review simulation. The final interface may vary; no metrics are invented and interacting here does not publish."}
+          ? "Vista previa para revisar. La apariencia final puede variar ligeramente."
+          : "Content review preview. The final appearance may vary slightly."}
       </p>
     </section>
   )

@@ -455,3 +455,89 @@
 .social-preview[data-platform="youtube"] .social-preview__pending-caption {
   order: 3;
 }
+
+.social-preview .social-preview__more {
+  display: inline-flex;
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+.social-preview .social-preview__reactions > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+}
+.social-preview .social-preview__reactions svg {
+  width: 18px;
+  height: 18px;
+  flex-shrink: 0;
+}
+.social-preview .social-preview__asset-caption a,
+.social-preview .social-preview__heading > a {
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 5px;
+}
+.social-preview .social-preview__asset-caption a svg,
+.social-preview .social-preview__heading > a svg {
+  width: 14px;
+  height: 14px;
+}
+.social-preview .social-preview__copy-content {
+  white-space: pre-wrap;
+}
+.social-preview
+  .social-preview__copy[data-expanded="false"]
+  .social-preview__copy-content {
+  display: -webkit-box;
+  -webkit-line-clamp: 4;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.social-preview .social-preview__copy .social-preview__read-more {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 5px 0;
+  border: 0;
+  background: transparent;
+  color: var(--post-link);
+  font:
+    600 13px/1.4 Arial,
+    sans-serif;
+  box-shadow: none;
+}
+@media (max-width: 900px) {
+  .social-preview .social-preview__gallery .social-preview__carousel button {
+    width: 44px;
+    height: 44px;
+    min-height: 44px;
+  }
+  .social-preview .social-preview__asset-caption {
+    padding: 2px 12px;
+    font-size: 12px;
+  }
+  .social-preview .social-preview__asset-caption a,
+  .social-preview .social-preview__heading > a {
+    min-height: 44px;
+    font-size: 12px;
+  }
+  .social-preview .social-preview__production summary {
+    min-height: 44px;
+  }
+}
+@media (max-width: 480px) {
+  .social-preview .social-preview__copy {
+    font-size: 14px;
+    line-height: 1.65;
+  }
+  .social-preview .social-preview__reactions {
+    font-size: 11px;
+    gap: 8px;
+  }
+}
+
+.social-preview {
+  scroll-margin-top: calc(var(--site-header-height, 80px) + 80px);
+}

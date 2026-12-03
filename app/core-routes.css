@@ -1478,7 +1478,9 @@
   border-block-start: var(--rule-hair) solid var(--color-border);
 }
 
+/* Summaries contain paragraphs and metadata, not single-line button labels. */
 .process-stage__summary {
+  white-space: normal;
   width: 100%;
   grid-template-columns: minmax(0, 1fr) var(--space-lg);
   padding: var(--space-xl) 0;

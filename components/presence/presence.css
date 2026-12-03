@@ -982,3 +982,134 @@ body:has(.presence) .back-to-top {
 .presence__create-panel[open] > summary {
   margin-bottom: 22px;
 }
+
+/* Touch-first editorial review: readable fields and controls at every phone size. */
+.presence .presence__actions > label {
+  display: grid;
+  flex: 1 1 100%;
+  gap: 10px;
+  min-width: 0;
+}
+.presence .presence__review-heading {
+  flex-wrap: wrap;
+  gap: 12px;
+}
+.presence .presence__review-heading h2 {
+  flex: 1 1 10rem;
+  min-width: 0;
+}
+.presence .presence__badge {
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+.presence .presence__panel > .presence__plan {
+  padding: 0;
+  border: 0;
+  background: transparent;
+}
+@media (max-width: 900px) {
+  .presence button,
+  .presence .presence__step-controls button {
+    min-width: 44px;
+    min-height: 44px;
+  }
+  .presence input:not([type="checkbox"]),
+  .presence select,
+  .presence textarea {
+    font-size: 16px;
+    min-height: 48px;
+  }
+  .presence .presence__strategy label:has(input[type="checkbox"]),
+  .presence__check {
+    min-height: 44px;
+    line-height: 1.5;
+  }
+  .presence .presence__strategy input[type="checkbox"],
+  .presence__check input[type="checkbox"] {
+    width: 20px;
+    height: 20px;
+    min-width: 20px;
+    flex-shrink: 0;
+  }
+  .presence summary {
+    min-height: 44px;
+    padding-block: 10px;
+  }
+  .presence .presence__filters label {
+    flex: 1 1 100%;
+  }
+  .presence .presence__plan-footer button {
+    width: 100%;
+  }
+}
+@media (max-width: 600px) {
+  .presence .presence__masthead {
+    padding: 22px 20px;
+  }
+  .presence .presence__hero h1 {
+    font-size: clamp(28px, 7vw, 34px);
+  }
+  .presence .presence__hero p:not(.presence__eyebrow) {
+    font-size: 16px;
+    line-height: 1.55;
+  }
+  .presence .presence__hero-stat {
+    width: 100%;
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    padding: 14px;
+    margin-top: 18px;
+  }
+  .presence .presence__hero-stat strong {
+    font-size: 32px;
+  }
+  .presence .presence__hero-stat span {
+    font-size: 13px;
+    max-width: 20ch;
+  }
+  .presence .presence__row-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+  }
+  .presence .presence__row-head .presence__badge {
+    margin: 0;
+  }
+}
+
+.presence .presence__attention {
+  color: #8b3e28;
+  background: #f8e8dd;
+  border-color: #d8b29e;
+}
+[data-theme="dark"] .presence .presence__attention {
+  color: #f4c5ac;
+  background: #3f2d27;
+  border-color: #805b4b;
+}
+@media (max-width: 900px) {
+  .presence select {
+    height: 48px;
+    appearance: none;
+    -webkit-appearance: none;
+    padding-right: 36px;
+    background-image:
+      linear-gradient(
+        45deg,
+        transparent 50%,
+        var(--color-muted-foreground) 50%
+      ),
+      linear-gradient(
+        135deg,
+        var(--color-muted-foreground) 50%,
+        transparent 50%
+      );
+    background-position:
+      calc(100% - 18px) 50%,
+      calc(100% - 13px) 50%;
+    background-size: 5px 5px;
+    background-repeat: no-repeat;
+  }
+}

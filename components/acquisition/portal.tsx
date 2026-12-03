@@ -824,14 +824,14 @@ export function AcquisitionPortal({
               locale={locale}
             />
             <ProblemOwner
-              key={detail.accountId}
+              key={`problem-owner:${detail.accountId}`}
               cycleId={cycleId}
               accountId={detail.accountId}
               roleHypothesis={detail.researchDecision?.buyer_role_hypothesis}
               locale={locale}
             />
             <CrmBoundarySection
-              key={detail.accountId}
+              key={`crm-boundary:${detail.accountId}`}
               cycleId={cycleId}
               accountId={detail.accountId}
               session={session}

@@ -382,3 +382,53 @@ describe("publication copy versus video production notes", () => {
     ).toContain("<img src=x onerror=alert(1)>")
   })
 })
+
+it("keeps long captions intact while offering a readable collapsed mobile preview", () => {
+  const body =
+    "Un inicio claro.\n\n" +
+    "Un ejemplo de cómo mejorar el trabajo diario. ".repeat(12)
+  const { container } = render(
+    <SocialPostPreview
+      locale="es"
+      platform="INSTAGRAM"
+      body={body}
+      assets={[]}
+    />,
+  )
+  const text = container.querySelector(".social-preview__copy-content")!
+  expect(text.textContent).toBe(body)
+  const expand = screen.getByRole("button", { name: "Ver texto completo" })
+  expect(expand).toHaveAttribute("aria-expanded", "false")
+  fireEvent.click(expand)
+  expect(screen.getByRole("button", { name: "Ver menos" })).toHaveAttribute(
+    "aria-expanded",
+    "true",
+  )
+  expect(text.textContent).toBe(body)
+  expect(
+    container.querySelector(".social-preview__reactions")?.textContent,
+  ).not.toMatch(/[♡◯↗▱]/)
+  expect(
+    container.querySelectorAll(".social-preview__reactions svg"),
+  ).toHaveLength(4)
+})
+
+it("can show full caption initially for the explicit editorial review task", () => {
+  const body = "Texto de revisión. ".repeat(30)
+  const { container } = render(
+    <SocialPostPreview
+      locale="es"
+      platform="INSTAGRAM"
+      body={body}
+      assets={[]}
+      expandCopy
+    />,
+  )
+  expect(screen.getByRole("button", { name: "Ver menos" })).toHaveAttribute(
+    "aria-expanded",
+    "true",
+  )
+  expect(
+    container.querySelector(".social-preview__copy-content")?.textContent,
+  ).toBe(body)
+})
