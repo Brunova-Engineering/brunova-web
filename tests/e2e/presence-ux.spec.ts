@@ -139,6 +139,13 @@ test("desktop controls stay with their own piece and stop at the piece boundary"
   expect(pinned!.y).toBeGreaterThanOrEqual(155)
   expect(pinned!.y).toBeLessThan(210)
   await screenshot(page, "desktop-sticky-review")
+  const controlBox = await controls.boundingBox()
+  await page.mouse.move(controlBox!.x + 20, controlBox!.y + 40)
+  const scrollBeforeControls = await page.evaluate(() => scrollY)
+  await page.mouse.wheel(0, 240)
+  await expect
+    .poll(() => page.evaluate(() => scrollY))
+    .toBeGreaterThan(scrollBeforeControls)
   const bottom = await desk(page).evaluate(
     (el) => el.getBoundingClientRect().bottom + scrollY,
   )

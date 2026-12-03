@@ -268,3 +268,76 @@ for (const scenario of cases) {
     }
   })
 }
+
+test("manual text fields match the API bounds and a pasted reply cannot exceed its limit", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  const fixture = await uxRoutes(page)
+  await page.goto("/es/portal/presence")
+  const groups = [
+    {
+      tab: /^Archivos y fechas/,
+      fields: [
+        ["presence-add-asset", "rightsNote", 1000],
+        ["presence-add-date", "rationale", 1000],
+      ],
+    },
+    {
+      tab: /^Conversaciones/,
+      fields: [
+        ["presence-add-interaction", "summary", 2000],
+        ["presence-add-reply", "body", 3000],
+        ["presence-add-reply", "rationale", 1000],
+      ],
+    },
+    {
+      tab: /^Ideas de anuncios/,
+      fields: [
+        ["presence-add-ad", "hypothesis", 1000],
+        ["presence-add-ad", "audience", 500],
+      ],
+    },
+    {
+      tab: /^Resultados/,
+      fields: [["presence-add-baseline", "sourceNote", 1000]],
+    },
+  ] as const
+  for (const group of groups) {
+    await navigation(page).getByRole("button", { name: group.tab }).click()
+    for (const [id, name, maximum] of group.fields) {
+      const entry = page.locator(`#${id}`)
+      if ((await entry.getAttribute("open")) === null)
+        await entry.locator(":scope > summary").click()
+      await expect(entry.locator(`[name="${name}"]`)).toHaveAttribute(
+        "maxlength",
+        String(maximum),
+      )
+    }
+  }
+
+  await navigation(page)
+    .getByRole("button", { name: /^Conversaciones/ })
+    .click()
+  const entry = page.locator("#presence-add-reply")
+  if ((await entry.getAttribute("open")) === null)
+    await entry.locator(":scope > summary").click()
+  const form = entry.locator("form")
+  const body = form.locator('[name="body"]')
+  const oversized = "ñ".repeat(3001)
+  // fill uses the browser's native text insertion, including maxlength enforcement.
+  await body.fill(oversized)
+  await expect(body).toHaveValue(oversized.slice(0, 3000))
+  expect(fixture.mutations).toHaveLength(0)
+  await form
+    .locator('[name="rationale"]')
+    .fill("Responde de forma clara a la pregunta recibida.")
+  await form.locator('button[type="submit"], button:not([type])').click()
+  await expect(entry).not.toHaveAttribute("open")
+  expect(fixture.mutations).toHaveLength(1)
+  expect(fixture.mutations[0]!.path).toBe("response_suggestions")
+  expect(fixture.mutations[0]!.body.body).toBe(oversized.slice(0, 3000))
+  expect(
+    fixture.mutations.some((mutation) => mutation.body.body === oversized),
+  ).toBe(false)
+})

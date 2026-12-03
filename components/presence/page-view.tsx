@@ -236,6 +236,31 @@ export function PresencePageView({
   const [dashboard, setDashboard] = useState<Dashboard | null>(null)
   const [ideas, setIdeas] = useState<Idea[]>([])
   const [drafts, setDrafts] = useState<Draft[]>([])
+  function draftTitle(item: Draft | string | undefined) {
+    const draft =
+      typeof item === "string" ? drafts.find((d) => d.id === item) : item
+    const ideaTitle = ideas
+      .find((idea) => idea.id === draft?.idea_id)
+      ?.title.trim()
+    if (ideaTitle) return ideaTitle
+    if (draft) {
+      const caption = parsePostPresentation(draft.body, draft.platform).caption
+      const firstLine = caption
+        ?.split(/\r?\n/)
+        .find((line) => line.trim())
+        ?.trim()
+      if (firstLine) {
+        const characters = Array.from(firstLine)
+        return characters.length > 96
+          ? `${characters.slice(0, 95).join("")}…`
+          : firstLine
+      }
+      const platform = platformNames[draft.platform]
+      if (platform)
+        return es ? `Publicación de ${platform}` : `${platform} post`
+    }
+    return es ? "Publicación" : "Post"
+  }
   const [interactions, setInteractions] = useState<Interaction[]>([])
   const [ads, setAds] = useState<AdProposal[]>([])
   const [assets, setAssets] = useState<Asset[]>([])
@@ -318,10 +343,11 @@ export function PresencePageView({
       overview: ["ideas", "drafts", "assets"],
       ideas: ["ideas"],
       drafts: ["ideas", "drafts", "assets", "calendar"],
-      production: ["drafts", "assets", "calendar"],
+      production: ["ideas", "drafts", "assets", "calendar"],
       community: ["interactions", "response_suggestions"],
       ads: ["ideas", "drafts", "assets", "ad_proposals", "metric_snapshots"],
       results: [
+        "ideas",
         "drafts",
         "interactions",
         "channel_snapshots",
@@ -647,10 +673,7 @@ export function PresencePageView({
       parentHigh
     const inherited = effectiveHigh && item.priority !== "HIGH"
     const title =
-      kind === "ideas"
-        ? (item as Idea).title
-        : ideas.find((idea) => idea.id === (item as Draft).idea_id)?.title ||
-          platformNames[(item as Draft).platform]
+      kind === "ideas" ? (item as Idea).title : draftTitle(item as Draft)
     return (
       <div className="presence__priority-actions">
         {effectiveHigh && (
@@ -1849,9 +1872,7 @@ export function PresencePageView({
                       </span>
                     )}
                   </div>
-                  <h3>
-                    {ideas.find((i) => i.id === d.idea_id)?.title || d.idea_id}
-                  </h3>
+                  <h3>{draftTitle(d)}</h3>
                   <div className="presence__piece-layout">
                     <a
                       className="presence__piece-shortcut"
@@ -1871,7 +1892,9 @@ export function PresencePageView({
                               a.status !== "CHANGES_REQUESTED",
                           ),
                         )}
-                        title={ideas.find((i) => i.id === d.idea_id)?.title}
+                        title={
+                          ideas.find((idea) => idea.id === d.idea_id)?.title
+                        }
                         publishedUrl={d.published_url || undefined}
                       />
                       <CaptionEditor
@@ -2035,12 +2058,7 @@ export function PresencePageView({
                             key={`drafts:${d.id}:${d.updated_at}`}
                             locale={locale}
                             entityLabel={es ? "publicación" : "post"}
-                            itemTitle={
-                              ideas.find((idea) => idea.id === d.idea_id)
-                                ?.title ||
-                              platformNames[d.platform] ||
-                              "Brunova"
-                            }
+                            itemTitle={draftTitle(d)}
                             busy={
                               busy ||
                               editingDrafts.has(d.id) ||
@@ -2048,22 +2066,10 @@ export function PresencePageView({
                             }
                             discarded={d.status === "DISCARDED"}
                             onDiscard={() =>
-                              lifecycle(
-                                "drafts",
-                                d,
-                                "discard",
-                                ideas.find((idea) => idea.id === d.idea_id)
-                                  ?.title || "Brunova",
-                              )
+                              lifecycle("drafts", d, "discard", draftTitle(d))
                             }
                             onRestore={() =>
-                              lifecycle(
-                                "drafts",
-                                d,
-                                "restore",
-                                ideas.find((idea) => idea.id === d.idea_id)
-                                  ?.title || "Brunova",
-                              )
+                              lifecycle("drafts", d, "restore", draftTitle(d))
                             }
                           />
                         )}
@@ -2109,8 +2115,7 @@ export function PresencePageView({
                     <select name="draftId" required>
                       {editableParents.map((d) => (
                         <option key={d.id} value={d.id}>
-                          {platformNames[d.platform]} ·{" "}
-                          {ideas.find((i) => i.id === d.idea_id)?.title || d.id}
+                          {platformNames[d.platform]} · {draftTitle(d)}
                         </option>
                       ))}
                     </select>
@@ -2154,7 +2159,12 @@ export function PresencePageView({
                   </label>
                   <label>
                     {es ? "Origen y alcance de uso" : "Source and usage rights"}
-                    <textarea name="rightsNote" required minLength={10} />
+                    <textarea
+                      name="rightsNote"
+                      required
+                      minLength={10}
+                      maxLength={1000}
+                    />
                   </label>
                   <button disabled={busy || !editableParents.length}>
                     {es ? "Enviar archivo a revisión" : "Send asset to review"}
@@ -2189,8 +2199,7 @@ export function PresencePageView({
                     <select name="draftId" required>
                       {editableParents.map((d) => (
                         <option key={d.id} value={d.id}>
-                          {platformNames[d.platform]} ·{" "}
-                          {ideas.find((i) => i.id === d.idea_id)?.title || d.id}
+                          {platformNames[d.platform]} · {draftTitle(d)}
                         </option>
                       ))}
                     </select>
@@ -2201,7 +2210,12 @@ export function PresencePageView({
                   </label>
                   <label>
                     {es ? "Por qué esa fecha" : "Why this date"}
-                    <textarea name="rationale" required minLength={10} />
+                    <textarea
+                      name="rationale"
+                      required
+                      minLength={10}
+                      maxLength={1000}
+                    />
                   </label>
                   <button disabled={busy || !editableParents.length}>
                     {es ? "Guardar propuesta" : "Save proposal"}
@@ -2251,11 +2265,7 @@ export function PresencePageView({
                       {displayStatus(a.status, es)}
                     </span>
                   </div>
-                  <h3>
-                    {platformNames[
-                      drafts.find((d) => d.id === a.draft_id)?.platform || ""
-                    ] || (es ? "Pieza visual" : "Visual piece")}
-                  </h3>
+                  <h3>{draftTitle(a.draft_id)}</h3>
                   <div className="presence__piece-layout">
                     <a
                       className="presence__piece-shortcut"
@@ -2331,7 +2341,10 @@ export function PresencePageView({
                   <span className="presence__badge">
                     {displayStatus(c.status, es)}
                   </span>
-                  <h3>{new Date(c.proposed_for).toLocaleString(locale)}</h3>
+                  <h3>
+                    {draftTitle(c.draft_id)} ·{" "}
+                    {new Date(c.proposed_for).toLocaleString(locale)}
+                  </h3>
                   <div className="presence__piece-layout">
                     <a
                       className="presence__piece-shortcut"
@@ -2452,7 +2465,12 @@ export function PresencePageView({
                     </label>
                     <label>
                       {es ? "Qué ocurrió" : "What happened"}
-                      <textarea name="summary" required minLength={10} />
+                      <textarea
+                        name="summary"
+                        required
+                        minLength={10}
+                        maxLength={2000}
+                      />
                     </label>
                     <label className="presence__check">
                       <input type="checkbox" name="explicitInterest" />
@@ -2493,11 +2511,21 @@ export function PresencePageView({
                     </label>
                     <label>
                       {es ? "Respuesta" : "Response"}
-                      <textarea name="body" required minLength={10} />
+                      <textarea
+                        name="body"
+                        required
+                        minLength={10}
+                        maxLength={3000}
+                      />
                     </label>
                     <label>
                       {es ? "Por qué responder así" : "Why this response"}
-                      <textarea name="rationale" required minLength={10} />
+                      <textarea
+                        name="rationale"
+                        required
+                        minLength={10}
+                        maxLength={1000}
+                      />
                     </label>
                     <button disabled={busy || !interactions.length}>
                       {es ? "Enviar a revisión" : "Send to review"}
@@ -2617,8 +2645,7 @@ export function PresencePageView({
                         )
                         .map((d) => (
                           <option value={d.id} key={d.id}>
-                            {platformNames[d.platform]} ·{" "}
-                            {ideas.find((i) => i.id === d.idea_id)?.title}
+                            {platformNames[d.platform]} · {draftTitle(d)}
                           </option>
                         ))}
                     </select>
@@ -2627,11 +2654,21 @@ export function PresencePageView({
                     {es
                       ? "¿Qué quieres comprobar?"
                       : "What do you want to test?"}
-                    <textarea name="hypothesis" required minLength={20} />
+                    <textarea
+                      name="hypothesis"
+                      required
+                      minLength={20}
+                      maxLength={1000}
+                    />
                   </label>
                   <label>
                     {es ? "Audiencia" : "Audience"}
-                    <input name="audience" required minLength={10} />
+                    <input
+                      name="audience"
+                      required
+                      minLength={10}
+                      maxLength={500}
+                    />
                   </label>
                   <label>
                     {es
@@ -2810,7 +2847,12 @@ export function PresencePageView({
                   </label>
                   <label>
                     {es ? "Qué mostró el origen" : "What the source showed"}
-                    <textarea name="sourceNote" required minLength={10} />
+                    <textarea
+                      name="sourceNote"
+                      required
+                      minLength={10}
+                      maxLength={1000}
+                    />
                   </label>
                   <button disabled={busy}>
                     {es ? "Guardar observación" : "Save observation"}
@@ -2975,9 +3017,7 @@ export function PresencePageView({
                         .filter((d) => d.status === "PUBLISHED")
                         .map((d) => (
                           <option key={d.id} value={d.id}>
-                            {platformNames[d.platform]} ·{" "}
-                            {ideas.find((i) => i.id === d.idea_id)?.title ||
-                              d.id}
+                            {platformNames[d.platform]} · {draftTitle(d)}
                           </option>
                         ))}
                     </select>
@@ -3062,12 +3102,7 @@ export function PresencePageView({
                   </h3>
                   {latestMetricByDraft.map((m) => (
                     <div className="presence__chart-row" key={m.draft_id}>
-                      <span>
-                        {platformNames[
-                          drafts.find((d) => d.id === m.draft_id)?.platform ||
-                            ""
-                        ] || m.draft_id.slice(0, 8)}
-                      </span>
+                      <span>{draftTitle(m.draft_id)}</span>
                       <div className="presence__chart-track">
                         <div
                           style={{
@@ -3082,10 +3117,7 @@ export function PresencePageView({
               )}
               {metrics.map((m) => (
                 <article className="presence__row" key={m.id}>
-                  <h3>
-                    {drafts.find((d) => d.id === m.draft_id)?.platform ||
-                      m.draft_id}
-                  </h3>
+                  <h3>{draftTitle(m.draft_id)}</h3>
                   <p>
                     {m.impressions.toLocaleString(locale)}{" "}
                     {es ? "impresiones" : "impressions"} ·{" "}
