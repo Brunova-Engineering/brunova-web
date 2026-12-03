@@ -1,7 +1,6 @@
 "use client"
 import { useCallback, useEffect, useRef, useState } from "react"
 import Link from "next/link"
-import { ThemeControl } from "@/components/theme/theme-control"
 import type { PortalSession } from "@/lib/acquisition-api"
 import "./panel.css"
 
@@ -323,7 +322,6 @@ export function BruniaPanel({ session }: { session: PortalSession }) {
           <p>Actividad, consumo y protecciones de la aplicación.</p>
         </div>
         <div className="brunia-ops__status">
-          <ThemeControl compact locale="es" />
           <button
             onClick={(event) => editPolicy(event.currentTarget)}
             disabled={!data || !canManage}

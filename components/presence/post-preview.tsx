@@ -112,13 +112,19 @@ export function parsePostPresentation(
 ): PostPresentationCopy {
   const captionLabel =
     /(?:^|\n)[ \t]*(?:Texto de publicación|Caption|Pie de foto)[ \t]*:[ \t]*/iu
+  // Human revisions use this explicit boundary, even when the copy itself
+  // contains words such as "Guion:", "Caption:" or "Descripción:".
+  const publicationLabel =
+    /(?:^|\n)[ \t]*Texto de publicación[ \t]*:[ \t]*/iu.exec(body)
   const descriptionLabel = /(?:^|\n)[ \t]*Descripci[oó]n[ \t]*:[ \t]*/iu
   const youtubeDescription =
     platform === "YOUTUBE" ? descriptionLabel.exec(body) : null
-  const captionMatch = youtubeDescription ?? captionLabel.exec(body)
+  const captionMatch =
+    publicationLabel ?? youtubeDescription ?? captionLabel.exec(body)
+  const titleSource = captionMatch ? body.slice(0, captionMatch.index) : body
   const videoTitle =
     platform === "YOUTUBE"
-      ? (body
+      ? (titleSource
           .match(
             /(?:^|\n)[ \t]*(?:YOUTUBE[ \t]+SHORTS[ \t]*[·—:-][ \t]*)?t[ií]tulo[ \t]*:[ \t]*([^\n]+)/iu,
           )?.[1]
@@ -127,11 +133,12 @@ export function parsePostPresentation(
   if (captionMatch) {
     const start = captionMatch.index + captionMatch[0].length
     const remainder = body.slice(start)
-    const productionStart = youtubeDescription
-      ? /(?:^|\n)[ \t]*(?:Cap[ií]tulos del Short|Guion|Script|Notas de producción)[ \t]*:/iu.exec(
-          remainder,
-        )?.index
-      : undefined
+    const productionStart =
+      captionMatch === youtubeDescription
+        ? /(?:^|\n)[ \t]*(?:Cap[ií]tulos del Short|Guion|Script|Notas de producción)[ \t]*:/iu.exec(
+            remainder,
+          )?.index
+        : undefined
     const end =
       productionStart === undefined ? body.length : start + productionStart
     const caption = body.slice(start, end).trim()
