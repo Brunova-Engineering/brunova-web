@@ -234,6 +234,8 @@ export function PresencePageView({
   const [assetStatus, setAssetStatus] = useState("IN_REVIEW")
   const [draftChannel, setDraftChannel] = useState("ALL")
   const [dashboard, setDashboard] = useState<Dashboard | null>(null)
+  const isActivePlatform = (platform: string | undefined) =>
+    Boolean(platform && dashboard?.activePlatforms.includes(platform))
   const [ideas, setIdeas] = useState<Idea[]>([])
   const [drafts, setDrafts] = useState<Draft[]>([])
   function draftTitle(item: Draft | string | undefined) {
@@ -693,6 +695,8 @@ export function PresencePageView({
               type="button"
               disabled={
                 busy ||
+                (kind === "drafts" &&
+                  !isActivePlatform((item as Draft).platform)) ||
                 editingDrafts.has(item.id) ||
                 feedbackEditing.has(reviewKey("draft", item.id))
               }
@@ -808,9 +812,31 @@ export function PresencePageView({
       dashboard?.activePlatforms.includes(key) &&
       dashboard.workPlan.brief?.channels.includes(key),
   )
-  const editableParents = drafts.filter((draft) =>
-    ["IN_REVIEW", "CHANGES_REQUESTED", "APPROVED"].includes(draft.status),
+  const activeChannels = Object.entries(platformNames).filter(([platform]) =>
+    isActivePlatform(platform),
   )
+  const editableParents = drafts.filter(
+    (draft) =>
+      isActivePlatform(draft.platform) &&
+      ["IN_REVIEW", "CHANGES_REQUESTED", "APPROVED"].includes(draft.status),
+  )
+  const editableParentIds = new Set(editableParents.map((draft) => draft.id))
+  function isPausedDraft(draftId: string) {
+    const draft = drafts.find((item) => item.id === draftId)
+    return Boolean(draft && !isActivePlatform(draft.platform))
+  }
+  const publishedParents = drafts.filter(
+    (draft) => isActivePlatform(draft.platform) && draft.status === "PUBLISHED",
+  )
+  const adParents = publishedParents.filter((draft) =>
+    metrics.some((metric) => metric.draft_id === draft.id),
+  )
+  const activeInteractions = interactions.filter((interaction) =>
+    isActivePlatform(interaction.platform),
+  )
+  const noActiveTargets = es
+    ? "No hay opciones en redes habilitadas. El historial se conserva."
+    : "No options are available on enabled channels. Your history is preserved."
   const manualRun = dashboard?.latestRuns.find(
     (r) => r.id === dashboard.manualRequest?.run_id,
   )
@@ -866,7 +892,7 @@ export function PresencePageView({
     drafts,
     ideas,
     outcomes,
-    dashboard?.workPlan?.brief?.channels ?? [],
+    draftPlatforms.map(([platform]) => platform),
     dashboard?.workPlan?.version ?? -1,
     new Set(
       assets
@@ -874,7 +900,13 @@ export function PresencePageView({
         .map((a) => a.draft_id),
     ),
   )
-  const recommended = recommendation?.piece
+  const retainedReview =
+    tab === "overview"
+      ? drafts.find((draft) => editingDrafts.has(draft.id))
+      : undefined
+  const recommended = retainedReview || recommendation?.piece
+  const currentRecommendation =
+    recommendation?.piece.id === recommended?.id ? recommendation : undefined
   const recommendedIdea = ideas.find((i) => i.id === recommended?.idea_id)
   const recommendedAssets = assets.filter(
     (a) =>
@@ -1107,6 +1139,11 @@ export function PresencePageView({
                       {es ? "Revisión especial" : "Special review"}
                     </span>
                   )}
+                  {!isActivePlatform(recommended.platform) && (
+                    <span className="presence__badge">
+                      {es ? "Red pausada" : "Channel paused"}
+                    </span>
+                  )}
                 </div>
                 <div className="presence__creative-layout">
                   <a
@@ -1130,7 +1167,7 @@ export function PresencePageView({
                       locale={locale}
                       csrfToken={session.csrfToken}
                       canManage={canManage}
-                      disabled={busy}
+                      disabled={busy || !isActivePlatform(recommended.platform)}
                       onSaved={applyDraftRevision}
                       onOpenChange={handleEditorOpen}
                     />
@@ -1140,14 +1177,21 @@ export function PresencePageView({
                     id={`review-main-${recommended.id}`}
                   >
                     <h3>{es ? "Tu revisión" : "Your review"}</h3>
-                    {recommendation?.manualPriority && (
+                    {!isActivePlatform(recommended.platform) && (
+                      <p role="status" className="presence__muted">
+                        {es
+                          ? "Esta red está pausada. Tu texto se conserva; podrás guardarlo cuando vuelva a activarse."
+                          : "This channel is paused. Your text is preserved; you can save it when the channel is enabled again."}
+                      </p>
+                    )}
+                    {currentRecommendation?.manualPriority && (
                       <p className="presence__badge presence__priority-badge">
                         {es
                           ? "Primero por tu prioridad"
                           : "First by your priority"}
                       </p>
                     )}
-                    {canManage && (
+                    {canManage && isActivePlatform(recommended.platform) && (
                       <ReviewForm
                         storageKey={reviewKey("draft", recommended.id)}
                         onEditingChange={handleFeedbackOpen}
@@ -1249,18 +1293,19 @@ export function PresencePageView({
                           {a.rights_basis} · {a.rights_note}
                         </p>
                       ))}
-                      {recommendation && recommendation.linked > 0 && (
-                        <p>
-                          {recommendation.linked}{" "}
-                          {es
-                            ? "conversaciones vinculadas;"
-                            : "linked conversations;"}{" "}
-                          {recommendation.wins}{" "}
-                          {es
-                            ? "ventas confirmadas en piezas comparables."
-                            : "confirmed sales for comparable pieces."}
-                        </p>
-                      )}
+                      {currentRecommendation &&
+                        currentRecommendation.linked > 0 && (
+                          <p>
+                            {currentRecommendation.linked}{" "}
+                            {es
+                              ? "conversaciones vinculadas;"
+                              : "linked conversations;"}{" "}
+                            {currentRecommendation.wins}{" "}
+                            {es
+                              ? "ventas confirmadas en piezas comparables."
+                              : "confirmed sales for comparable pieces."}
+                          </p>
+                        )}
                     </details>
                     {canManage && (
                       <RecoveryActions
@@ -1275,6 +1320,7 @@ export function PresencePageView({
                         itemTitle={recommendedIdea?.title || "Brunova"}
                         busy={
                           busy ||
+                          !isActivePlatform(recommended.platform) ||
                           editingDrafts.has(recommended.id) ||
                           feedbackEditing.has(
                             reviewKey("draft", recommended.id),
@@ -1873,6 +1919,13 @@ export function PresencePageView({
                     )}
                   </div>
                   <h3>{draftTitle(d)}</h3>
+                  {!isActivePlatform(d.platform) && (
+                    <p role="status" className="presence__muted">
+                      {es
+                        ? "Red pausada. Tu texto se conserva; podrás guardarlo cuando vuelva a activarse."
+                        : "Channel paused. Your text is preserved; you can save it when the channel is enabled again."}
+                    </p>
+                  )}
                   <div className="presence__piece-layout">
                     <a
                       className="presence__piece-shortcut"
@@ -1902,7 +1955,7 @@ export function PresencePageView({
                         locale={locale}
                         csrfToken={session.csrfToken}
                         canManage={canManage}
-                        disabled={busy}
+                        disabled={busy || !isActivePlatform(d.platform)}
                         onSaved={applyDraftRevision}
                         onOpenChange={handleEditorOpen}
                       />
@@ -1982,22 +2035,24 @@ export function PresencePageView({
                       <h4>{es ? "Revisar publicación" : "Review post"}</h4>
                       {["IN_REVIEW", "CHANGES_REQUESTED"].includes(d.status) &&
                         priorityControls("drafts", d)}
-                      {canManage && d.status === "IN_REVIEW" && (
-                        <ReviewForm
-                          storageKey={reviewKey("draft", d.id)}
-                          onEditingChange={handleFeedbackOpen}
-                          approveLabel={es ? "Aprobar texto" : "Approve copy"}
-                          locale={locale}
-                          busy={busy || editingDrafts.has(d.id)}
-                          onReview={(decision, note) =>
-                            post(`drafts/${d.id}/review`, {
-                              decision,
-                              note,
-                              expectedUpdatedAt: d.updated_at,
-                            })
-                          }
-                        />
-                      )}
+                      {canManage &&
+                        isActivePlatform(d.platform) &&
+                        d.status === "IN_REVIEW" && (
+                          <ReviewForm
+                            storageKey={reviewKey("draft", d.id)}
+                            onEditingChange={handleFeedbackOpen}
+                            approveLabel={es ? "Aprobar texto" : "Approve copy"}
+                            locale={locale}
+                            busy={busy || editingDrafts.has(d.id)}
+                            onReview={(decision, note) =>
+                              post(`drafts/${d.id}/review`, {
+                                decision,
+                                note,
+                                expectedUpdatedAt: d.updated_at,
+                              })
+                            }
+                          />
+                        )}
                       {canManage &&
                         (d.status === "APPROVED" ||
                           d.status === "IN_REVIEW") && (
@@ -2038,7 +2093,9 @@ export function PresencePageView({
                               maxLength={1200}
                             />
                           </label>
-                          <button disabled={busy}>
+                          <button
+                            disabled={busy || !isActivePlatform(d.platform)}
+                          >
                             {es ? "Registrar comprobante" : "Record receipt"}
                           </button>
                         </form>
@@ -2061,6 +2118,7 @@ export function PresencePageView({
                             itemTitle={draftTitle(d)}
                             busy={
                               busy ||
+                              !isActivePlatform(d.platform) ||
                               editingDrafts.has(d.id) ||
                               feedbackEditing.has(reviewKey("draft", d.id))
                             }
@@ -2169,6 +2227,9 @@ export function PresencePageView({
                   <button disabled={busy || !editableParents.length}>
                     {es ? "Enviar archivo a revisión" : "Send asset to review"}
                   </button>
+                  {canShowEmpty && !editableParents.length && (
+                    <p className="presence__muted">{noActiveTargets}</p>
+                  )}
                 </form>
               </ManualEntry>
             )}
@@ -2220,6 +2281,9 @@ export function PresencePageView({
                   <button disabled={busy || !editableParents.length}>
                     {es ? "Guardar propuesta" : "Save proposal"}
                   </button>
+                  {canShowEmpty && !editableParents.length && (
+                    <p className="presence__muted">{noActiveTargets}</p>
+                  )}
                 </form>
               </ManualEntry>
             )}
@@ -2301,23 +2365,33 @@ export function PresencePageView({
                       id={`review-a-${a.id}`}
                     >
                       <h4>{es ? "Revisar archivo" : "Review asset"}</h4>
-                      {canManage && a.status === "IN_REVIEW" && (
-                        <ReviewForm
-                          storageKey={reviewKey("asset", a.id)}
-                          onEditingChange={handleFeedbackOpen}
-                          approveLabel={
-                            es ? "Aprobar archivo" : "Approve asset"
-                          }
-                          locale={locale}
-                          busy={busy}
-                          onReview={(decision, note) =>
-                            post(`assets/${a.id}/review`, {
-                              decision,
-                              note,
-                            })
-                          }
-                        />
-                      )}
+                      {a.status === "IN_REVIEW" &&
+                        !editableParentIds.has(a.draft_id) && (
+                          <p className="presence__muted">
+                            {es
+                              ? "La publicación ya no está en preparación. Este archivo es solo de consulta."
+                              : "The post is no longer being prepared. This asset is available for reference only."}
+                          </p>
+                        )}
+                      {canManage &&
+                        a.status === "IN_REVIEW" &&
+                        editableParentIds.has(a.draft_id) && (
+                          <ReviewForm
+                            storageKey={reviewKey("asset", a.id)}
+                            onEditingChange={handleFeedbackOpen}
+                            approveLabel={
+                              es ? "Aprobar archivo" : "Approve asset"
+                            }
+                            locale={locale}
+                            busy={busy}
+                            onReview={(decision, note) =>
+                              post(`assets/${a.id}/review`, {
+                                decision,
+                                note,
+                              })
+                            }
+                          />
+                        )}
                     </aside>
                   </div>
                 </article>
@@ -2341,6 +2415,11 @@ export function PresencePageView({
                   <span className="presence__badge">
                     {displayStatus(c.status, es)}
                   </span>
+                  {isPausedDraft(c.draft_id) && (
+                    <span className="presence__badge">
+                      {es ? "Red pausada" : "Channel paused"}
+                    </span>
+                  )}
                   <h3>
                     {draftTitle(c.draft_id)} ·{" "}
                     {new Date(c.proposed_for).toLocaleString(locale)}
@@ -2385,21 +2464,35 @@ export function PresencePageView({
                       id={`review-c-${c.id}`}
                     >
                       <h4>{es ? "Revisar fecha" : "Review date"}</h4>
-                      {canManage && c.status === "PROPOSED" && (
-                        <ReviewForm
-                          storageKey={reviewKey("date", c.id)}
-                          onEditingChange={handleFeedbackOpen}
-                          approveLabel={es ? "Aprobar fecha" : "Approve date"}
-                          locale={locale}
-                          busy={busy}
-                          onReview={(decision, note) =>
-                            post(`calendar/${c.id}/review`, {
-                              decision,
-                              note,
-                            })
-                          }
-                        />
-                      )}
+                      {c.status === "PROPOSED" &&
+                        !editableParentIds.has(c.draft_id) && (
+                          <p className="presence__muted">
+                            {isPausedDraft(c.draft_id)
+                              ? es
+                                ? "La red está pausada. Esta fecha es solo de consulta."
+                                : "The channel is paused. This date is available for reference only."
+                              : es
+                                ? "La publicación ya no está en preparación. Esta fecha es solo de consulta."
+                                : "The post is no longer being prepared. This date is available for reference only."}
+                          </p>
+                        )}
+                      {canManage &&
+                        c.status === "PROPOSED" &&
+                        editableParentIds.has(c.draft_id) && (
+                          <ReviewForm
+                            storageKey={reviewKey("date", c.id)}
+                            onEditingChange={handleFeedbackOpen}
+                            approveLabel={es ? "Aprobar fecha" : "Approve date"}
+                            locale={locale}
+                            busy={busy}
+                            onReview={(decision, note) =>
+                              post(`calendar/${c.id}/review`, {
+                                decision,
+                                note,
+                              })
+                            }
+                          />
+                        )}
                     </aside>
                   </div>
                 </article>
@@ -2441,16 +2534,12 @@ export function PresencePageView({
                   >
                     <label>
                       {es ? "Red" : "Channel"}
-                      <select name="platform">
-                        {Object.entries(platformNames)
-                          .filter(([key]) =>
-                            dashboard?.activePlatforms.includes(key),
-                          )
-                          .map(([v, n]) => (
-                            <option key={v} value={v}>
-                              {n}
-                            </option>
-                          ))}
+                      <select name="platform" required>
+                        {activeChannels.map(([v, n]) => (
+                          <option key={v} value={v}>
+                            {n}
+                          </option>
+                        ))}
                       </select>
                     </label>
                     <label>
@@ -2478,9 +2567,12 @@ export function PresencePageView({
                         ? "Expresó interés comercial explícito"
                         : "Expressed explicit commercial interest"}
                     </label>
-                    <button disabled={busy}>
+                    <button disabled={busy || !activeChannels.length}>
                       {es ? "Registrar" : "Record"}
                     </button>
+                    {canShowEmpty && !activeChannels.length && (
+                      <p className="presence__muted">{noActiveTargets}</p>
+                    )}
                   </form>
                 </ManualEntry>
                 <ManualEntry
@@ -2501,7 +2593,7 @@ export function PresencePageView({
                     <label>
                       {es ? "Interacción" : "Interaction"}
                       <select name="interactionId" required>
-                        {interactions.map((x) => (
+                        {activeInteractions.map((x) => (
                           <option key={x.id} value={x.id}>
                             {platformNames[x.platform]} ·{" "}
                             {x.summary.slice(0, 55)}
@@ -2527,9 +2619,12 @@ export function PresencePageView({
                         maxLength={1000}
                       />
                     </label>
-                    <button disabled={busy || !interactions.length}>
+                    <button disabled={busy || !activeInteractions.length}>
                       {es ? "Enviar a revisión" : "Send to review"}
                     </button>
+                    {canShowEmpty && !activeInteractions.length && (
+                      <p className="presence__muted">{noActiveTargets}</p>
+                    )}
                   </form>
                 </ManualEntry>
               </>
@@ -2547,6 +2642,11 @@ export function PresencePageView({
                   <span className="presence__badge">
                     {platformNames[x.platform]}
                   </span>
+                  {!isActivePlatform(x.platform) && (
+                    <span className="presence__badge">
+                      {es ? "Red pausada" : "Channel paused"}
+                    </span>
+                  )}
                   {x.explicit_interest === 1 && (
                     <span className="presence__badge">
                       {es ? "Interés explícito" : "Explicit interest"}
@@ -2579,23 +2679,25 @@ export function PresencePageView({
                           </summary>
                           <p>{r.rationale}</p>
                         </details>
-                        {canManage && r.status === "IN_REVIEW" && (
-                          <ReviewForm
-                            storageKey={reviewKey("reply", r.id)}
-                            onEditingChange={handleFeedbackOpen}
-                            approveLabel={
-                              es ? "Aprobar respuesta" : "Approve reply"
-                            }
-                            locale={locale}
-                            busy={busy}
-                            onReview={(decision, note) =>
-                              post(`response_suggestions/${r.id}/review`, {
-                                decision,
-                                note,
-                              })
-                            }
-                          />
-                        )}
+                        {canManage &&
+                          isActivePlatform(x.platform) &&
+                          r.status === "IN_REVIEW" && (
+                            <ReviewForm
+                              storageKey={reviewKey("reply", r.id)}
+                              onEditingChange={handleFeedbackOpen}
+                              approveLabel={
+                                es ? "Aprobar respuesta" : "Approve reply"
+                              }
+                              locale={locale}
+                              busy={busy}
+                              onReview={(decision, note) =>
+                                post(`response_suggestions/${r.id}/review`, {
+                                  decision,
+                                  note,
+                                })
+                              }
+                            />
+                          )}
                       </div>
                     ))}
                 </article>
@@ -2637,17 +2739,11 @@ export function PresencePageView({
                   <label>
                     {es ? "Publicación" : "Published post"}
                     <select name="draftId" required>
-                      {drafts
-                        .filter(
-                          (d) =>
-                            d.status === "PUBLISHED" &&
-                            metrics.some((m) => m.draft_id === d.id),
-                        )
-                        .map((d) => (
-                          <option value={d.id} key={d.id}>
-                            {platformNames[d.platform]} · {draftTitle(d)}
-                          </option>
-                        ))}
+                      {adParents.map((d) => (
+                        <option value={d.id} key={d.id}>
+                          {platformNames[d.platform]} · {draftTitle(d)}
+                        </option>
+                      ))}
                     </select>
                   </label>
                   <label>
@@ -2683,18 +2779,12 @@ export function PresencePageView({
                       required
                     />
                   </label>
-                  <button
-                    disabled={
-                      busy ||
-                      !drafts.some(
-                        (d) =>
-                          d.status === "PUBLISHED" &&
-                          metrics.some((m) => m.draft_id === d.id),
-                      )
-                    }
-                  >
+                  <button disabled={busy || !adParents.length}>
                     {es ? "Guardar propuesta" : "Save proposal"}
                   </button>
+                  {canShowEmpty && !adParents.length && (
+                    <p className="presence__muted">{noActiveTargets}</p>
+                  )}
                 </form>
               </ManualEntry>
             )}
@@ -2800,16 +2890,12 @@ export function PresencePageView({
                 >
                   <label>
                     {es ? "Red" : "Channel"}
-                    <select name="platform">
-                      {Object.entries(platformNames)
-                        .filter(([key]) =>
-                          dashboard?.activePlatforms.includes(key),
-                        )
-                        .map(([value, name]) => (
-                          <option key={value} value={value}>
-                            {name}
-                          </option>
-                        ))}
+                    <select name="platform" required>
+                      {activeChannels.map(([value, name]) => (
+                        <option key={value} value={value}>
+                          {name}
+                        </option>
+                      ))}
                     </select>
                   </label>
                   <label>
@@ -2854,9 +2940,12 @@ export function PresencePageView({
                       maxLength={1000}
                     />
                   </label>
-                  <button disabled={busy}>
+                  <button disabled={busy || !activeChannels.length}>
                     {es ? "Guardar observación" : "Save observation"}
                   </button>
+                  {canShowEmpty && !activeChannels.length && (
+                    <p className="presence__muted">{noActiveTargets}</p>
+                  )}
                 </form>
               </ManualEntry>
             )}
@@ -3013,13 +3102,11 @@ export function PresencePageView({
                   <label>
                     {es ? "Publicación" : "Published post"}
                     <select name="draftId" required>
-                      {drafts
-                        .filter((d) => d.status === "PUBLISHED")
-                        .map((d) => (
-                          <option key={d.id} value={d.id}>
-                            {platformNames[d.platform]} · {draftTitle(d)}
-                          </option>
-                        ))}
+                      {publishedParents.map((d) => (
+                        <option key={d.id} value={d.id}>
+                          {platformNames[d.platform]} · {draftTitle(d)}
+                        </option>
+                      ))}
                     </select>
                   </label>
                   <label>
@@ -3064,13 +3151,12 @@ export function PresencePageView({
                       />
                     </label>
                   ))}
-                  <button
-                    disabled={
-                      busy || !drafts.some((d) => d.status === "PUBLISHED")
-                    }
-                  >
+                  <button disabled={busy || !publishedParents.length}>
                     {es ? "Guardar medición" : "Save metrics"}
                   </button>
+                  {canShowEmpty && !publishedParents.length && (
+                    <p className="presence__muted">{noActiveTargets}</p>
+                  )}
                 </form>
               </ManualEntry>
             )}
