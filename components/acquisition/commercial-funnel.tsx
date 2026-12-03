@@ -391,7 +391,23 @@ export function CommercialFunnel({
             )}
           </p>
           {data.channels && data.channels.length > 0 && (
-            <div className="acq-funnel-channels">
+            <div
+              className="acq-funnel-channels"
+              role="region"
+              tabIndex={0}
+              aria-label={
+                es ? "Actividad registrada por canal" : "Recorded activity by channel"
+              }
+              onKeyDown={(event) => {
+                if (event.target !== event.currentTarget ||
+                  !["ArrowLeft", "ArrowRight"].includes(event.key)) return
+                event.preventDefault()
+                event.currentTarget.scrollBy({
+                  left: (event.key === "ArrowRight" ? 1 : -1) *
+                    Math.max(160, event.currentTarget.clientWidth * 0.8),
+                })
+              }}
+            >
               <table>
                 <caption>
                   {es

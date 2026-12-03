@@ -171,6 +171,15 @@ const runStatusNames: Record<string, string> = {
   TIMED_OUT: "agotada",
 }
 
+function expandReviewCopy(control: HTMLElement) {
+  const card = control.closest(".presence__review-desk, .presence__row")
+  card
+    ?.querySelector<HTMLButtonElement>(
+      '.social-preview__read-more[aria-expanded="false"]',
+    )
+    ?.click()
+}
+
 function PackageDecision({
   es,
   busy,
@@ -187,7 +196,13 @@ function PackageDecision({
       <button disabled={busy} onClick={() => void submit("APPROVED", "")}>
         {es ? "Aprobar pieza" : "Approve piece"}
       </button>
-      <button disabled={busy} onClick={() => setEditing(!editing)}>
+      <button
+        disabled={busy}
+        onClick={(event) => {
+          expandReviewCopy(event.currentTarget)
+          setEditing(!editing)
+        }}
+      >
         {es ? "Pedir cambios" : "Request changes"}
       </button>
       <button disabled={busy} onClick={() => void submit("DISCARDED", "")}>
@@ -248,7 +263,10 @@ function ReviewForm({
           type="button"
           disabled={busy}
           aria-expanded={editing}
-          onClick={() => setEditing(!editing)}
+          onClick={(event) => {
+            expandReviewCopy(event.currentTarget)
+            setEditing(!editing)
+          }}
         >
           {es ? "Pedir cambios" : "Request changes"}
         </button>
@@ -713,10 +731,16 @@ export function PresencePageView({
                   <span className="presence__badge">
                     {platformNames[recommended.platform]}
                   </span>
+                  {recommended.risk === "HIGH" && (
+                    <span className="presence__badge presence__attention">
+                      {es ? "Revisión especial" : "Special review"}
+                    </span>
+                  )}
                 </div>
                 <div className="presence__creative-layout">
                   <SocialPostPreview
                     locale={locale}
+                    expandCopy
                     platform={recommended.platform}
                     body={recommended.body}
                     assets={previewAssets(recommendedAssets)}
@@ -1153,7 +1177,11 @@ export function PresencePageView({
                     <span className="presence__badge">
                       {statusNames[d.status] || d.status}
                     </span>
-                    <span className="presence__badge">{d.risk}</span>
+                    {d.risk === "HIGH" && (
+                      <span className="presence__badge presence__attention">
+                        {es ? "Revisión especial" : "Special review"}
+                      </span>
+                    )}
                   </div>
                   <h3>
                     {ideas.find((i) => i.id === d.idea_id)?.title || d.idea_id}
@@ -1172,35 +1200,70 @@ export function PresencePageView({
                     title={ideas.find((i) => i.id === d.idea_id)?.title}
                     publishedUrl={d.published_url || undefined}
                   />
-                  {d.visual_brief && (
-                    <p className="presence__muted">
-                      {es ? "Visual:" : "Visual:"} {d.visual_brief}
-                    </p>
-                  )}
-                  {assets
-                    .filter(
-                      (a) =>
-                        a.draft_id === d.id && a.status !== "CHANGES_REQUESTED",
-                    )
-                    .map((a) => (
-                      <p className="presence__muted" key={a.id}>
-                        <a href={a.asset_url} target="_blank" rel="noreferrer">
-                          {es ? "Abrir archivo vinculado" : "Open linked asset"}{" "}
-                          ↗
-                        </a>{" "}
-                        · {a.kind} · {statusNames[a.status] || a.status}
+                  <details className="presence__provenance">
+                    <summary>
+                      {es
+                        ? "Producción, archivos y revisión"
+                        : "Production, files and review"}
+                    </summary>
+                    {d.visual_brief && (
+                      <p>
+                        <strong>
+                          {es ? "Indicación visual" : "Visual direction"}
+                        </strong>
+                        <br />
+                        {d.visual_brief}
                       </p>
-                    ))}
-                  {d.review_note && (
-                    <p className="presence__muted">
-                      {es ? "Revisión:" : "Review:"} {d.review_note}
+                    )}
+                    <p>
+                      {es ? "Nivel de revisión" : "Review level"}:{" "}
+                      {(
+                        {
+                          LOW: es ? "Habitual" : "Standard",
+                          MEDIUM: es ? "Requiere atención" : "Needs attention",
+                          HIGH: es ? "Revisión especial" : "Special review",
+                        } as Record<string, string>
+                      )[d.risk] || d.risk}
                     </p>
-                  )}
-                  {d.published_url && (
-                    <a href={d.published_url} target="_blank" rel="noreferrer">
-                      {es ? "Ver publicación" : "View post"} ↗
-                    </a>
-                  )}
+                    {assets
+                      .filter(
+                        (a) =>
+                          a.draft_id === d.id &&
+                          a.status !== "CHANGES_REQUESTED",
+                      )
+                      .map((a) => (
+                        <p key={a.id}>
+                          <a
+                            href={a.asset_url}
+                            target="_blank"
+                            rel="noreferrer"
+                          >
+                            {es
+                              ? "Abrir archivo vinculado"
+                              : "Open linked asset"}
+                          </a>
+                          {" · "}
+                          {(
+                            {
+                              IMAGE: es ? "Imagen" : "Image",
+                              VIDEO: "Video",
+                              SCREEN_CAPTURE: es ? "Captura" : "Screen capture",
+                            } as Record<string, string>
+                          )[a.kind] || a.kind}
+                          {" · "}
+                          {statusNames[a.status] || a.status}
+                        </p>
+                      ))}
+                    {d.review_note && (
+                      <p>
+                        <strong>
+                          {es ? "Última revisión" : "Latest review"}
+                        </strong>
+                        <br />
+                        {d.review_note}
+                      </p>
+                    )}
+                  </details>
                   {canManage && d.status === "IN_REVIEW" && (
                     <ReviewForm
                       approveLabel={es ? "Aprobar texto" : "Approve copy"}
@@ -1370,8 +1433,8 @@ export function PresencePageView({
                     </summary>
                     <p>{a.rights_note}</p>
                     <small>{a.rights_basis}</small>
+                    {a.review_note && <p>{a.review_note}</p>}
                   </details>
-                  {a.review_note && <p>{a.review_note}</p>}
                   {canManage && a.status === "IN_REVIEW" && (
                     <ReviewForm
                       approveLabel={es ? "Aprobar archivo" : "Approve asset"}
@@ -1479,12 +1542,15 @@ export function PresencePageView({
                       ),
                     )}
                   />
-                  <p>{c.rationale}</p>
-                  <small>
-                    {drafts.find((d) => d.id === c.draft_id)?.platform ||
-                      c.draft_id}
-                  </small>
-                  {c.review_note && <p>{c.review_note}</p>}
+                  <details className="presence__provenance">
+                    <summary>
+                      {es
+                        ? "Por qué se propone esta fecha"
+                        : "Why this date is proposed"}
+                    </summary>
+                    <p>{c.rationale}</p>
+                    {c.review_note && <p>{c.review_note}</p>}
+                  </details>
                   {canManage && c.status === "PROPOSED" && (
                     <ReviewForm
                       approveLabel={es ? "Aprobar fecha" : "Approve date"}
@@ -1584,7 +1650,12 @@ export function PresencePageView({
                           <strong>Brunova · {platformNames[x.platform]}</strong>
                           <p className="presence__body">{r.body}</p>
                         </div>
-                        <small>{r.rationale}</small>
+                        <details className="presence__provenance">
+                          <summary>
+                            {es ? "Por qué esta respuesta" : "Why this reply"}
+                          </summary>
+                          <p>{r.rationale}</p>
+                        </details>
                         {canManage && r.status === "IN_REVIEW" && (
                           <ReviewForm
                             approveLabel={

@@ -1980,7 +1980,7 @@ body:has(.acq[data-authenticated="true"]) .back-to-top {
   max-width: 58ch;
 }
 .acq-contact-total {
-  border: 1px solid #494640;
+  border: 1px solid var(--color-border);
   border-radius: 99px;
   padding: 0.55rem 0.85rem;
   white-space: nowrap;
@@ -1998,7 +1998,7 @@ body:has(.acq[data-authenticated="true"]) .back-to-top {
   gap: 0.6rem;
 }
 .acq-contact-cadence-action > button {
-  border: 1px solid #494640;
+  border: 1px solid var(--color-border);
   border-radius: 99px;
   padding: 0.55rem 0.85rem;
   background: transparent;
@@ -2032,9 +2032,9 @@ body:has(.acq[data-authenticated="true"]) .back-to-top {
 .acq-contact-cadence-fields input,
 .acq-contact-cadence-reason textarea {
   width: 100%;
-  border: 1px solid #494640;
+  border: 1px solid var(--color-border);
   border-radius: 0.4rem;
-  background: #151514;
+  background: var(--color-surface);
   color: inherit;
   padding: 0.65rem;
   font: inherit;
@@ -2046,7 +2046,7 @@ body:has(.acq[data-authenticated="true"]) .back-to-top {
 .acq-contact-filters {
   display: grid;
   gap: 1rem;
-  border-block: 1px solid #383630;
+  border-block: 1px solid var(--color-border);
   padding: 1.15rem 0;
 }
 .acq-contact-filters fieldset {
@@ -2084,25 +2084,25 @@ body:has(.acq[data-authenticated="true"]) .back-to-top {
   order: -1;
 }
 .acq-contact-filters legend {
-  color: #a7a39c;
+  color: var(--color-muted-foreground);
   font-size: 0.73rem;
   letter-spacing: 0.07em;
   text-transform: uppercase;
   margin-bottom: 0.5rem;
 }
 .acq-contact-filter-detail {
-  border-top: 1px solid #383630;
+  border-top: 1px solid var(--color-border);
   padding-top: 0.8rem;
 }
 .acq-contact-filter-detail > summary {
   width: fit-content;
-  color: #e2dfd8;
+  color: var(--color-foreground);
   font-size: 0.84rem;
   cursor: pointer;
 }
 .acq-contact-filter-detail > summary:hover,
 .acq-contact-filter-detail > summary:focus-visible {
-  color: #f2dba9;
+  color: var(--color-accent);
 }
 .acq-contact-filter-detail[open] fieldset {
   margin-top: 0.85rem;
@@ -2112,10 +2112,10 @@ body:has(.acq[data-authenticated="true"]) .back-to-top {
   align-items: center;
   gap: 0.55rem;
   padding: 0.55rem 0.8rem;
-  border: 1px solid #48443e;
+  border: 1px solid var(--color-border);
   border-radius: 99px;
-  background: #181715;
-  color: #e2dfd8;
+  background: var(--color-surface);
+  color: var(--color-foreground);
   font: inherit;
   font-size: 0.82rem;
   cursor: pointer;
@@ -2126,12 +2126,12 @@ body:has(.acq[data-authenticated="true"]) .back-to-top {
 }
 .acq-contact-filters button:hover,
 .acq-contact-filters button:focus-visible {
-  border-color: #d9c99b;
+  border-color: var(--color-accent);
 }
 .acq-contact-filters button[aria-pressed="true"] {
-  background: #eee9dd;
-  color: #181715;
-  border-color: #eee9dd;
+  background: var(--color-foreground);
+  color: var(--color-background);
+  border-color: var(--color-foreground);
 }
 .acq-contact-filters button span {
   opacity: 0.7;
@@ -2142,26 +2142,26 @@ body:has(.acq[data-authenticated="true"]) .back-to-top {
   gap: 0.4rem;
   max-width: 25rem;
   margin-top: 1.15rem;
-  color: #aaa69f;
+  color: var(--color-muted-foreground);
   font-size: 0.78rem;
 }
 .acq-contact-search input {
   min-height: 2.6rem;
   width: 100%;
   padding: 0.6rem 0.8rem;
-  border: 1px solid #48443e;
+  border: 1px solid var(--color-border);
   border-radius: 0.25rem;
-  background: #12110f;
-  color: #eee9dd;
+  background: var(--color-surface);
+  color: var(--color-foreground);
   font: inherit;
   font-size: 0.88rem;
 }
 .acq-contact-search input:focus-visible {
-  outline: 2px solid #d9c99b;
+  outline: 2px solid var(--color-focus);
   outline-offset: 2px;
 }
 .acq-contact-result-count {
-  color: #aaa69f;
+  color: var(--color-muted-foreground);
   font-size: 0.8rem;
   margin: 1.1rem 0;
 }
@@ -2170,8 +2170,8 @@ body:has(.acq[data-authenticated="true"]) .back-to-top {
   gap: 0.8rem;
 }
 .acq-contact-card {
-  border: 1px solid #3e3b36;
-  background: #171613;
+  border: 1px solid var(--color-border);
+  background: var(--color-surface);
   padding: 1.25rem;
   border-radius: 0.4rem;
 }
@@ -2188,8 +2188,8 @@ body:has(.acq[data-authenticated="true"]) .back-to-top {
 }
 .acq-contact-stage-tag {
   display: inline-block;
-  border: 1px solid #aa9160;
-  color: #e2ceaa;
+  border: 1px solid var(--color-border);
+  color: var(--color-foreground);
   border-radius: 99px;
   padding: 0.35rem 0.6rem;
   font-size: 0.75rem;
@@ -2200,7 +2200,7 @@ body:has(.acq[data-authenticated="true"]) .back-to-top {
   grid-template-columns: minmax(0, 2fr) minmax(0, 0.7fr) minmax(0, 0.9fr) minmax(0, 1fr);
   gap: 1rem;
   padding: 0.9rem 0 1.15rem;
-  border-block: 1px solid #35332e;
+  border-block: 1px solid var(--color-border);
 }
 .acq-contact-card-main p {
   margin: 0;
@@ -2208,7 +2208,7 @@ body:has(.acq[data-authenticated="true"]) .back-to-top {
   gap: 0.35rem;
 }
 .acq-contact-card-main span {
-  color: #aaa69f;
+  color: var(--color-muted-foreground);
   font-size: 0.74rem;
 }
 .acq-contact-card-main strong {
@@ -2216,7 +2216,7 @@ body:has(.acq[data-authenticated="true"]) .back-to-top {
   font-weight: 550;
 }
 .acq-contact-card-main small {
-  color: #aaa69f;
+  color: var(--color-muted-foreground);
   font-size: 0.76rem;
   font-weight: 400;
 }
@@ -2225,7 +2225,7 @@ body:has(.acq[data-authenticated="true"]) .back-to-top {
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 19rem), 1fr));
   gap: 1rem;
   padding: 0.85rem 0;
-  border-bottom: 1px solid #35332e;
+  border-bottom: 1px solid var(--color-border);
 }
 .acq-contact-executive-outcomes p {
   display: grid;
@@ -2234,7 +2234,7 @@ body:has(.acq[data-authenticated="true"]) .back-to-top {
 }
 .acq-contact-executive-outcomes span,
 .acq-contact-executive-outcomes small {
-  color: #aaa69f;
+  color: var(--color-muted-foreground);
   font-size: 0.74rem;
 }
 .acq-contact-executive-outcomes strong {
@@ -2389,3 +2389,61 @@ body:has(.acq[data-authenticated="true"]) .back-to-top {
 .acq-dialog { border-radius:24px; }
 @media(max-width:900px) { .acq-heading { flex-direction:column; align-items:flex-start; gap:24px; } .acq-header-tools { align-items:flex-start; } }
 @media(max-width:600px) { .acq { padding:22px 16px 70px; } .acq-heading { padding:26px; } .acq-heading .acq-actions { gap:8px; } .acq-heading button { padding:10px 12px; } }
+
+/* Evidence stays readable inside the review viewport, including long URLs. */
+.acq li a,
+.acq-dialog a {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.acq-dialog > .acq-actions:first-child {
+  position: sticky;
+  top: -1.6rem;
+  z-index: 1;
+  margin: -1.6rem -1.6rem 1rem;
+  padding: 1rem 1.6rem;
+  background: var(--color-background);
+  border-bottom: 1px solid var(--color-border);
+}
+
+/* Avoid Safari zooming the workspace when a compact form field receives focus. */
+@media (max-width: 900px) {
+  .acq input:not([type="checkbox"]):not([type="radio"]),
+  .acq textarea,
+  .acq select {
+    min-height: 44px;
+    min-width: 0;
+    max-width: 100%;
+    font-size: 16px;
+  }
+}
+
+@media (max-width: 600px) {
+  .acq summary {
+    min-height: 44px;
+    align-content: center;
+  }
+
+  .acq-executive-controls {
+    grid-template-columns: 1fr;
+  }
+
+  .acq-funnel-inputs label {
+    min-width: 0;
+    width: 100%;
+  }
+
+  .acq-contact-filters button,
+  .acq-contact-stage-tag {
+    max-width: 100%;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+
+  .acq-dialog > .acq-actions:first-child {
+    top: -1rem;
+    margin: -1rem -1rem 1rem;
+    padding: 0.75rem 1rem;
+  }
+}

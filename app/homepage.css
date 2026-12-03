@@ -133,6 +133,7 @@
 }
 
 .problem-shift {
+  grid-template-columns: minmax(0, 1fr);
   gap: 0;
 }
 
@@ -951,5 +952,20 @@
     transition:
       grid-template-rows var(--dur-reduced) linear,
       opacity var(--dur-reduced) linear;
+  }
+}
+
+/* Long case-study links must remain inside the small-phone reading column. */
+@media (max-width: 39.999rem) {
+  .problem-shift__case-link {
+    width: fit-content;
+    max-width: calc(100% - var(--space-xl) - var(--space-sm));
+    white-space: normal;
+  }
+
+  .selected-work__action {
+    width: fit-content;
+    max-width: 100%;
+    white-space: normal;
   }
 }

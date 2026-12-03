@@ -136,12 +136,43 @@ export function BruniaPanel({ session }: { session: PortalSession }) {
   const [policyDraft, setPolicyDraft] = useState<Record<string, string>>({})
   const [notice, setNotice] = useState("")
   const dialog = useRef<HTMLElement>(null)
+  const dialogTrigger = useRef<HTMLButtonElement | null>(null)
   useEffect(() => {
     if (!pending) return
-    const previous = document.activeElement as HTMLElement | null
+    const previous =
+      dialogTrigger.current ?? (document.activeElement as HTMLElement | null)
     const overflow = document.body.style.overflow
     document.body.style.overflow = "hidden"
-    dialog.current?.querySelector<HTMLElement>("input,textarea")?.focus()
+    // Opening a long form must not scroll its title away or open the mobile keyboard.
+    dialog.current
+      ?.querySelector<HTMLElement>(".brunia-ops__close")
+      ?.focus({ preventScroll: true })
+    const viewport = window.visualViewport
+    const backdrop = dialog.current?.parentElement
+    const fitViewport = () => {
+      backdrop?.style.setProperty(
+        "--brunia-dialog-height",
+        `${viewport?.height ?? window.innerHeight}px`,
+      )
+      backdrop?.style.setProperty(
+        "--brunia-dialog-top",
+        `${viewport?.offsetTop ?? 0}px`,
+      )
+    }
+    fitViewport()
+    viewport?.addEventListener("resize", fitViewport)
+    viewport?.addEventListener("scroll", fitViewport)
+    window.addEventListener("resize", fitViewport)
+    return () => {
+      viewport?.removeEventListener("resize", fitViewport)
+      viewport?.removeEventListener("scroll", fitViewport)
+      window.removeEventListener("resize", fitViewport)
+      document.body.style.overflow = overflow
+      previous?.focus({ preventScroll: true })
+    }
+  }, [pending])
+  useEffect(() => {
+    if (!pending) return
     const handle = (event: KeyboardEvent) => {
       if (event.key === "Escape" && !busy) {
         event.preventDefault()
@@ -166,8 +197,6 @@ export function BruniaPanel({ session }: { session: PortalSession }) {
     document.addEventListener("keydown", handle)
     return () => {
       document.removeEventListener("keydown", handle)
-      document.body.style.overflow = overflow
-      previous?.focus()
     }
   }, [pending, busy])
   const canManage = session.actor.capabilities.includes("MANAGE_BRUNIA")
@@ -261,7 +290,8 @@ export function BruniaPanel({ session }: { session: PortalSession }) {
     policyValues.account_concurrency <= policyValues.global_concurrency &&
     policyValues.cooldown_first <= policyValues.cooldown_second &&
     policyValues.cooldown_second <= policyValues.cooldown_third
-  function editPolicy() {
+  function editPolicy(trigger: HTMLButtonElement) {
+    dialogTrigger.current = trigger
     if (!data) return
     setPolicyDraft(
       Object.fromEntries(
@@ -295,7 +325,7 @@ export function BruniaPanel({ session }: { session: PortalSession }) {
         <div className="brunia-ops__status">
           <ThemeControl compact locale="es" />
           <button
-            onClick={editPolicy}
+            onClick={(event) => editPolicy(event.currentTarget)}
             disabled={!data || !canManage}
             aria-label="Configurar protecciones"
             className={
@@ -419,12 +449,13 @@ export function BruniaPanel({ session }: { session: PortalSession }) {
                 {canManage && (
                   <button
                     className="brunia-ops__danger"
-                    onClick={() =>
+                    onClick={(event) => {
+                      dialogTrigger.current = event.currentTarget
                       setPending({
                         action: "pause",
                         paused: !data.policy.paused,
                       })
-                    }
+                    }}
                   >
                     {data.policy.paused
                       ? "Reactivar IA"
@@ -467,7 +498,12 @@ export function BruniaPanel({ session }: { session: PortalSession }) {
               </section>
               <section className="brunia-ops__card">
                 <h2>Por función · últimas 24 horas</h2>
-                <div className="brunia-ops__scroll">
+                <div
+                  className="brunia-ops__scroll"
+                  role="region"
+                  aria-label="Consumo por función"
+                  tabIndex={0}
+                >
                   <table>
                     <thead>
                       <tr>
@@ -539,7 +575,12 @@ export function BruniaPanel({ session }: { session: PortalSession }) {
                   type="search"
                 />
               </label>
-              <div className="brunia-ops__scroll">
+              <div
+                className="brunia-ops__scroll"
+                role="region"
+                aria-label="Usuarios de la aplicación"
+                tabIndex={0}
+              >
                 <table>
                   <thead>
                     <tr>
@@ -602,7 +643,8 @@ export function BruniaPanel({ session }: { session: PortalSession }) {
                           )}
                           {canManage && (
                             <button
-                              onClick={() => {
+                              onClick={(event) => {
+                                dialogTrigger.current = event.currentTarget
                                 setReason("")
                                 setPending({
                                   action: a.suspended_at
@@ -625,12 +667,13 @@ export function BruniaPanel({ session }: { session: PortalSession }) {
                               </span>
                               {canManage && (
                                 <button
-                                  onClick={() =>
+                                  onClick={(event) => {
+                                    dialogTrigger.current = event.currentTarget
                                     setPending({
                                       action: "release",
                                       accountID: a.id,
                                     })
-                                  }
+                                  }}
                                 >
                                   Levantar espera
                                 </button>
@@ -665,7 +708,12 @@ export function BruniaPanel({ session }: { session: PortalSession }) {
                 Identificadores y métricas técnicas, sin contenido personal. Las
                 cuentas eliminadas se muestran desvinculadas.
               </p>
-              <div className="brunia-ops__scroll">
+              <div
+                className="brunia-ops__scroll"
+                role="region"
+                aria-label="Últimas solicitudes de IA"
+                tabIndex={0}
+              >
                 <table>
                   <thead>
                     <tr>
@@ -722,113 +770,117 @@ export function BruniaPanel({ session }: { session: PortalSession }) {
             aria-labelledby="operation-title"
             className="brunia-ops__modal"
           >
-            {error && <p role="alert">{error}</p>}
-            <button
-              className="brunia-ops__close"
-              aria-label="Cerrar configuración"
-              disabled={busy}
-              onClick={() => {
-                setPending(null)
-                setReason("")
-              }}
-            >
-              ×
-            </button>
-            <h2 id="operation-title">
-              {pending.action === "policy"
-                ? "Configurar protecciones"
-                : pending.action === "suspend"
-                  ? "Suspender acceso Plus"
-                  : pending.action === "restore"
-                    ? "Retirar suspensión de Plus"
-                    : pending.action === "release"
-                      ? "Levantar espera de la cuenta"
-                      : pending.paused
-                        ? "Pausar la IA de Brunia"
-                        : "Reactivar la IA de Brunia"}
-            </h2>
-            <p>
-              La decisión quedará registrada con tu identidad. Los cuidados y
-              datos siguen disponibles.
-            </p>
-            {(pending.action === "suspend" || pending.action === "restore") && (
+            <div className="brunia-ops__modal-head">
+              <button
+                className="brunia-ops__close"
+                aria-label="Cerrar configuración"
+                disabled={busy}
+                onClick={() => {
+                  setPending(null)
+                  setReason("")
+                }}
+              >
+                ×
+              </button>
+              <h2 id="operation-title">
+                {pending.action === "policy"
+                  ? "Configurar protecciones"
+                  : pending.action === "suspend"
+                    ? "Suspender acceso Plus"
+                    : pending.action === "restore"
+                      ? "Retirar suspensión de Plus"
+                      : pending.action === "release"
+                        ? "Levantar espera de la cuenta"
+                        : pending.paused
+                          ? "Pausar la IA de Brunia"
+                          : "Reactivar la IA de Brunia"}
+              </h2>
+            </div>
+            <div className="brunia-ops__modal-body">
+              {error && <p role="alert">{error}</p>}
               <p>
-                {pending.action === "suspend"
-                  ? "La cuenta pasará automáticamente a las funciones Gratis. El motivo se mostrará en la app al conectarse. Conserva mascotas, historial y sincronización."
-                  : "Se quitará la restricción. Solo recuperará Plus si su prueba o suscripción sigue vigente; no se concede ni se extiende un plan."}{" "}
-                <strong>
-                  Esto no cancela la suscripción ni los cobros de Apple.
-                </strong>{" "}
-                Revisa el caso y la facturación antes de confirmar. La persona
-                podrá solicitar revisión desde la app.
+                La decisión quedará registrada con tu identidad. Los cuidados y
+                datos siguen disponibles.
               </p>
-            )}
-            {pending.action === "policy" && (
-              <>
+              {(pending.action === "suspend" ||
+                pending.action === "restore") && (
                 <p>
-                  Los contadores muestran actividad real. Aquí cambias límites y
-                  esperas para nuevas solicitudes; no borras el consumo ni
-                  generas cargos extra.
+                  {pending.action === "suspend"
+                    ? "La cuenta pasará automáticamente a las funciones Gratis. El motivo se mostrará en la app al conectarse. Conserva mascotas, historial y sincronización."
+                    : "Se quitará la restricción. Solo recuperará Plus si su prueba o suscripción sigue vigente; no se concede ni se extiende un plan."}{" "}
+                  <strong>
+                    Esto no cancela la suscripción ni los cobros de Apple.
+                  </strong>{" "}
+                  Revisa el caso y la facturación antes de confirmar. La persona
+                  podrá solicitar revisión desde la app.
                 </p>
-                {[
-                  "Presupuesto global",
-                  "Límites por cuenta",
-                  "Ráfagas y esperas",
-                ].map((group) => (
-                  <fieldset className="brunia-ops__policy-group" key={group}>
-                    <legend>{group}</legend>
-                    <div className="brunia-ops__policy-grid">
-                      {policyFields
-                        .filter((f) => f.group === group)
-                        .map((f) => (
-                          <label key={f.key}>
-                            {f.label}
-                            <input
-                              type="number"
-                              aria-label={f.label}
-                              required
-                              min={f.min}
-                              max={f.max}
-                              step={f.money ? "0.01" : "1"}
-                              value={policyDraft[f.key] ?? ""}
-                              onChange={(e) =>
-                                setPolicyDraft((v) => ({
-                                  ...v,
-                                  [f.key]: e.target.value,
-                                }))
-                              }
-                            />
-                            <small>{f.hint}</small>
-                          </label>
-                        ))}
-                    </div>
-                  </fieldset>
-                ))}
-                <p className="brunia-ops__muted">
-                  Las esperas deben ir de menor a mayor; el límite diario no
-                  puede superar al mensual. La infraestructura también puede
-                  limitar la concurrencia. Guardar no interrumpe solicitudes ya
-                  autorizadas.
-                </p>
-                {!validPolicy && (
-                  <p role="status">
-                    Revisa los valores y su relación antes de guardar.
+              )}
+              {pending.action === "policy" && (
+                <>
+                  <p>
+                    Los contadores muestran actividad real. Aquí cambias límites
+                    y esperas para nuevas solicitudes; no borras el consumo ni
+                    generas cargos extra.
                   </p>
-                )}
-              </>
-            )}
-            <label>
-              {pending.action === "suspend"
-                ? "Motivo visible para el usuario"
-                : "Motivo"}
-              <textarea
-                autoFocus
-                value={reason}
-                onChange={(e) => setReason(e.target.value)}
-                minLength={3}
-                maxLength={300}
-              />
-            </label>
+                  {[
+                    "Presupuesto global",
+                    "Límites por cuenta",
+                    "Ráfagas y esperas",
+                  ].map((group) => (
+                    <fieldset className="brunia-ops__policy-group" key={group}>
+                      <legend>{group}</legend>
+                      <div className="brunia-ops__policy-grid">
+                        {policyFields
+                          .filter((f) => f.group === group)
+                          .map((f) => (
+                            <label key={f.key}>
+                              {f.label}
+                              <input
+                                type="number"
+                                aria-label={f.label}
+                                required
+                                min={f.min}
+                                max={f.max}
+                                step={f.money ? "0.01" : "1"}
+                                value={policyDraft[f.key] ?? ""}
+                                onChange={(e) =>
+                                  setPolicyDraft((v) => ({
+                                    ...v,
+                                    [f.key]: e.target.value,
+                                  }))
+                                }
+                              />
+                              <small>{f.hint}</small>
+                            </label>
+                          ))}
+                      </div>
+                    </fieldset>
+                  ))}
+                  <p className="brunia-ops__muted">
+                    Las esperas deben ir de menor a mayor; el límite diario no
+                    puede superar al mensual. La infraestructura también puede
+                    limitar la concurrencia. Guardar no interrumpe solicitudes
+                    ya autorizadas.
+                  </p>
+                  {!validPolicy && (
+                    <p role="status">
+                      Revisa los valores y su relación antes de guardar.
+                    </p>
+                  )}
+                </>
+              )}
+              <label>
+                {pending.action === "suspend"
+                  ? "Motivo visible para el usuario"
+                  : "Motivo"}
+                <textarea
+                  value={reason}
+                  onChange={(e) => setReason(e.target.value)}
+                  minLength={3}
+                  maxLength={300}
+                />
+              </label>
+            </div>
             <div className="brunia-ops__actions">
               <button
                 disabled={busy}

@@ -272,3 +272,26 @@ it("sends edited limits with the original policy version and an audit reason", a
     values: { day_micro: 12000000, cooldown_first: 45 },
   })
 })
+
+it("opens long settings at the close control without focusing a keyboard field and restores the opener", async () => {
+  const fetch = vi.fn(async () => new Response(JSON.stringify(snapshot)))
+  vi.stubGlobal("fetch", fetch)
+  render(<BruniaPanel session={session} />)
+  await screen.findByText("Usuarios registrados")
+  const opener = screen.getByRole("button", { name: "Configurar protecciones" })
+  opener.focus()
+  fireEvent.click(opener)
+  const dialog = screen.getByRole("dialog")
+  expect(
+    within(dialog).getByRole("button", { name: "Cerrar configuración" }),
+  ).toHaveFocus()
+  expect(
+    within(dialog).getByRole("textbox", { name: "Motivo" }),
+  ).not.toHaveFocus()
+  expect(document.body.style.overflow).toBe("hidden")
+  fireEvent.keyDown(document, { key: "Escape" })
+  expect(screen.queryByRole("dialog")).toBeNull()
+  expect(opener).toHaveFocus()
+  expect(document.body.style.overflow).not.toBe("hidden")
+  expect(fetch).toHaveBeenCalledTimes(1)
+})
