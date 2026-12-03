@@ -99,6 +99,58 @@ export function classifyPreviewMedia(
   return { kind: "external", url: null, originalUrl }
 }
 
+export type PostPresentationCopy = {
+  caption: string | null
+  productionNotes: string | null
+  videoTitle: string | null
+}
+
+/** Separate only explicitly labelled publication copy; never rewrite saved drafts. */
+export function parsePostPresentation(
+  body: string,
+  platform: string,
+): PostPresentationCopy {
+  const captionLabel =
+    /(?:^|\n)[ \t]*(?:Texto de publicación|Caption|Pie de foto)[ \t]*:[ \t]*/iu
+  const descriptionLabel = /(?:^|\n)[ \t]*Descripci[oó]n[ \t]*:[ \t]*/iu
+  const youtubeDescription =
+    platform === "YOUTUBE" ? descriptionLabel.exec(body) : null
+  const captionMatch = youtubeDescription ?? captionLabel.exec(body)
+  const videoTitle =
+    platform === "YOUTUBE"
+      ? (body
+          .match(
+            /(?:^|\n)[ \t]*(?:YOUTUBE[ \t]+SHORTS[ \t]*[·—:-][ \t]*)?t[ií]tulo[ \t]*:[ \t]*([^\n]+)/iu,
+          )?.[1]
+          ?.trim() ?? null)
+      : null
+  if (captionMatch) {
+    const start = captionMatch.index + captionMatch[0].length
+    const remainder = body.slice(start)
+    const productionStart = youtubeDescription
+      ? /(?:^|\n)[ \t]*(?:Cap[ií]tulos del Short|Guion|Script|Notas de producción)[ \t]*:/iu.exec(
+          remainder,
+        )?.index
+      : undefined
+    const end =
+      productionStart === undefined ? body.length : start + productionStart
+    const caption = body.slice(start, end).trim()
+    if (!caption) return { caption: null, productionNotes: body, videoTitle }
+    const productionNotes =
+      [body.slice(0, captionMatch.index).trim(), body.slice(end).trim()]
+        .filter(Boolean)
+        .join("\n\n") || null
+    return { caption, productionNotes, videoTitle }
+  }
+  const isProductionScript =
+    /(?:^|\n)[ \t]*(?:(?:REEL|TIKTOK|VIDEO)[^\n]{0,35}\b(?:guion|script)\b|YOUTUBE[ \t]+SHORTS\b|(?:Guion|Script|Storyboard)[ \t]*[:·—-]|\d{1,2}[ \t]*[-–—][ \t]*\d{1,2}[ \t]*s\b)/iu.test(
+      body,
+    )
+  return isProductionScript
+    ? { caption: null, productionNotes: body, videoTitle }
+    : { caption: body, productionNotes: null, videoTitle: null }
+}
+
 function PostText({ body }: { body: string }) {
   const tokens = body.split(/(https?:\/\/[^\s<>]+|#[\p{L}\p{N}_]+)/gu)
   return (
@@ -301,8 +353,26 @@ export function SocialPostPreview({
   const headingId = useId()
   const publicLink = publishedUrl ? safeSource(publishedUrl) : null
   const visualFirst = ["INSTAGRAM", "TIKTOK", "YOUTUBE"].includes(platform)
-  const hasLiteralFormatting = /\*\*[^*]+\*\*|__[^_]+__|^#{1,3} /m.test(body)
-  const text = <PostText body={body} />
+  const presentation = parsePostPresentation(body, platform)
+  const hasLiteralFormatting = /\*\*[^*]+\*\*|__[^_]+__|^#{1,3} /m.test(
+    presentation.caption ?? "",
+  )
+  const text =
+    presentation.caption === null ? (
+      <div className="social-preview__pending-caption" role="note">
+        <strong>
+          {es ? "Texto de publicación pendiente" : "Publication copy pending"}
+        </strong>
+        <span>
+          {es
+            ? "El guion está en las notas de producción; aún falta indicar el texto que acompañará la publicación."
+            : "The script is in the production notes; the copy accompanying the post still needs to be specified."}
+        </span>
+      </div>
+    ) : (
+      <PostText body={presentation.caption} />
+    )
+  const videoTitle = presentation.videoTitle ?? title
   const media = (
     <MediaGallery
       key={assets.map((asset) => asset.id).join(":")}
@@ -374,8 +444,8 @@ export function SocialPostPreview({
             •••
           </span>
         </header>
-        {platform === "YOUTUBE" && title && (
-          <div className="social-preview__video-title">{title}</div>
+        {platform === "YOUTUBE" && videoTitle && (
+          <div className="social-preview__video-title">{videoTitle}</div>
         )}
         {!visualFirst && text}
         {assets.length > 0 && media}
@@ -403,6 +473,21 @@ export function SocialPostPreview({
           )}
         </div>
       </article>
+      {presentation.productionNotes && (
+        <details className="social-preview__production">
+          <summary>
+            {es ? "Guion y notas de producción" : "Script and production notes"}
+          </summary>
+          <p>
+            {es
+              ? "Estas indicaciones no forman parte del texto publicado."
+              : "These instructions are not part of the published copy."}
+          </p>
+          <div className="social-preview__production-copy">
+            {presentation.productionNotes}
+          </div>
+        </details>
+      )}
       {hasLiteralFormatting && (
         <p className="social-preview__format-note">
           {es

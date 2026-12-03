@@ -49,7 +49,8 @@ export function presenceFixture() {
     ...item,
     audience: brief.audience,
     offer: brief.offer,
-    next_action: "Cuéntanos qué parte de tu flujo te cuesta más",
+    next_action:
+      "Preparar una pieza genérica en español con instrucciones para el redactor.",
     evidence: "Una práctica comprobada del proyecto, sin datos de clientes",
     claim_type: "DEMONSTRATED",
     plan_version: 2,
@@ -78,7 +79,7 @@ export function presenceFixture() {
       idea_id: "idea-youtube",
       platform: "YOUTUBE",
       status: "IN_REVIEW",
-      body: "Un minuto para ver cómo fluye la información.\n\n¿Cuál sería tu primer paso?",
+      body: "Título: ¿Dónde se pierde tu información?\nGuion para video vertical.\nPlano 1: mostrar una hoja de cálculo sin datos reales.\nTexto de publicación:\nUn minuto para ver cómo fluye la información.\n\n¿Cuál sería tu primer paso?",
     },
     {
       id: "draft-approved",
@@ -86,6 +87,13 @@ export function presenceFixture() {
       platform: "LINKEDIN",
       status: "APPROVED",
       body: "Esta pieza ya está aprobada para preparar su publicación.",
+    },
+    {
+      id: "draft-paused",
+      idea_id: "idea-paused",
+      platform: "TIKTOK",
+      status: "IN_REVIEW",
+      body: "Material de un canal pausado que no se debe cargar por defecto.",
     },
     {
       id: "draft-published",
@@ -119,6 +127,18 @@ export function presenceFixture() {
       asset_url: "https://drive.google.com/file/d/fixtureCarousel123/view",
     },
     {
+      id: "historical-asset",
+      draft_id: "draft-approved",
+      kind: "IMAGE",
+      asset_url: "https://media.example.test/historical-image.svg",
+    },
+    {
+      id: "paused-asset",
+      draft_id: "draft-paused",
+      kind: "IMAGE",
+      asset_url: "https://drive.google.com/file/d/fixturePaused12345/view",
+    },
+    {
       id: "direct-video-asset",
       draft_id: "draft-youtube",
       kind: "VIDEO",
@@ -129,7 +149,7 @@ export function presenceFixture() {
     rights_basis: "ORIGINAL",
     rights_note:
       "Material sintético propio, creado para pruebas. No contiene datos de clientes.",
-    status: "IN_REVIEW",
+    status: item.id === "historical-asset" ? "APPROVED" : "IN_REVIEW",
     review_note: null,
     created_at: date,
   }))

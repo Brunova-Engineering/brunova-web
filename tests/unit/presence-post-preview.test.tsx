@@ -2,6 +2,7 @@ import { cleanup, fireEvent, render, screen } from "@testing-library/react"
 import { afterEach, describe, expect, it } from "vitest"
 import {
   classifyPreviewMedia,
+  parsePostPresentation,
   SocialPostPreview,
 } from "@/components/presence/post-preview"
 
@@ -255,5 +256,129 @@ describe("media URL classification", () => {
         "IMAGE",
       ).kind,
     ).not.toBe("drive")
+  })
+})
+
+describe("publication copy versus video production notes", () => {
+  it.each(["Texto de publicación", "Caption", "Pie de foto"])(
+    "uses only the explicitly labelled %s suffix as the Instagram caption",
+    (label) => {
+      const script =
+        "REEL · guion para equipos de finanzas\n\n0–4s: Mostrar el problema.\n4–8s: Mostrar evidencia."
+      const caption = "𝗨𝗻𝗮 idea clara.\n\nSin perder el contexto. #Brunova"
+      const body = `${script}\n\n${label}: ${caption}`
+      expect(parsePostPresentation(body, "INSTAGRAM")).toEqual({
+        caption,
+        productionNotes: script,
+        videoTitle: null,
+      })
+      const { container } = render(
+        <SocialPostPreview
+          locale="es"
+          platform="INSTAGRAM"
+          body={body}
+          assets={[]}
+        />,
+      )
+      expect(
+        container.querySelector(".social-preview__copy")?.textContent,
+      ).toBe(caption)
+      expect(
+        container.querySelector(".social-preview__post")?.textContent,
+      ).not.toContain("0–4s")
+      const notes = screen
+        .getByText("Guion y notas de producción")
+        .closest("details")!
+      expect(notes).not.toHaveAttribute("open")
+      expect(notes).toHaveTextContent("0–4s: Mostrar el problema.")
+      cleanup()
+    },
+  )
+
+  it("extracts the explicit YouTube description and leaves title, chapters and voice instructions outside it", () => {
+    const description =
+      "Una conciliación que se puede revisar.\n\nMira cómo conectar decisiones y evidencia."
+    const body = `YOUTUBE SHORTS · título: Evidencia que sirve\n\nDescripción: ${description}\n\nCapítulos del Short: 0–4s Problema; 4–12s solución.\nVoz: calmada y clara.`
+    const parsed = parsePostPresentation(body, "YOUTUBE")
+    expect(parsed.caption).toBe(description)
+    expect(parsed.videoTitle).toBe("Evidencia que sirve")
+    expect(parsed.productionNotes).toContain("Capítulos del Short:")
+    expect(parsed.productionNotes).toContain("Voz: calmada y clara.")
+    const { container } = render(
+      <SocialPostPreview
+        locale="es"
+        platform="YOUTUBE"
+        title="Título de la idea interna"
+        body={body}
+        assets={[]}
+      />,
+    )
+    expect(container.querySelector(".social-preview__copy")?.textContent).toBe(
+      description,
+    )
+    expect(
+      container.querySelector(".social-preview__video-title")?.textContent,
+    ).toBe("Evidencia que sirve")
+    expect(
+      container.querySelector(".social-preview__post")?.textContent,
+    ).not.toContain("Capítulos del Short:")
+  })
+
+  it("marks an unlabelled video script as pending rather than presenting directions as public copy", () => {
+    const body =
+      "TIKTOK · guion de demostración\n0–4s: Grabar el tablero.\n4–8s: Mostrar el cambio."
+    expect(parsePostPresentation(body, "TIKTOK")).toMatchObject({
+      caption: null,
+      productionNotes: body,
+    })
+    const { container } = render(
+      <SocialPostPreview
+        locale="es"
+        platform="TIKTOK"
+        body={body}
+        assets={[]}
+      />,
+    )
+    expect(screen.getByRole("note")).toHaveTextContent(
+      "Texto de publicación pendiente",
+    )
+    expect(
+      container.querySelector(".social-preview__post")?.textContent,
+    ).not.toContain("Grabar el tablero")
+    expect(
+      container.querySelector(".social-preview__production-copy")?.textContent,
+    ).toBe(body)
+  })
+
+  it("preserves unlabelled plain copy exactly even with unicode, spacing and a mid-sentence Caption reference", () => {
+    const body =
+      "  𝗠𝗲𝗷𝗼𝗿𝗲𝘀 ideas\n\nEsta referencia a Caption: es parte de una frase.\n\n#Brunova  "
+    expect(parsePostPresentation(body, "INSTAGRAM")).toEqual({
+      caption: body,
+      productionNotes: null,
+      videoTitle: null,
+    })
+  })
+
+  it("does not execute markup in the caption or the collapsed production script", () => {
+    const body =
+      "REEL · guion\n<img src=x onerror=alert(1)>\n\nTexto de publicación: <script>alert(2)</script>"
+    const { container } = render(
+      <SocialPostPreview
+        locale="es"
+        platform="INSTAGRAM"
+        body={body}
+        assets={[]}
+      />,
+    )
+    expect(container.querySelector(".social-preview__copy")?.textContent).toBe(
+      "<script>alert(2)</script>",
+    )
+    expect(
+      container.querySelector("script,img:not(.social-preview__avatar img)"),
+    ).toBeNull()
+    expect(
+      container.querySelector(".social-preview__production-copy")?.textContent,
+    ).toContain("<img src=x onerror=alert(1)>")
   })
 })
