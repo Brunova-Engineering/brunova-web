@@ -133,7 +133,7 @@ test("Nat sees a full social preview and can request changes without opening tec
     desk.getByRole("button", { name: "Pedir cambios", exact: true }),
   ).toBeVisible()
   await expect(
-    desk.getByRole("button", { name: "Descartar", exact: true }),
+    desk.getByRole("button", { name: "Descartar publicación", exact: true }),
   ).toBeVisible()
   expect(
     await desk
@@ -160,7 +160,7 @@ test("Nat sees a full social preview and can request changes without opening tec
   await screenshot(page, "review-desktop-light")
   await desk.getByRole("button", { name: "Pedir cambios", exact: true }).click()
   await desk
-    .getByLabel("¿Qué cambiarías?")
+    .getByLabel("¿Qué te gustaría cambiar?", { exact: true })
     .fill("Más cercano y una pregunta al final.")
   expect(mutations).toHaveLength(0)
   await desk
@@ -257,7 +257,9 @@ test("pending, channel and status filters keep copy, images, Drive and playable 
   await expect(
     page.getByRole("link", { name: "Ver publicación", exact: false }).first(),
   ).toHaveAttribute("href", "https://www.facebook.com/brunova/posts/fixture")
-  await status.getByRole("button", { name: "Todas", exact: true }).click()
+  await status
+    .getByRole("button", { name: "Todas las etapas", exact: true })
+    .click()
   await expect(page.locator(".presence__row .social-preview")).toHaveCount(5)
   expect(mutations).toHaveLength(0)
   await screenshot(page, "content-media-and-filters")

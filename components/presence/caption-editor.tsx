@@ -3,6 +3,7 @@
 import { useEffect, useId, useRef, useState, type FormEvent } from "react"
 import type { Locale } from "@/lib/i18n"
 import { parsePostPresentation } from "./post-preview"
+import { useDraftMemory } from "./manual-entry"
 import "./caption-editor.css"
 
 export type EditablePresenceDraft = {
@@ -15,6 +16,15 @@ export type EditablePresenceDraft = {
 
 const bodyLimit = 6000
 const reason = "Edición manual del texto de publicación desde el portal."
+type Attempt = { body: string; version: string; commandId: string }
+type CaptionDraft = {
+  open: boolean
+  base: EditablePresenceDraft
+  caption: string
+  conflicted: boolean
+  current: EditablePresenceDraft | null
+  attempt: Attempt | null
+}
 
 /** Keep the parsed production notes verbatim, outside the editable caption. */
 export function composePublicationRevision(
@@ -61,20 +71,20 @@ export function CaptionEditor({
 }) {
   const es = locale === "es"
   const editorId = useId()
-  const [open, setOpen] = useState(false)
-  const [base, setBase] = useState(draft)
-  const [caption, setCaption] = useState("")
+  const memory = useDraftMemory<CaptionDraft>(`caption:${draft.id}`)
+  const [initial] = useState(() => memory.read())
+  const [open, setOpen] = useState(initial?.open ?? false)
+  const [base, setBase] = useState(initial?.base ?? draft)
+  const [caption, setCaption] = useState(initial?.caption ?? "")
   const [saving, setSaving] = useState(false)
   const [refreshing, setRefreshing] = useState(false)
   const [error, setError] = useState("")
   const [saved, setSaved] = useState(false)
-  const [conflicted, setConflicted] = useState(false)
-  const [current, setCurrent] = useState<EditablePresenceDraft | null>(null)
-  const attempt = useRef<{
-    body: string
-    version: string
-    commandId: string
-  } | null>(null)
+  const [conflicted, setConflicted] = useState(initial?.conflicted ?? false)
+  const [current, setCurrent] = useState<EditablePresenceDraft | null>(
+    initial?.current ?? null,
+  )
+  const attempt = useRef<Attempt | null>(initial?.attempt ?? null)
   const textarea = useRef<HTMLTextAreaElement>(null)
   const trigger = useRef<HTMLButtonElement>(null)
   const limit = captionCharacterLimit(base)
@@ -83,28 +93,72 @@ export function CaptionEditor({
     parsePostPresentation(base.body, base.platform).caption ?? ""
   const changed = caption.trim() !== originalCaption.trim()
   const available = canManage && draft.status === "IN_REVIEW"
+  const wasOpen = useRef(false)
+  const mounted = useRef(false)
 
   useEffect(() => {
-    if (open) textarea.current?.focus({ preventScroll: true })
-  }, [open])
-  useEffect(
-    () => () => onOpenChange?.(draft.id, false),
-    [draft.id, onOpenChange],
-  )
+    if (open) {
+      textarea.current?.focus({ preventScroll: true })
+      onOpenChange?.(draft.id, true)
+    } else if (wasOpen.current) trigger.current?.focus({ preventScroll: true })
+    wasOpen.current = open
+  }, [open, draft.id, onOpenChange])
+  useEffect(() => {
+    if (open)
+      memory.write({
+        open,
+        base,
+        caption,
+        conflicted,
+        current,
+        attempt: attempt.current,
+      })
+  }, [open, base, caption, conflicted, current, memory, saving])
+  useEffect(() => {
+    mounted.current = true
+    return () => {
+      mounted.current = false
+      onOpenChange?.(draft.id, false)
+    }
+  }, [draft.id, onOpenChange])
 
-  function close() {
+  function close(confirmed = false) {
+    const latest = memory.read()
+    const ownsSnapshot =
+      !latest ||
+      (latest.caption === caption &&
+        latest.base.updated_at === base.updated_at &&
+        latest.attempt?.commandId === attempt.current?.commandId)
+    if (confirmed) {
+      if (ownsSnapshot) memory.clear()
+    } else if (!changed) memory.clear()
+    else
+      memory.write({
+        open: false,
+        base,
+        caption,
+        conflicted,
+        current,
+        attempt: attempt.current,
+      })
+    if (!mounted.current) return
     setOpen(false)
     onOpenChange?.(draft.id, false)
     trigger.current?.focus({ preventScroll: true })
   }
   function start() {
-    setBase(draft)
-    setCaption(parsePostPresentation(draft.body, draft.platform).caption ?? "")
+    const retained = memory.read()
+    setBase(retained?.base ?? draft)
+    setCaption(
+      retained?.caption ??
+        parsePostPresentation(draft.body, draft.platform).caption ??
+        "",
+    )
     setError("")
     setSaved(false)
-    setCurrent(null)
-    setConflicted(!hasVersion(draft))
-    attempt.current = null
+    setCurrent(retained?.current ?? null)
+    setConflicted(retained?.conflicted ?? !hasVersion(draft))
+    attempt.current = retained?.attempt ?? null
     setOpen(true)
     onOpenChange?.(draft.id, true)
   }
@@ -112,14 +166,15 @@ export function CaptionEditor({
     setRefreshing(true)
     setError("")
     try {
-      const response = await fetch("/api/presence/v1/drafts", {
-        cache: "no-store",
-      })
+      const response = await fetch(
+        `/api/presence/v1/drafts/${encodeURIComponent(base.id)}`,
+        {
+          cache: "no-store",
+        },
+      )
       if (!response.ok) throw Error()
       const data = await response.json()
-      const latest = data.items?.find(
-        (item: EditablePresenceDraft) => item.id === base.id,
-      ) as EditablePresenceDraft | undefined
+      const latest = data.item as EditablePresenceDraft | undefined
       if (!latest || !hasVersion(latest)) throw Error()
       setCurrent(latest)
     } catch {
@@ -224,7 +279,7 @@ export function CaptionEditor({
         throw Error()
       await onSaved(confirmed)
       setSaved(true)
-      close()
+      close(true)
     } catch {
       setError(
         es
@@ -271,6 +326,13 @@ export function CaptionEditor({
         </>
       ) : (
         <form
+          onKeyDown={(event) => {
+            if (event.key === "Escape" && !saving) {
+              event.preventDefault()
+              event.stopPropagation()
+              close()
+            }
+          }}
           onSubmit={(event) => void save(event)}
           aria-label={
             es ? "Editar texto de publicación" : "Edit publication copy"
@@ -385,7 +447,7 @@ export function CaptionEditor({
             </p>
           )}
           <div className="presence-caption-editor__actions">
-            <button type="button" disabled={saving} onClick={close}>
+            <button type="button" disabled={saving} onClick={() => close()}>
               {es ? "Cancelar" : "Cancel"}
             </button>
             <button

@@ -4,6 +4,7 @@ type Idea = {
   offer?: string
   origin?: string
   plan_version?: number
+  priority?: "NORMAL" | "HIGH"
 }
 type Piece = {
   id: string
@@ -11,6 +12,8 @@ type Piece = {
   platform: string
   status: string
   created_at: string
+  priority?: "NORMAL" | "HIGH"
+  effective_priority?: "NORMAL" | "HIGH"
 }
 export type Outcome = {
   draft_id: string
@@ -60,6 +63,10 @@ export function recommendPiece<T extends Piece>(
         current: idea?.plan_version === version,
         qualified: !!idea?.origin,
         ready: ready.has(piece.id),
+        manualPriority:
+          piece.effective_priority === "HIGH" ||
+          piece.priority === "HIGH" ||
+          idea?.priority === "HIGH",
       }
     })
   // A single customer is a case to inspect. Prefer patterns only after independent pieces show interest.
@@ -67,6 +74,7 @@ export function recommendPiece<T extends Piece>(
     r.supportingPieces >= 2 ? (r.receipts ? 3 : r.wins ? 2 : 1) : 0
   return ranked.sort(
     (a, b) =>
+      Number(b.manualPriority) - Number(a.manualPriority) ||
       Number(b.current) - Number(a.current) ||
       Number(b.qualified) - Number(a.qualified) ||
       strength(b) - strength(a) ||
