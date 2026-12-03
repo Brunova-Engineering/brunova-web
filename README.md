@@ -54,6 +54,7 @@ feature/* → develop → main
 ```
 
 Feature branches are reviewed through `develop`. `main` represents the explicitly approved production line; deployment work must not bypass that policy.
+
 # Acquisition Portal (3G)
 
 `/portal/acquisition` is dynamically authenticated against the existing Portal
@@ -136,3 +137,40 @@ All four authenticated routes passed at 1440, 1280 and 390 px, without horizonta
 overflow or axe violations. Final production verification retained zero business
 rows/pending work, disabled gates and restricted DB privileges. No outbound actions
 were invoked. 3G remains COMPLETE; 3H was not started and requires separate scope.
+
+## Presence: creative review and private media
+
+The shared Portal header keeps the localized Brunova home link, workspace context,
+ES/EN and System/Light/Dark controls visible across all product routes. Presence
+starts at the review desk: platform preview first, audience/offer beside it, and
+human approval actions visible. Technical provenance and worker details remain
+available in disclosures. Content starts filtered to pending review. Approval is
+not publication; ad proposals do not authorize spend, and preview engagement
+counts are never invented. Copy previews preserve the actual platform text:
+Unicode styles and line breaks are retained, while unsupported Markdown is shown
+literally with an explanation rather than falsely rendered as native bold.
+
+`GET` and `HEAD /api/presence-media/[UUID]` serve an authenticated preview cache.
+The backend-verified session must have `VIEW_PRESENCE`. Only fixed UUID filenames
+and supported image/video signatures can be read from `PRESENCE_MEDIA_ROOT`;
+there is no arbitrary URL/path proxy. Responses are private/no-store, video byte
+ranges are supported, and the Docker mount is read-only. Missing session is401,
+missing capability403, unknown asset404, invalid byte range416. Source media stays
+private in Drive; the preview route grants no Drive sharing permissions.
+
+Production mounts `/var/lib/brunova-presence/media` at `/app/presence-media`.
+Before copying a registered original into that cache, verify its registered asset
+ID, permitted source location, MIME type, byte size and SHA256 against Drive
+metadata. Use `<assetUUID>.png|jpg|jpeg|webp|mp4|webm`, never a user-supplied path.
+The initial cache contains the eight currently reviewable originals with matching
+local/Drive/server hashes. Future registration of a URL alone does not ingest its
+bytes: the same verification/ingestion is required. If a cached preview is absent,
+the interface falls back to the original Drive viewer and explains its access
+requirements; it never substitutes an invented illustration or claims the media
+was reviewed. Full-material links remain available.
+
+Private media auth/range/file-safety tests live in
+`tests/unit/presence-media*.test.ts`; platform rendering tests in
+`tests/unit/presence-post-preview.test.tsx`. Portal shell browser tests cover both
+locales, mobile sizing and preference persistence. Creative review browser tests
+use isolated synthetic sessions and fixtures; they never approve live drafts.

@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest"
 
-import { createContactPostHandler } from "@/app/api/contact/route"
+import { createContactPostHandler } from "@/lib/contact-handler"
 import { createSubmissionIntentRegistry } from "@/lib/contact/abuse"
 import { sendContactToN8n } from "@/lib/contact/n8n"
 import { createInMemoryRateLimiter } from "@/lib/contact/rate-limit"

@@ -1,3 +1,6 @@
+"use client"
+
+import { usePathname } from "next/navigation"
 import { AnalyticsLink } from "@/components/analytics/analytics-link"
 import { BrunovaLogo } from "@/components/brand/brunova-logo"
 import { ActiveNavigationLink } from "@/components/layout/active-navigation-link"
@@ -9,8 +12,13 @@ import {
   shellCopy,
 } from "@/content/locales"
 import type { Locale } from "@/lib/i18n"
+import { WorkspaceHeader } from "@/components/layout/workspace-header"
 
 export function SiteHeader({ locale }: { locale: Locale }) {
+  const pathname = usePathname() ?? "/"
+  if (/^(?:\/es)?\/portal(?:\/|$)/.test(pathname)) {
+    return <WorkspaceHeader locale={locale} pathname={pathname} />
+  }
   const navigation = localizedNavigation[locale]
   const site = localizedSiteConfig[locale]
   const copy = shellCopy[locale]
@@ -21,7 +29,7 @@ export function SiteHeader({ locale }: { locale: Locale }) {
       </a>
       <Container className="site-header__bar">
         <div className="site-header__brand">
-          <BrunovaLogo location="header" />
+          <BrunovaLogo location="header" locale={locale} />
         </div>
         <nav aria-label={copy.primaryNavigation} className="desktop-navigation">
           <ul className="desktop-navigation__links">

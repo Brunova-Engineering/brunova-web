@@ -1,0 +1,404 @@
+.social-preview {
+  --post-bg: #fff;
+  --post-ink: #172526;
+  --post-muted: #667375;
+  --post-border: #e0e5e5;
+  --post-link: #0a66c2;
+  width: 100%;
+  min-width: 0;
+  color: var(--color-foreground);
+}
+[data-theme="dark"] .social-preview {
+  --post-bg: #171d21;
+  --post-ink: #f1f3f3;
+  --post-muted: #b3bdc1;
+  --post-border: #354046;
+  --post-link: #8bbfff;
+}
+.social-preview .social-preview__heading {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 15px;
+}
+.social-preview .social-preview__heading h3 {
+  font:
+    650 15px/1.3 var(--font-body),
+    Arial,
+    sans-serif;
+  letter-spacing: -0.015em;
+  margin: 0 0 3px;
+}
+.social-preview .social-preview__heading p {
+  margin: 0;
+  font:
+    12px/1.45 var(--font-body),
+    Arial,
+    sans-serif;
+  color: var(--color-muted-foreground);
+}
+.social-preview .social-preview__heading > a {
+  margin-left: auto;
+  font-size: 12px;
+  color: var(--color-foreground);
+  text-underline-offset: 4px;
+}
+.social-preview .social-preview__network {
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  width: 36px;
+  height: 36px;
+  border-radius: 11px;
+  background: #0a66c2;
+  color: white;
+  font:
+    750 23px/1 Arial,
+    sans-serif;
+}
+.social-preview[data-platform="instagram"] .social-preview__network {
+  background: linear-gradient(135deg, #6724bc, #d63378 52%, #ecad54);
+}
+.social-preview[data-platform="facebook"] .social-preview__network {
+  background: #0866ff;
+}
+.social-preview[data-platform="tiktok"] .social-preview__network {
+  background: #111;
+  text-shadow:
+    -1px 0 #40e6e1,
+    1px 0 #fa3267;
+}
+.social-preview[data-platform="youtube"] .social-preview__network {
+  background: #e92124;
+  font-size: 16px;
+}
+.social-preview .social-preview__post {
+  width: 100%;
+  max-width: 650px;
+  margin-inline: auto;
+  overflow: hidden;
+  border: 1px solid var(--post-border);
+  border-radius: 17px;
+  background: var(--post-bg);
+  color: var(--post-ink);
+  box-shadow: 0 12px 40px #001b2510;
+  font:
+    14px/1.6 Arial,
+    sans-serif;
+}
+.social-preview[data-platform="instagram"] .social-preview__post {
+  max-width: 540px;
+}
+.social-preview[data-platform="tiktok"] .social-preview__post {
+  max-width: 390px;
+}
+.social-preview .social-preview__author {
+  display: flex;
+  gap: 11px;
+  align-items: center;
+  padding: 17px 18px 12px;
+}
+.social-preview .social-preview__avatar {
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  width: 45px;
+  height: 45px;
+  border-radius: 50%;
+  background: #f7f4e7;
+  border: 1px solid #b6c8c750;
+}
+.social-preview .social-preview__avatar img {
+  filter: brightness(0);
+  width: 29px;
+  height: 29px;
+  object-fit: contain;
+}
+.social-preview .social-preview__author > div {
+  display: grid;
+  gap: 1px;
+  min-width: 0;
+}
+.social-preview .social-preview__author strong {
+  font-size: 14px;
+  font-weight: 700;
+}
+.social-preview .social-preview__author > div > span {
+  color: var(--post-muted);
+  font-size: 11px;
+  line-height: 1.4;
+}
+.social-preview .social-preview__more {
+  margin-left: auto;
+  color: var(--post-muted);
+  align-self: start;
+  letter-spacing: 2px;
+}
+.social-preview .social-preview__copy {
+  padding: 5px 18px 19px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  word-break: normal;
+  font:
+    400 14px/1.65 Arial,
+    sans-serif;
+}
+.social-preview .social-preview__copy a,
+.social-preview .social-preview__hashtag {
+  color: var(--post-link);
+  text-decoration: none;
+}
+.social-preview .social-preview__copy a:hover {
+  text-decoration: underline;
+}
+.social-preview[data-platform="instagram"] .social-preview__copy,
+.social-preview[data-platform="tiktok"] .social-preview__copy,
+.social-preview[data-platform="youtube"] .social-preview__copy {
+  padding-top: 17px;
+}
+.social-preview .social-preview__gallery {
+  background: var(--post-bg);
+}
+.social-preview .social-preview__asset {
+  margin: 0;
+  padding: 0;
+  width: 100%;
+  min-width: 0;
+}
+.social-preview .social-preview__image,
+.social-preview .social-preview__video {
+  display: block;
+  width: 100%;
+  height: auto;
+  max-height: 700px;
+  object-fit: contain;
+  background: #101719;
+  border: 0;
+}
+.social-preview .social-preview__drive {
+  display: block;
+  width: 100%;
+  height: clamp(280px, 44vw, 550px);
+  background: #15191c;
+  border: 0;
+}
+.social-preview[data-platform="tiktok"] .social-preview__image,
+.social-preview[data-platform="tiktok"] .social-preview__video,
+.social-preview[data-platform="tiktok"] .social-preview__drive {
+  aspect-ratio: 9 / 16;
+  max-height: 640px;
+  height: auto;
+  object-fit: contain;
+}
+.social-preview[data-platform="youtube"] .social-preview__image,
+.social-preview[data-platform="youtube"] .social-preview__video {
+  aspect-ratio: 16 / 9;
+  object-fit: contain;
+}
+.social-preview .social-preview__asset-caption {
+  display: flex;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 5px 12px;
+  padding: 8px 14px;
+  font:
+    11px/1.5 Arial,
+    sans-serif;
+  color: var(--post-muted);
+}
+.social-preview .social-preview__asset-caption:empty {
+  display: none;
+}
+.social-preview .social-preview__asset-caption > span {
+  flex: 1 1 100%;
+}
+.social-preview .social-preview__asset-caption a {
+  color: var(--post-muted);
+  text-underline-offset: 3px;
+}
+.social-preview .social-preview__unavailable {
+  min-height: 200px;
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  gap: 6px;
+  padding: 25px;
+  background: color-mix(in srgb, var(--post-bg), var(--post-ink) 4%);
+  text-align: center;
+}
+.social-preview .social-preview__unavailable > span {
+  font-size: 28px;
+  color: var(--post-muted);
+}
+.social-preview .social-preview__unavailable p {
+  margin: 0;
+  font:
+    13px/1.5 Arial,
+    sans-serif;
+  color: var(--post-muted);
+}
+.social-preview .social-preview__unavailable p:first-of-type {
+  color: var(--post-ink);
+  font-weight: 600;
+}
+.social-preview .social-preview__carousel {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+  padding: 8px 14px 10px;
+  border-bottom: 1px solid var(--post-border);
+}
+.social-preview .social-preview__carousel > span {
+  min-width: 40px;
+  text-align: center;
+  font:
+    11px/1 Arial,
+    sans-serif;
+  color: var(--post-muted);
+  font-variant-numeric: tabular-nums;
+}
+.social-preview .social-preview__gallery .social-preview__carousel button {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  min-height: 36px;
+  padding: 0;
+  border: 1px solid var(--post-border);
+  border-radius: 50%;
+  background: var(--post-bg);
+  color: var(--post-ink);
+  font:
+    16px/1 Arial,
+    sans-serif;
+  cursor: pointer;
+}
+.social-preview
+  .social-preview__gallery
+  .social-preview__carousel
+  button:disabled {
+  opacity: 0.3;
+  cursor: default;
+}
+.social-preview .social-preview__reactions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 9px;
+  padding: 12px 18px 14px;
+  border-top: 1px solid var(--post-border);
+  color: var(--post-muted);
+  font:
+    600 12px/1.4 Arial,
+    sans-serif;
+  user-select: none;
+}
+.social-preview[data-platform="instagram"] .social-preview__reactions,
+.social-preview[data-platform="tiktok"] .social-preview__reactions {
+  justify-content: flex-start;
+  color: var(--post-ink);
+  font-size: 25px;
+  font-weight: 400;
+}
+.social-preview .social-preview__save {
+  margin-left: auto;
+}
+.social-preview .social-preview__video-title {
+  padding: 0 18px 14px;
+  font:
+    700 18px/1.4 Arial,
+    sans-serif;
+}
+.social-preview .social-preview__format-note {
+  margin: 12px auto 0;
+  max-width: 650px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  border: 1px solid var(--color-border);
+  color: var(--color-muted-foreground);
+  background: var(--color-surface);
+  font:
+    12px/1.6 var(--font-body),
+    Arial,
+    sans-serif;
+}
+.social-preview .social-preview__disclaimer {
+  margin: 10px auto 0;
+  max-width: 650px;
+  color: var(--color-muted-foreground);
+  font:
+    11px/1.55 var(--font-body),
+    Arial,
+    sans-serif;
+}
+.social-preview button:focus-visible,
+.social-preview a:focus-visible,
+.social-preview video:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 3px;
+}
+@media (max-width: 480px) {
+  .social-preview .social-preview__heading {
+    gap: 9px;
+    align-items: flex-start;
+  }
+  .social-preview .social-preview__heading > a {
+    font-size: 11px;
+  }
+  .social-preview .social-preview__heading h3 {
+    font-size: 14px;
+  }
+  .social-preview .social-preview__post {
+    border-radius: 13px;
+  }
+  .social-preview .social-preview__author {
+    padding: 14px 14px 11px;
+  }
+  .social-preview .social-preview__copy {
+    padding-inline: 14px;
+    font-size: 13px;
+  }
+  .social-preview .social-preview__reactions {
+    padding-inline: 14px;
+    font-size: 11px;
+  }
+}
+
+/* Match feed ordering while retaining the full caption for editorial review. */
+.social-preview[data-platform="instagram"] .social-preview__post,
+.social-preview[data-platform="youtube"] .social-preview__post {
+  display: flex;
+  flex-direction: column;
+}
+.social-preview[data-platform="instagram"] .social-preview__author {
+  order: 0;
+}
+.social-preview[data-platform="instagram"] .social-preview__gallery {
+  order: 1;
+}
+.social-preview[data-platform="instagram"] .social-preview__reactions {
+  order: 2;
+  border-top: 0;
+  padding-bottom: 2px;
+}
+.social-preview[data-platform="instagram"] .social-preview__copy {
+  order: 3;
+}
+.social-preview[data-platform="youtube"] .social-preview__gallery {
+  order: 0;
+}
+.social-preview[data-platform="youtube"] .social-preview__video-title {
+  order: 1;
+  padding-top: 14px;
+  padding-bottom: 0;
+}
+.social-preview[data-platform="youtube"] .social-preview__author {
+  order: 2;
+}
+.social-preview[data-platform="youtube"] .social-preview__copy {
+  order: 3;
+}
+.social-preview[data-platform="youtube"] .social-preview__reactions {
+  order: 4;
+}

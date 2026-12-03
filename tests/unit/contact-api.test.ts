@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from "vitest"
 import {
   CONTACT_BODY_LIMIT_BYTES,
   createContactPostHandler,
-} from "@/app/api/contact/route"
+} from "@/lib/contact-handler"
 import { createSubmissionIntentRegistry } from "@/lib/contact/abuse"
 import { createInMemoryRateLimiter } from "@/lib/contact/rate-limit"
 import type { ContactEnvelope } from "@/lib/contact/types"

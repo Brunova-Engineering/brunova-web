@@ -1,7 +1,14 @@
 import Image from "next/image"
 import Link from "next/link"
+import { localizedPath, type Locale } from "@/lib/i18n"
 
-export function BrunovaLogo({ location }: { location: "header" | "footer" }) {
+export function BrunovaLogo({
+  location,
+  locale = "en",
+}: {
+  location: "header" | "footer"
+  locale?: Locale
+}) {
   const sizes =
     location === "header" ? "(min-width: 1152px) 172px, 132px" : "172px"
 
@@ -9,7 +16,7 @@ export function BrunovaLogo({ location }: { location: "header" | "footer" }) {
     <Link
       aria-label="Brunova home"
       className={`brunova-logo brunova-logo--${location}`}
-      href="/"
+      href={localizedPath(locale, "/")}
     >
       <Image
         alt=""
