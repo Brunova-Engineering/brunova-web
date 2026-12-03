@@ -154,7 +154,7 @@ for (const viewport of [
     expect(
       await field.evaluate((element) => getComputedStyle(element).fontSize),
     ).toBe("16px")
-    await expect(field).toHaveAttribute("maxlength", "6000")
+    await expect(field).toHaveAttribute("maxlength", "5978")
     await field.fill(
       "Un cambio pequeño.\n\nMás tiempo para tu equipo. #Brunova",
     )
@@ -444,4 +444,138 @@ test("background polling cannot replace an open editor, even when another person
   ).toBeDisabled()
   expect(mutations).toHaveLength(1)
   expect(drafts[0]!.status).toBe("APPROVED")
+})
+
+test("open editors retain pending text when saving another piece refreshes an externally approved piece", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  const { drafts, mutations } = await fixtureRoutes(page)
+  await page.goto("/es/portal/presence")
+  await page.getByRole("button", { name: /^Contenido/ }).click()
+  const first = page
+    .locator(".presence__row")
+    .filter({ has: page.locator('.social-preview[data-platform="linkedin"]') })
+  const second = page
+    .locator(".presence__row")
+    .filter({ has: page.locator('.social-preview[data-platform="instagram"]') })
+  await first.getByRole("button", { name: "Editar texto", exact: true }).click()
+  await first.getByRole("textbox").fill("Texto nuevo de la primera pieza.")
+  await second
+    .getByRole("button", { name: "Editar texto", exact: true })
+    .click()
+  await second
+    .getByRole("textbox")
+    .fill("Este texto de la segunda pieza no debe perderse.")
+  const externallyApproved = drafts.find(
+    (draft) => draft.id === "draft-instagram",
+  )!
+  externallyApproved.status = "APPROVED"
+  externallyApproved.updated_at = "2026-12-03T17:01:00.000Z"
+  await first
+    .getByRole("button", { name: "Guardar texto", exact: true })
+    .click()
+  await expect(
+    first.locator(".presence-caption-editor").getByRole("status"),
+  ).toContainText("Texto guardado")
+  await expect(
+    second.getByRole("textbox", {
+      name: "Texto de la publicación",
+      exact: true,
+    }),
+  ).toHaveValue("Este texto de la segunda pieza no debe perderse.")
+  await expect(
+    second.locator(".presence-caption-editor").getByRole("status"),
+  ).toContainText("Tu texto sigue aquí para copiarlo")
+  await expect(
+    second.getByRole("button", { name: "Guardar texto", exact: true }),
+  ).toBeDisabled()
+  await expect(
+    second.getByRole("button", { name: "Aprobar texto", exact: true }),
+  ).toHaveCount(0)
+  expect(mutations).toHaveLength(1)
+  expect(mutations[0]!.path).toBe("drafts/draft-linkedin/revision")
+  expect(externallyApproved.status).toBe("APPROVED")
+  await second.getByRole("button", { name: "Cancelar", exact: true }).click()
+  await expect(second).toHaveCount(0)
+  expect(mutations).toHaveLength(1)
+})
+
+test("literal publication prefixes remain public copy after save and reopening the editor", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  const { drafts, mutations } = await fixtureRoutes(page)
+  await page.goto("/es/portal/presence")
+  await page.getByRole("button", { name: /^Contenido/ }).click()
+  const publicCopy =
+    "Guion: una historia que sí conecta.\n\nCaption: El cambio se nota.\nDescripción: no es una instrucción.\nCapítulos del Short: también es texto público.\nTítulo: un ejemplo literal.\nTexto de publicación: literal."
+  for (const platform of ["linkedin", "youtube"]) {
+    const card = page.locator(".presence__row").filter({
+      has: page.locator(`.social-preview[data-platform="${platform}"]`),
+    })
+    await card
+      .getByRole("button", { name: "Editar texto", exact: true })
+      .click()
+    await card.getByRole("textbox").fill(publicCopy)
+    await card
+      .getByRole("button", { name: "Guardar texto", exact: true })
+      .click()
+    await expect(
+      card.locator(".presence-caption-editor").getByRole("status"),
+    ).toContainText("Texto guardado")
+    await card
+      .getByRole("button", { name: "Ver texto completo", exact: true })
+      .click()
+    await expect(card.locator(".social-preview__copy-content")).toHaveText(
+      publicCopy,
+    )
+    await card
+      .getByRole("button", { name: "Editar texto", exact: true })
+      .click()
+    await expect(card.getByRole("textbox")).toHaveValue(publicCopy)
+    await expect(
+      card.getByRole("button", { name: "Guardar texto", exact: true }),
+    ).toBeDisabled()
+    await card.getByRole("button", { name: "Cancelar", exact: true }).click()
+  }
+  expect(mutations).toHaveLength(2)
+  expect(drafts.find((draft) => draft.id === "draft-linkedin")!.body).toBe(
+    `Texto de publicación:\n${publicCopy}`,
+  )
+  expect(drafts.find((draft) => draft.id === "draft-youtube")!.body).toBe(
+    `Título: ¿Dónde se pierde tu información?\nGuion para video vertical.\nPlano 1: mostrar una hoja de cálculo sin datos reales.\n\nTexto de publicación:\n${publicCopy}`,
+  )
+  expect(
+    mutations.every(
+      (mutation) =>
+        mutation.path.endsWith("/revision") && !("decision" in mutation.body),
+    ),
+  ).toBe(true)
+})
+
+test("whitespace-only edits cannot trigger a save or an unchanged retry loop", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  const { mutations } = await fixtureRoutes(page)
+  await page.goto("/es/portal/presence")
+  await page.getByRole("button", { name: /^Contenido/ }).click()
+  for (const platform of ["linkedin", "youtube"]) {
+    const card = page.locator(".presence__row").filter({
+      has: page.locator(`.social-preview[data-platform="${platform}"]`),
+    })
+    await card
+      .getByRole("button", { name: "Editar texto", exact: true })
+      .click()
+    const field = card.getByRole("textbox")
+    const original = await field.inputValue()
+    await field.fill(`\n ${original}\n`)
+    await expect(
+      card.getByRole("button", { name: "Guardar texto", exact: true }),
+    ).toBeDisabled()
+    expect(mutations).toHaveLength(0)
+    await card.getByRole("button", { name: "Cancelar", exact: true }).click()
+  }
+  expect(mutations).toHaveLength(0)
 })

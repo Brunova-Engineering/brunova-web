@@ -527,9 +527,10 @@ export function PresencePageView({
   ] as const
   const visibleDrafts = drafts.filter(
     (d) =>
-      dashboard?.activePlatforms.includes(d.platform) &&
-      (draftStatus === "ALL" || d.status === draftStatus) &&
-      (draftChannel === "ALL" || d.platform === draftChannel),
+      editingDrafts.has(d.id) ||
+      (dashboard?.activePlatforms.includes(d.platform) &&
+        (draftStatus === "ALL" || d.status === draftStatus) &&
+        (draftChannel === "ALL" || d.platform === draftChannel)),
   )
   const visibleAssets = assets.filter((asset) => {
     const draft = drafts.find((item) => item.id === asset.draft_id)

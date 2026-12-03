@@ -27,7 +27,7 @@ export function composePublicationRevision(
   )
   return productionNotes
     ? `${productionNotes}\n\nTexto de publicación:\n${caption}`
-    : caption
+    : `Texto de publicación:\n${caption}`
 }
 
 export function captionCharacterLimit(
@@ -81,6 +81,7 @@ export function CaptionEditor({
   const composed = composePublicationRevision(base, caption)
   const originalCaption =
     parsePostPresentation(base.body, base.platform).caption ?? ""
+  const changed = caption.trim() !== originalCaption.trim()
   const available = canManage && draft.status === "IN_REVIEW"
 
   useEffect(() => {
@@ -142,7 +143,7 @@ export function CaptionEditor({
       !hasVersion(base) ||
       !caption.trim() ||
       caption.length > limit ||
-      caption === originalCaption
+      !changed
     )
       return
     setSaving(true)
@@ -308,6 +309,13 @@ export function CaptionEditor({
               {error}
             </p>
           )}
+          {!available && (
+            <p role="status" className="presence-caption-editor__hint">
+              {es
+                ? "La pieza ya no está por revisar. Tu texto sigue aquí para copiarlo."
+                : "This piece is no longer awaiting review. Your text is still here to copy."}
+            </p>
+          )}
           {conflicted && (
             <div className="presence-caption-editor__conflict">
               {!current ? (
@@ -390,7 +398,7 @@ export function CaptionEditor({
                 !available ||
                 !caption.trim() ||
                 caption.length > limit ||
-                caption === originalCaption
+                !changed
               }
             >
               {saving

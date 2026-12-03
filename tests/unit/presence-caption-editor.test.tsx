@@ -66,8 +66,10 @@ function save() {
 
 it("preserves ordinary copy exactly and keeps only parsed production notes in video revisions", () => {
   const plain = { body: "𝗛𝗼𝗹𝗮\n\nTexto **literal**", platform: "LINKEDIN" }
-  expect(composePublicationRevision(plain, edited)).toBe(edited)
-  expect(captionCharacterLimit(plain)).toBe(6000)
+  expect(composePublicationRevision(plain, edited)).toBe(
+    `Texto de publicación:\n${edited}`,
+  )
+  expect(captionCharacterLimit(plain)).toBe(5978)
   const body = composePublicationRevision(draft, edited)
   expect(body).toBe(
     `REEL · guion\n0–4s: Mostrar el problema.\n\nTexto de publicación:\n${edited}`,
@@ -278,4 +280,56 @@ it("never substitutes created_at or accepts an unconfirmed response as a save", 
   await screen.findByRole("alert")
   expect(onSaved).not.toHaveBeenCalled()
   expect(screen.getByRole("textbox")).toHaveValue(edited)
+})
+
+it("round-trips literal production-like prefixes as public copy while preserving the prior notes and title", () => {
+  const publicCopy =
+    "Guion: una historia que sí conecta.\n\nCaption: El cambio se nota.\nDescripción: no es una instrucción.\nCapítulos del Short: esto también es texto público.\nTítulo: un ejemplo literal.\nTexto de publicación: se conserva completo."
+  const originals = [
+    { platform: "LINKEDIN", body: "Texto anterior." },
+    { platform: "INSTAGRAM", body: draft.body },
+    {
+      platform: "YOUTUBE",
+      body: "YOUTUBE SHORTS · título: Un flujo claro\n\nDescripción: Texto anterior.\n\nCapítulos del Short: 0:00 Entrada\nVoz: cercana",
+    },
+  ]
+  for (const original of originals) {
+    const before = parsePostPresentation(original.body, original.platform)
+    const body = composePublicationRevision(original, publicCopy)
+    const after = parsePostPresentation(body, original.platform)
+    expect(after.caption).toBe(publicCopy)
+    expect(after.productionNotes).toBe(before.productionNotes)
+    expect(after.videoTitle).toBe(before.videoTitle)
+    expect(
+      parsePostPresentation(
+        composePublicationRevision({ ...original, body }, publicCopy),
+        original.platform,
+      ),
+    ).toEqual(after)
+    expect(
+      body.length + captionCharacterLimit(original) - publicCopy.length,
+    ).toBe(6000)
+  }
+})
+
+it("does not enable or submit a revision for surrounding whitespace alone", () => {
+  const fetcher = vi.fn()
+  vi.stubGlobal("fetch", fetcher)
+  for (const original of [
+    draft,
+    { ...draft, platform: "LINKEDIN", body: "Texto anterior." },
+  ]) {
+    const view = mount(original)
+    open()
+    const initial = String(
+      (screen.getByRole("textbox") as HTMLTextAreaElement).value,
+    )
+    change(`\n ${initial}\n`)
+    expect(screen.getByRole("button", { name: "Guardar texto" })).toBeDisabled()
+    fireEvent.submit(
+      screen.getByRole("form", { name: "Editar texto de publicación" }),
+    )
+    expect(fetcher).not.toHaveBeenCalled()
+    view.unmount()
+  }
 })
