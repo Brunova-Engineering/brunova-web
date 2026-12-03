@@ -188,7 +188,7 @@
   top: calc(var(--site-header-height, 80px) + 88px);
   max-height: calc(100dvh - var(--site-header-height, 80px) - 112px);
   overflow-y: auto;
-  overscroll-behavior: contain;
+  overscroll-behavior: auto;
   scrollbar-width: thin;
   padding: 20px;
   border: 1px solid var(--color-border);
