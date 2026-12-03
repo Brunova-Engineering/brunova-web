@@ -46,6 +46,7 @@ test("results load piece names before the initial review desk finishes", async (
   page,
 }) => {
   const fixture = await uxRoutes(page, { holdRead: "ideas" })
+  fixture.data.metric_snapshots![0]!.impressions = 0
   await page.goto("/es/portal/presence")
   await expect.poll(() => fixture.reads.includes("ideas")).toBe(true)
   await expect(
@@ -78,6 +79,14 @@ test("results load piece names before the initial review desk finishes", async (
       .locator(".presence__chart-row")
       .first(),
   ).toContainText("Lo que ya aprendimos")
+  await expect(
+    page
+      .getByRole("img", {
+        name: "Impresiones de la última medición por publicación",
+      })
+      .locator(".presence__chart-track > div")
+      .first(),
+  ).toHaveCSS("width", "0px")
   expect(fixture.mutations).toHaveLength(0)
 })
 
