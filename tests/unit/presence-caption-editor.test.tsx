@@ -168,7 +168,7 @@ it("keeps edits through stale conflicts and polling, and rebases only after an e
   const fetcher = vi
     .fn()
     .mockResolvedValueOnce(json({ code: "DRAFT_REVISION_CONFLICT" }, 409))
-    .mockResolvedValueOnce(json({ items: [latest] }))
+    .mockResolvedValueOnce(json({ item: latest }))
     .mockResolvedValueOnce(
       json({
         draft: {
@@ -220,7 +220,7 @@ it("preserves user text when a piece was already approved; it cannot overwrite t
     .fn()
     .mockResolvedValueOnce(json({ code: "DRAFT_NOT_REVISABLE" }, 409))
     .mockResolvedValueOnce(
-      json({ items: [{ ...confirmed(), status: "APPROVED" }] }),
+      json({ item: { ...confirmed(), status: "APPROVED" } }),
     )
   vi.stubGlobal("fetch", fetcher)
   const { onSaved } = mount()

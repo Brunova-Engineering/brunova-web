@@ -95,13 +95,16 @@ it("keeps the executive canvas concise while exposing details and the Attention 
 
 it("submits a bounded priority only after a human confirmation", async () => {
   vi.spyOn(api,"discovery").mockResolvedValue({routineOperatingSessions:[activeSession]} as unknown as DiscoveryTruth)
-  vi.spyOn(api,"routineSupervision").mockResolvedValue({direction:null})
+  const supervision=vi.spyOn(api,"routineSupervision").mockResolvedValue({direction:null})
   vi.spyOn(api,"manualRoutineStartStatus").mockResolvedValue({status:"NONE"})
   const submit=vi.spyOn(api,"setRoutineSupervision").mockResolvedValue({status:"accepted",commandId:"command-one",version:1,externalEffect:false})
   render(<ExecutiveSystemStatus locale="es" health={null} csrf="test-csrf" canManage onAttention={() => {}} />)
   await waitFor(() => expect(screen.getByRole("button",{name:"Confirmar dirección"})).toBeVisible())
+  await waitFor(() => expect(supervision).toHaveBeenCalledWith("routine-session"))
+  await supervision.mock.results[0]?.value
   fireEvent.change(screen.getByLabelText("Qué priorizar"),{target:{value:"ENRICHMENT"}})
   fireEvent.change(screen.getByLabelText("Por qué cambiar el foco"),{target:{value:"Resolver el enriquecimiento que tiene evidencia pendiente."}})
+  await waitFor(() => expect(screen.getByLabelText("Qué priorizar")).toHaveValue("ENRICHMENT"))
   expect(submit).not.toHaveBeenCalled()
   fireEvent.click(screen.getByRole("button",{name:"Confirmar dirección"}))
   await waitFor(() => expect(submit).toHaveBeenCalledOnce())

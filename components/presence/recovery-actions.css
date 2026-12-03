@@ -1,0 +1,61 @@
+.presence-recovery {
+  min-width: 0;
+  width: 100%;
+}
+.presence-recovery__trigger {
+  color: var(--workspace-muted, var(--color-muted-foreground));
+}
+.presence-recovery__confirmation {
+  margin-block-start: 0.75rem;
+  padding: 1rem;
+  border: 1px solid var(--color-border);
+  border-radius: 1rem;
+  background: var(--color-background);
+  overflow-wrap: anywhere;
+  text-align: start;
+}
+.presence-recovery__confirmation strong,
+.presence-undo strong {
+  font-size: 1rem;
+  line-height: 1.5;
+}
+.presence-recovery__confirmation p,
+.presence-undo p,
+.presence-recovery > p {
+  font-size: 0.875rem;
+  line-height: 1.6;
+  margin-block: 0.5rem;
+  overflow-wrap: anywhere;
+}
+.presence-recovery__title {
+  font-weight: 600;
+  color: var(--workspace-ink, var(--color-foreground));
+}
+.presence-recovery__buttons {
+  display: flex;
+  gap: 0.625rem;
+  flex-wrap: wrap;
+  margin-block-start: 0.75rem;
+}
+.presence-recovery__buttons > button {
+  flex: 1 1 10rem;
+  min-height: 44px;
+  white-space: normal;
+}
+.presence .presence-recovery__confirm {
+  background: #a93131;
+  color: #fff;
+  border-color: #a93131;
+}
+.presence .presence-recovery__confirm:hover:not(:disabled) {
+  background: #892727;
+  color: #fff;
+}
+.presence-undo {
+  margin-block: 1rem;
+  padding: 1rem 1.25rem;
+  border: 1px solid var(--color-border);
+  border-radius: 1rem;
+  background: var(--workspace-panel, var(--color-surface));
+  overflow-wrap: anywhere;
+}

@@ -34,6 +34,12 @@ async function fixtureRoutes(page: Page, conflict = false) {
     )
     if (request.method() === "GET") {
       reads.push(path)
+      if (/^drafts\/[^/]+$/.test(path)) {
+        await route.fulfill({
+          json: { item: drafts.find((draft) => path === `drafts/${draft.id}`) },
+        })
+        return
+      }
       const value =
         path === "drafts" ? drafts : (data[path as keyof typeof data] ?? [])
       await route.fulfill({
