@@ -85,11 +85,16 @@
   z-index: 5;
   display: flex;
   gap: 6px;
-  overflow: auto;
+  overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: none;
   padding: 13px 0;
   background: var(--color-background);
   border-top: 1px solid var(--color-border);
   border-bottom: 1px solid var(--color-border);
+}
+.presence__tabs::-webkit-scrollbar {
+  display: none;
 }
 .presence__tabs button {
   flex: 0 0 auto;

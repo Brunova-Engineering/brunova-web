@@ -923,9 +923,7 @@ body:has(.workspace-header) {
 }
 body:has(.workspace-header) .site-header.workspace-header {
   display: block;
-  background: color-mix(in srgb, var(--color-background) 94%, transparent);
-  backdrop-filter: blur(18px);
-  -webkit-backdrop-filter: blur(18px);
+  background: var(--color-background);
 }
 body:has(.workspace-header) .site-utilities--shell {
   display: none;
