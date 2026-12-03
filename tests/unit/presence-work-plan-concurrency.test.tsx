@@ -130,7 +130,9 @@ it("preserves dirty fields and order through new props, then combines untouched 
       audience: "Personas creativas con operaciones manuales",
     },
   })
-  expect(view.onEditingChange).toHaveBeenLastCalledWith(false)
+  await waitFor(() =>
+    expect(view.onEditingChange).toHaveBeenLastCalledWith(false),
+  )
 })
 
 it("retains the newer remote order when only a brief field was changed locally", async () => {
