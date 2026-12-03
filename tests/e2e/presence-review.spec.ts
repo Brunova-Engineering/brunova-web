@@ -1,0 +1,298 @@
+import { expect, test, type Page } from "@playwright/test"
+import { mkdir } from "node:fs/promises"
+import {
+  editorialImage,
+  presenceFixture,
+  videoBase64,
+} from "./fixtures/presence-data"
+
+const screenshots = "/tmp/presence-creative-qa"
+test.beforeEach(({ page }, info) => {
+  void page
+  test.skip(
+    info.config.metadata.presenceFixture !== true,
+    "Requires the dedicated synthetic session and API fixture configuration",
+  )
+})
+type Mutation = {
+  path: string
+  body: Record<string, unknown>
+  csrf: string | undefined
+}
+
+async function fixtureRoutes(page: Page) {
+  const data = presenceFixture()
+  const mutations: Mutation[] = []
+  await page.route("**/api/presence/v1/**", async (route) => {
+    const request = route.request()
+    const path = new URL(request.url()).pathname.replace(
+      "/api/presence/v1/",
+      "",
+    )
+    if (request.method() !== "GET") {
+      const body = request.postDataJSON() as Record<string, unknown>
+      mutations.push({ path, body, csrf: request.headers()["x-csrf-token"] })
+      const match = path.match(/^drafts\/([^/]+)\/package-review$/)
+      const draft = data.drafts.find((item) => item.id === match?.[1])
+      if (draft && typeof body.decision === "string")
+        draft.status = body.decision
+      await route.fulfill({ json: { ok: true } })
+      return
+    }
+    const value = data[path as keyof typeof data] ?? []
+    await route.fulfill({
+      json: path === "dashboard" ? value : { items: value },
+    })
+  })
+  await page.route("**/api/presence-media/**", (route) =>
+    route.fulfill({ contentType: "image/svg+xml", body: editorialImage }),
+  )
+  await page.route("https://media.example.test/**", (route) =>
+    route.fulfill({
+      contentType: "video/mp4",
+      body: Buffer.from(videoBase64, "base64"),
+    }),
+  )
+  await page.route("https://drive.google.com/**", (route) =>
+    route.fulfill({
+      contentType: "text/html",
+      body: '<!doctype html><html lang="es"><body style="margin:0;background:#f5efd9;color:#163d39;font:24px Arial;padding:40px"><h1>Vista de Drive de prueba</h1><p>Material completo del carrusel de Brunova.</p></body></html>',
+    }),
+  )
+  return { data, mutations }
+}
+
+async function assertFits(page: Page) {
+  expect(
+    await page.evaluate(
+      () => document.documentElement.scrollWidth <= window.innerWidth,
+    ),
+  ).toBe(true)
+  await expect(page.locator(".workspace-header")).toBeVisible()
+  const header = await page.locator(".workspace-header").boundingBox()
+  expect(header!.y).toBe(0)
+  const preview = await page.locator(".social-preview").first().boundingBox()
+  if (preview) {
+    expect(preview.x).toBeGreaterThanOrEqual(0)
+    expect(preview.x + preview.width).toBeLessThanOrEqual(
+      page.viewportSize()!.width + 1,
+    )
+  }
+}
+
+async function screenshot(page: Page, name: string) {
+  await mkdir(screenshots, { recursive: true })
+  await page.screenshot({ path: `${screenshots}/${name}.png`, fullPage: true })
+  await page.screenshot({ path: `${screenshots}/${name}-viewport.png` })
+}
+
+test("Nat sees a full social preview and can request changes without opening technical details", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 1000 })
+  await page.addInitScript(() => localStorage.setItem("brunova-theme", "light"))
+  const { mutations } = await fixtureRoutes(page)
+  await page.goto("/es/portal/presence")
+  const desk = page.getByRole("region", {
+    name: "Tu siguiente revisión",
+    exact: true,
+  })
+  await expect(desk).toBeVisible()
+  await expect(
+    desk.getByRole("article", {
+      name: "Publicación de Brunova en LinkedIn",
+      exact: true,
+    }),
+  ).toBeVisible()
+  const image = desk.getByRole("img", {
+    name: "Material visual de la publicación de Brunova",
+  })
+  await expect(image).toBeVisible()
+  await expect
+    .poll(() =>
+      image.evaluate((element: HTMLImageElement) => element.naturalWidth),
+    )
+    .toBe(1200)
+  expect(
+    await image.evaluate((element) => getComputedStyle(element).objectFit),
+  ).toBe("contain")
+  expect(await desk.locator(".social-preview__copy").innerText()).toContain(
+    "\n\n",
+  )
+  await expect(
+    desk.getByRole("button", { name: "Aprobar pieza", exact: true }),
+  ).toBeVisible()
+  await expect(
+    desk.getByRole("button", { name: "Pedir cambios", exact: true }),
+  ).toBeVisible()
+  await expect(
+    desk.getByRole("button", { name: "Descartar", exact: true }),
+  ).toBeVisible()
+  expect(
+    await desk
+      .getByRole("button", { name: "Aprobar pieza", exact: true })
+      .evaluate((element) => element.closest("details") === null),
+  ).toBe(true)
+  expect(mutations).toHaveLength(0)
+  await desk.scrollIntoViewIfNeeded()
+  await assertFits(page)
+  const header = await page.locator(".workspace-header").boundingBox()
+  const tabs = await page.locator(".presence__tabs").boundingBox()
+  expect(tabs!.y).toBeGreaterThanOrEqual(header!.y + header!.height - 1)
+  await screenshot(page, "review-desktop-light")
+  await desk.getByRole("button", { name: "Pedir cambios", exact: true }).click()
+  await desk
+    .getByLabel("¿Qué cambiarías?")
+    .fill("Más cercano y una pregunta al final.")
+  expect(mutations).toHaveLength(0)
+  await desk
+    .getByRole("button", { name: "Enviar cambios", exact: true })
+    .click()
+  await expect.poll(() => mutations.length).toBe(1)
+  expect(mutations[0]).toMatchObject({
+    path: "drafts/draft-linkedin/package-review",
+    csrf: "presence-browser-csrf-fixture",
+    body: {
+      decision: "CHANGES_REQUESTED",
+      note: "Más cercano y una pregunta al final.",
+      assetIds: ["11111111-1111-4111-8111-111111111111"],
+    },
+  })
+  expect(mutations[0]!.body.commandId).toMatch(/^[a-f0-9-]{36}$/)
+})
+
+test("pending, channel and status filters keep copy, images, Drive and playable video together", async ({
+  page,
+}) => {
+  const { mutations } = await fixtureRoutes(page)
+  await page.goto("/es/portal/presence")
+  await expect(
+    page.getByRole("region", { name: "Tu siguiente revisión", exact: true }),
+  ).toBeVisible()
+  await page.getByRole("button", { name: /^Contenido/ }).click()
+  const status = page.getByRole("group", {
+    name: "Estado de las piezas",
+    exact: true,
+  })
+  await expect(
+    status.getByRole("button", { name: "Por revisar", exact: true }),
+  ).toHaveAttribute("aria-pressed", "true")
+  await expect(page.locator(".presence__row .social-preview")).toHaveCount(3)
+  const video = page.locator(".social-preview video")
+  await expect(video).toBeVisible()
+  await expect
+    .poll(() =>
+      video.evaluate((element: HTMLVideoElement) => element.readyState),
+    )
+    .toBeGreaterThanOrEqual(1)
+  await expect(video).toHaveAttribute("controls", "")
+  await expect(video).not.toHaveAttribute("autoplay")
+  const drive = page.getByTitle("Vista del archivo de Google Drive")
+  await expect(drive).toHaveAttribute(
+    "src",
+    "https://drive.google.com/file/d/fixtureCarousel123/preview",
+  )
+  await expect(drive).toBeVisible()
+  await page
+    .locator(".presence__filters")
+    .getByRole("combobox", { name: "Red", exact: true })
+    .selectOption("INSTAGRAM")
+  await expect(page.locator(".presence__row .social-preview")).toHaveCount(1)
+  await expect(
+    page.getByRole("article", {
+      name: "Publicación de Brunova en Instagram",
+      exact: true,
+    }),
+  ).toBeVisible()
+  await page
+    .locator(".presence__filters")
+    .getByRole("combobox", { name: "Red", exact: true })
+    .selectOption("ALL")
+  await status.getByRole("button", { name: "Aprobadas", exact: true }).click()
+  await expect(page.locator(".presence__row .social-preview")).toHaveCount(1)
+  await expect(
+    page.getByText(
+      "Esta pieza ya está aprobada para preparar su publicación.",
+      { exact: true },
+    ),
+  ).toBeVisible()
+  await status.getByRole("button", { name: "Publicadas", exact: true }).click()
+  await expect(
+    page.getByRole("link", { name: "Ver publicación", exact: false }).first(),
+  ).toHaveAttribute("href", "https://www.facebook.com/brunova/posts/fixture")
+  await status.getByRole("button", { name: "Todas", exact: true }).click()
+  await expect(page.locator(".presence__row .social-preview")).toHaveCount(5)
+  expect(mutations).toHaveLength(0)
+  await screenshot(page, "content-media-and-filters")
+})
+
+test("assets, proposed dates and suggested replies each have an inline review view", async ({
+  page,
+}) => {
+  const { mutations } = await fixtureRoutes(page)
+  await page.goto("/es/portal/presence")
+  await page.getByRole("button", { name: /^Archivos y fechas/ }).click()
+  await expect(page.locator(".presence__row .social-preview")).toHaveCount(4)
+  await expect(
+    page.getByRole("heading", { name: "Fechas propuestas", exact: true }),
+  ).toBeVisible()
+  await expect(
+    page.getByRole("article", {
+      name: "Publicación de Brunova en LinkedIn",
+      exact: true,
+    }),
+  ).toHaveCount(2)
+  await screenshot(page, "assets-calendar")
+  await page.getByRole("button", { name: /^Conversaciones/ }).click()
+  const reply = page.locator(".presence__reply-preview")
+  await expect(reply).toBeVisible()
+  await expect(reply).toContainText("VISTA PREVIA DE RESPUESTA · NO ENVIADA")
+  await expect(reply).toContainText("¿Qué información necesitan conciliar?")
+  await expect(
+    page.getByRole("button", { name: "Aprobar respuesta", exact: true }),
+  ).toBeVisible()
+  expect(mutations).toHaveLength(0)
+  await screenshot(page, "conversation-reply")
+})
+
+test("English mobile review respects dark and system appearance without overflow or automatic approval", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.emulateMedia({ colorScheme: "dark" })
+  await page.addInitScript(() =>
+    localStorage.setItem("brunova-theme", "system"),
+  )
+  const { mutations } = await fixtureRoutes(page)
+  await page.goto("/portal/presence")
+  await expect(
+    page.getByRole("heading", { name: "Your next great post." }),
+  ).toBeVisible()
+  const desk = page.getByRole("region", {
+    name: "Your next review",
+    exact: true,
+  })
+  await expect(
+    desk.getByRole("article", {
+      name: "Brunova post on LinkedIn",
+      exact: true,
+    }),
+  ).toBeVisible()
+  await expect(page.locator("html")).toHaveAttribute("data-theme", "dark")
+  await desk.scrollIntoViewIfNeeded()
+  await assertFits(page)
+  await screenshot(page, "review-mobile-dark-en")
+  const appearance = page.locator(".site-utilities--header")
+  await appearance
+    .getByRole("button", { name: "Appearance", exact: true })
+    .click()
+  await appearance.getByText("Light", { exact: true }).click()
+  await expect(page.locator("html")).toHaveAttribute("data-theme", "light")
+  await page.keyboard.press("Escape")
+  await assertFits(page)
+  await screenshot(page, "review-mobile-light-en")
+  await page.getByRole("button", { name: /^Content/ }).click()
+  await expect(page.locator(".presence__row .social-preview")).toHaveCount(3)
+  await assertFits(page)
+  expect(mutations).toHaveLength(0)
+})

@@ -15,7 +15,10 @@ services:
       HOSTNAME: 0.0.0.0
       NODE_ENV: production
       PORT: 3000
+      PRESENCE_MEDIA_ROOT: /app/presence-media
       LOCAL_C6_PREVIEW_ENABLED: ${LOCAL_C6_PREVIEW_ENABLED:-false}
+    volumes:
+      - /var/lib/brunova-presence/media:/app/presence-media:ro
     labels:
       org.opencontainers.image.revision: ${VCS_REF:-unknown}
     ports:
