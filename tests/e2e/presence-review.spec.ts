@@ -20,7 +20,7 @@ type Mutation = {
   csrf: string | undefined
 }
 
-async function fixtureRoutes(page: Page) {
+async function fixtureRoutes(page: Page, historicalManual = false) {
   const data = presenceFixture()
   const mutations: Mutation[] = []
   const mediaRequests: string[] = []
@@ -40,7 +40,17 @@ async function fixtureRoutes(page: Page) {
       await route.fulfill({ json: { ok: true } })
       return
     }
-    const value = data[path as keyof typeof data] ?? []
+    const value =
+      path === "dashboard" && historicalManual
+        ? {
+            ...data.dashboard,
+            manualRequest: {
+              id: "old-request",
+              status: "STARTED",
+              run_id: "old-run-outside-recent-list",
+            },
+          }
+        : (data[path as keyof typeof data] ?? [])
     await route.fulfill({
       json: path === "dashboard" ? value : { items: value },
     })
@@ -477,3 +487,16 @@ for (const width of [390, 1440]) {
     ).toBe(true)
   })
 }
+
+test("an old Mac start receipt is labelled as historical rather than an active run", async ({
+  page,
+}) => {
+  await fixtureRoutes(page, true)
+  await page.goto("/es/portal/presence")
+  const control = page.locator(".workspace-header .engine-header-control")
+  await expect(control.locator("summary")).toContainText("En espera")
+  await control.locator("summary").click()
+  await expect(control.getByRole("status")).toHaveText(
+    "Última solicitud a la Mac: inicio registrado",
+  )
+})

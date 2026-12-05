@@ -1056,7 +1056,7 @@ export function PresencePageView({
         )}
         {dashboard?.manualRequest && (
           <p role="status" className="presence__muted">
-            {es ? "Señal a la Mac" : "Mac signal"}:{" "}
+            {es ? "Última solicitud a la Mac" : "Last request to Mac"}:{" "}
             {manualRun && manualRun.status !== "RUNNING"
               ? es
                 ? `corrida ${runStatusNames[manualRun.status] || manualRun.status.toLowerCase()}`
@@ -1065,7 +1065,7 @@ export function PresencePageView({
                   {
                     PENDING: es ? "pendiente de recepción" : "waiting for Mac",
                     CLAIMED: es ? "recibida" : "received",
-                    STARTED: es ? "corrida iniciada" : "run started",
+                    STARTED: es ? "inicio registrado" : "start recorded",
                     EXPIRED: es ? "caducada" : "expired",
                   } as Record<string, string>
                 )[dashboard.manualRequest.status] ||
