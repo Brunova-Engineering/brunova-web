@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react"
 import Link from "next/link"
+import { EngineHeaderControl } from "@/components/layout/engine-header-control"
 import { SocialPostPreview, parsePostPresentation } from "./post-preview"
 import {
   CaptionEditor,
@@ -229,6 +230,9 @@ export function PresencePageView({
     | "results"
   >("overview")
   const [draftStatus, setDraftStatus] = useState("IN_REVIEW")
+  const [approvalNotice, setApprovalNotice] = useState<"piece" | "copy" | null>(
+    null,
+  )
   const [ideaStatus, setIdeaStatus] = useState("ACTIVE")
   const [planEditing, setPlanEditing] = useState(false)
   const [assetStatus, setAssetStatus] = useState("IN_REVIEW")
@@ -604,6 +608,11 @@ export function PresencePageView({
         }),
       )
       await load()
+      if (
+        /^drafts\/[^/]+\/(package-review|review)$/.test(path) &&
+        payload.decision === "APPROVED"
+      )
+        setApprovalNotice(path.endsWith("package-review") ? "piece" : "copy")
       return data as {
         item?: {
           id: string
@@ -996,6 +1005,75 @@ export function PresencePageView({
   }
   const content = (
     <main className="presence" id="main-content" lang={locale}>
+      <EngineHeaderControl
+        label={es ? "Actividad del Engine" : "Engine activity"}
+        active={Boolean(
+          dashboard?.latestRuns.some((run) => run.status === "RUNNING"),
+        )}
+        status={
+          !dashboard
+            ? es
+              ? "Consultando…"
+              : "Checking…"
+            : dashboard.latestRuns.some((run) => run.status === "RUNNING")
+              ? es
+                ? "En curso"
+                : "Running"
+              : dashboard.manualRequest?.status === "PENDING"
+                ? es
+                  ? "Solicitud pendiente"
+                  : "Request pending"
+                : dashboard.manualRequest?.status === "CLAIMED"
+                  ? es
+                    ? "Señal recibida"
+                    : "Signal received"
+                  : es
+                    ? "En espera"
+                    : "Standing by"
+        }
+      >
+        <p className="presence__eyebrow">
+          {es ? "VENTANA EN ESTA MAC" : "WINDOW ON THIS MAC"}
+        </p>
+        <h2>{es ? "19:00 a 21:00" : "7–9 PM"}</h2>
+        <p className="presence__muted">
+          {es
+            ? "Hora local de la Mac. Una solicitud manual entra en la misma ventana máxima de dos horas."
+            : "Mac local time. A manual request uses the same two-hour maximum."}
+        </p>
+        {canManage && (
+          <button
+            disabled={
+              busy ||
+              dashboard?.manualRequest?.status === "PENDING" ||
+              dashboard?.manualRequest?.status === "CLAIMED" ||
+              dashboard?.latestRuns.some((r) => r.status === "RUNNING")
+            }
+            onClick={() => void post("manual_requests", {})}
+          >
+            {es ? "Iniciar corrida manual" : "Start manual run"}
+          </button>
+        )}
+        {dashboard?.manualRequest && (
+          <p role="status" className="presence__muted">
+            {es ? "Señal a la Mac" : "Mac signal"}:{" "}
+            {manualRun && manualRun.status !== "RUNNING"
+              ? es
+                ? `corrida ${runStatusNames[manualRun.status] || manualRun.status.toLowerCase()}`
+                : `run ${manualRun.status.toLowerCase()}`
+              : (
+                  {
+                    PENDING: es ? "pendiente de recepción" : "waiting for Mac",
+                    CLAIMED: es ? "recibida" : "received",
+                    STARTED: es ? "corrida iniciada" : "run started",
+                    EXPIRED: es ? "caducada" : "expired",
+                  } as Record<string, string>
+                )[dashboard.manualRequest.status] ||
+                dashboard.manualRequest.status}
+          </p>
+        )}
+      </EngineHeaderControl>
+
       <div className="presence__shell">
         <div className="presence__masthead">
           <div className="presence__top">
@@ -1053,6 +1131,50 @@ export function PresencePageView({
             </button>
           ))}
         </nav>
+        {approvalNotice && (
+          <section
+            className="presence__approval-next"
+            role="status"
+            aria-live="polite"
+          >
+            <div>
+              <strong>
+                {approvalNotice === "piece"
+                  ? es
+                    ? "Pieza aprobada. Siguiente: publicarla."
+                    : "Piece approved. Next: publish it."
+                  : es
+                    ? "Texto aprobado. Revisa sus archivos antes de publicar."
+                    : "Copy approved. Review its media before publishing."}
+              </strong>
+              <p>
+                {es
+                  ? "La aprobación no publica en redes. Descarga el paquete, publica en la cuenta oficial y registra aquí el enlace real."
+                  : "Approval does not publish to social media. Download the package, publish on the official account, and record its real link here."}
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => {
+                setDraftStatus("APPROVED")
+                setTab("drafts")
+                setApprovalNotice(null)
+              }}
+            >
+              {es ? "Ver aprobadas" : "View approved"}
+            </button>
+            <button
+              type="button"
+              className="presence__approval-dismiss"
+              aria-label={
+                es ? "Cerrar aviso de aprobación" : "Dismiss approval notice"
+              }
+              onClick={() => setApprovalNotice(null)}
+            >
+              ×
+            </button>
+          </section>
+        )}
         {!canManage && (
           <p className="presence__muted" role="note">
             {es
@@ -1414,55 +1536,6 @@ export function PresencePageView({
                 </span>
               </div>
             </section>
-            <details className="presence__panel presence__system-details">
-              <summary>
-                {es
-                  ? "Cuándo se actualiza el contenido"
-                  : "When content is updated"}
-              </summary>
-              <p className="presence__eyebrow">
-                {es ? "VENTANA EN ESTA MAC" : "WINDOW ON THIS MAC"}
-              </p>
-              <h2>{es ? "19:00 a 21:00" : "7–9 PM"}</h2>
-              <p className="presence__muted">
-                {es
-                  ? "Hora local de la Mac. Una solicitud manual entra en la misma ventana máxima de dos horas."
-                  : "Mac local time. A manual request uses the same two-hour maximum."}
-              </p>
-              {canManage && (
-                <button
-                  disabled={
-                    busy ||
-                    dashboard?.manualRequest?.status === "PENDING" ||
-                    dashboard?.manualRequest?.status === "CLAIMED" ||
-                    dashboard?.latestRuns.some((r) => r.status === "RUNNING")
-                  }
-                  onClick={() => void post("manual_requests", {})}
-                >
-                  {es ? "Iniciar corrida manual" : "Start manual run"}
-                </button>
-              )}
-              {dashboard?.manualRequest && (
-                <p role="status" className="presence__muted">
-                  {es ? "Señal a la Mac" : "Mac signal"}:{" "}
-                  {manualRun && manualRun.status !== "RUNNING"
-                    ? es
-                      ? `corrida ${runStatusNames[manualRun.status] || manualRun.status.toLowerCase()}`
-                      : `run ${manualRun.status.toLowerCase()}`
-                    : (
-                        {
-                          PENDING: es
-                            ? "pendiente de recepción"
-                            : "waiting for Mac",
-                          CLAIMED: es ? "recibida" : "received",
-                          STARTED: es ? "corrida iniciada" : "run started",
-                          EXPIRED: es ? "caducada" : "expired",
-                        } as Record<string, string>
-                      )[dashboard.manualRequest.status] ||
-                      dashboard.manualRequest.status}
-                </p>
-              )}
-            </details>
             <details className="presence__panel presence__system-details">
               <summary>{es ? "Actividad del equipo" : "Team activity"}</summary>
               <p className="presence__eyebrow">

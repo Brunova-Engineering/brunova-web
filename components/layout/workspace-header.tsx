@@ -70,6 +70,10 @@ export function WorkspaceHeader({
           )}
           <span className="workspace-header__detail">{context.detail}</span>
         </nav>
+        <div
+          id="workspace-engine-controls"
+          className="workspace-header__engine"
+        />
         <SiteUtilities locale={locale} placement="header" />
       </Container>
     </header>

@@ -1118,3 +1118,41 @@ body:has(.presence) .back-to-top {
     background-repeat: no-repeat;
   }
 }
+
+.presence__approval-next {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  margin-block: 20px;
+  padding: 20px;
+  border: 1px solid var(--color-border);
+  border-radius: 18px;
+  background: var(--color-surface);
+  overflow-wrap: anywhere;
+}
+.presence__approval-next > div {
+  flex: 1;
+  min-width: 0;
+}
+.presence__approval-next p {
+  margin: 6px 0 0;
+  line-height: 1.6;
+}
+.presence__approval-next .presence__approval-dismiss {
+  flex: 0 0 44px;
+  width: 44px;
+  min-height: 44px;
+}
+@media (max-width: 42rem) {
+  .presence__approval-next {
+    flex-wrap: wrap;
+    gap: 12px;
+  }
+  .presence__approval-next > div {
+    flex-basis: calc(100% - 56px);
+  }
+  .presence__approval-next > button:not(.presence__approval-dismiss) {
+    order: 3;
+    width: 100%;
+  }
+}

@@ -1,6 +1,7 @@
 "use client"
 
 import { useEffect, useRef, useState } from "react"
+import { EngineHeaderControl } from "@/components/layout/engine-header-control"
 import { readDiscovery } from "@/lib/acquisition-discovery-read"
 import { acquisitionApi } from "@/lib/acquisition-api"
 import type { DiscoveryTruth } from "@/lib/acquisition-management-truth"
@@ -144,12 +145,14 @@ export function ExecutiveSystemStatus({
   csrf,
   canManage,
   onAttention,
+  showDetails = true,
 }: {
   locale: Locale
   health: Health | null
   csrf: string
   canManage: boolean
   onAttention: () => void
+  showDetails?: boolean
 }) {
   const es = locale === "es"
   const [data, setData] = useState<DiscoveryTruth | null>(null)
@@ -172,6 +175,7 @@ export function ExecutiveSystemStatus({
   const [cancelRequested, setCancelRequested] = useState(false)
   const [manualStartStatus, setManualStartStatus] = useState<"PENDING" | "CLAIMED" | null>(null)
   const [manualStartLoading, setManualStartLoading] = useState(false)
+  const [manualMessage, setManualMessage] = useState("")
   const manualStartCommandId = useRef<string | null>(null)
   const manualStartMutation = useRef(0)
   const [message, setMessage] = useState("")
@@ -221,18 +225,18 @@ export function ExecutiveSystemStatus({
   }, [active])
   const requestManualStart = async () => {
     if (!canManage || active || manualStartStatus || manualStartLoading) return
-    setManualStartLoading(true); setMessage("")
+    setManualStartLoading(true); setManualMessage("")
     manualStartCommandId.current ??= crypto.randomUUID()
     try {
       const receipt = await acquisitionApi.requestManualRoutineStart(manualStartCommandId.current, csrf)
       manualStartMutation.current += 1
       setManualStartStatus("PENDING")
-      setMessage(es
+      setManualMessage(es
         ? `Solicitud ${receipt.status === "ALREADY_QUEUED" ? "ya estaba en cola" : "enviada a la cola"}. En espera de que el listener de Mac la reciba; esto no confirma que el Engine haya iniciado.`
         : `Request ${receipt.status === "ALREADY_QUEUED" ? "was already queued" : "queued"}. Waiting for the Mac listener; this does not confirm the Engine has started.`)
     } catch (failure) {
       const status = failure instanceof Error && "status" in failure ? Number(failure.status) : 0
-      setMessage(status === 409
+      setManualMessage(status === 409
         ? es ? "No se pudo poner en cola: hay una sesión activa, otra solicitud pendiente o conflicto con la ventana programada. Actualiza el estado del sistema."
           : "Could not queue the request: a session is active, another request is pending, or it conflicts with the scheduled window. Refresh system status."
         : es ? "No se pudo confirmar la solicitud. Puedes reintentar; se conservará el mismo identificador para evitar duplicados."
@@ -318,6 +322,105 @@ export function ExecutiveSystemStatus({
     } finally { setCancelling(false) }
   }
   return (
+    <>
+      <EngineHeaderControl
+        label={es ? "Actividad del Engine" : "Engine activity"}
+        active={active}
+        status={
+          error
+            ? es
+              ? "Sin verificar"
+              : "Unverified"
+            : !data
+              ? es
+                ? "Consultando…"
+                : "Checking…"
+              : active
+                ? es
+                  ? "En curso"
+                  : "Running"
+                : manualStartStatus === "CLAIMED"
+                  ? es
+                    ? "Señal recibida"
+                    : "Signal received"
+                  : manualStartStatus
+                    ? es
+                      ? "Solicitud pendiente"
+                      : "Request pending"
+                    : es
+                      ? "En espera"
+                      : "Standing by"
+        }
+      >
+        <p>
+          <strong>
+            {remaining ??
+              (es ? "Ventana de hasta 2 horas" : "Up to 2-hour window")}
+          </strong>
+        </p>
+        {canManage && (
+          <div className="acq-executive-manual-start">
+            <button
+              type="button"
+              disabled={
+                active ||
+                !!manualStartStatus ||
+                manualStartLoading ||
+                !data ||
+                error
+              }
+              onClick={() => void requestManualStart()}
+            >
+              {active
+                ? es
+                  ? "Engine activo"
+                  : "Engine active"
+                : manualStartLoading
+                  ? es
+                    ? "Enviando solicitud…"
+                    : "Sending request…"
+                  : manualStartStatus
+                    ? manualStartStatus === "CLAIMED"
+                      ? es
+                        ? "Señal recibida por Mac"
+                        : "Signal received by Mac"
+                      : es
+                        ? "Solicitud pendiente"
+                        : "Request pending"
+                    : es
+                      ? "Solicitar ejecución manual · 2 horas"
+                      : "Request manual run · 2 hours"}
+            </button>
+            <p className="acq-muted" role="status" aria-live="polite">
+              {active
+                ? es
+                  ? "La sesión activa está confirmada por el estado del Engine."
+                  : "The active session is confirmed by Engine status."
+                : manualStartStatus === "CLAIMED"
+                  ? es
+                    ? "El listener de Mac recibió la señal; el Engine aún no confirma una sesión activa."
+                    : "The Mac listener claimed the signal; the Engine has not confirmed an active session yet."
+                  : manualStartStatus
+                    ? es
+                      ? "En espera de que el listener de Mac reciba la señal; la solicitud no confirma el inicio."
+                      : "Waiting for the Mac listener to receive the signal; the request does not confirm startup."
+                    : es
+                      ? "Dirección puede solicitar una ventana manual de hasta dos horas."
+                      : "Management can request a manual window of up to two hours."}
+            </p>
+          </div>
+        )}
+
+        {manualMessage && <p role="status">{manualMessage}</p>}
+        {error && (
+          <p role="alert">
+            {es
+              ? "No se pudo verificar la actividad. Intenta de nuevo más tarde."
+              : "Could not verify activity. Try again later."}
+          </p>
+        )}
+      </EngineHeaderControl>
+      {showDetails && (
     <section className="acq-executive" aria-labelledby="acq-executive-title">
       <div className="acq-executive-head">
         <div>
@@ -336,21 +439,6 @@ export function ExecutiveSystemStatus({
           <strong>{stopTime ? (es ? `Último cierre · ${stopTime} CDMX` : `Last stop · ${stopTime} Mexico City`) : remaining ?? (es ? "Ventana de hasta 2 horas" : "Up to 2-hour window")}</strong>
         </div>
       </div>
-      {canManage && <div className="acq-executive-manual-start">
-        <button type="button" disabled={active || !!manualStartStatus || manualStartLoading || !data}
-          onClick={() => void requestManualStart()}>
-          {active ? es ? "Engine activo" : "Engine active"
-            : manualStartLoading ? es ? "Enviando solicitud…" : "Sending request…"
-            : manualStartStatus ? manualStartStatus === "CLAIMED" ? es ? "Señal recibida por Mac" : "Signal received by Mac" : es ? "Solicitud pendiente" : "Request pending"
-            : es ? "Solicitar ejecución manual · 2 horas" : "Request manual run · 2 hours"}
-        </button>
-        <p className="acq-muted" role="status" aria-live="polite">
-          {active ? es ? "La sesión activa está confirmada por el estado del Engine." : "The active session is confirmed by Engine status."
-            : manualStartStatus === "CLAIMED" ? es ? "El listener de Mac recibió la señal; el Engine aún no confirma una sesión activa." : "The Mac listener claimed the signal; the Engine has not confirmed an active session yet."
-            : manualStartStatus ? es ? "En espera de que el listener de Mac reciba la señal; la solicitud no confirma el inicio." : "Waiting for the Mac listener to receive the signal; the request does not confirm startup."
-            : es ? "Dirección puede solicitar una ventana manual de hasta dos horas." : "Management can request a manual window of up to two hours."}
-        </p>
-      </div>}
       {error && <p role="alert">{es ? "No se pudo verificar la actividad del Engine. No se infiere que esté trabajando." : "Engine activity could not be verified. Running status is not assumed."}</p>}
       {!data && !error && <p role="status">{es ? "Consultando la sesión…" : "Loading session…"}</p>}
       <div className="acq-executive-flow" aria-label={es ? "Flujo de la ventana" : "Window flow"}>
@@ -454,5 +542,7 @@ export function ExecutiveSystemStatus({
         ? "Arrastra los bloques para ordenar la vista. La prioridad solo cambia al confirmarla. Panky decide cada unidad y el Engine valida permisos, tiempo y evidencia. Sin contacto externo."
         : "Drag blocks to arrange the view. Priority changes only when confirmed. Panky chooses each unit and the Engine validates authority, time and evidence. No external contact."}</p>
     </section>
+      )}
+    </>
   )
 }

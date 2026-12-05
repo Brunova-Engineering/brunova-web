@@ -478,16 +478,15 @@ export function AcquisitionPortal({
             </div>
           </section>
         )}
-        {tab === "SystemStatus" && (
-          <ExecutiveSystemStatus
+        <ExecutiveSystemStatus
             key={`executive-status:${projectionRevision}`}
+            showDetails={tab === "SystemStatus"}
             locale={locale}
             health={health}
             csrf={session.csrfToken}
             canManage={session.actor.capabilities.includes("MANAGE_CYCLE")}
             onAttention={() => setTab("Attention")}
           />
-        )}
         {tab === "SystemStatus" && (
           <C6Preview key={`plan:${cycleId}`} cycleId={cycleId} csrf={session.csrfToken} />
         )}

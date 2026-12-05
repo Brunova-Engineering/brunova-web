@@ -360,3 +360,120 @@ test("English mobile review respects dark and system appearance without overflow
   await assertFits(page)
   expect(mutations).toHaveLength(0)
 })
+
+for (const width of [320, 390, 768, 1440]) {
+  test(`engine execution lives in the Presence header at ${width}px`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height: 900 })
+    const { mutations } = await fixtureRoutes(page)
+    await page.goto("/es/portal/presence")
+    const header = page.locator(".workspace-header")
+    const control = header.locator(".engine-header-control")
+    await expect(control).toBeVisible()
+    await control.locator("summary").click()
+    await expect(
+      control.getByRole("button", { name: "Iniciar corrida manual" }),
+    ).toBeVisible()
+    await expect(
+      page
+        .locator("main")
+        .getByRole("button", { name: "Iniciar corrida manual" }),
+    ).toHaveCount(0)
+    await expect(
+      control.getByText("19:00 a 21:00", { exact: true }),
+    ).toBeVisible()
+    const panel = await control
+      .locator(".engine-header-control__panel")
+      .boundingBox()
+    expect(panel!.x).toBeGreaterThanOrEqual(0)
+    expect(panel!.x + panel!.width).toBeLessThanOrEqual(width + 1)
+    await screenshot(page, `header-presence-${width}`)
+    await page.keyboard.press("Escape")
+    await expect(control).not.toHaveAttribute("open", "")
+    await page.getByRole("button", { name: /^Contenido/ }).click()
+    await expect(control).toBeVisible()
+    await assertFits(page)
+    expect(mutations).toHaveLength(0)
+  })
+}
+
+test("approval confirms the saved piece and offers the next human publishing step", async ({
+  page,
+}) => {
+  const { mutations } = await fixtureRoutes(page)
+  await page.goto("/es/portal/presence")
+  const desk = page.getByRole("region", {
+    name: "Tu siguiente revisión",
+    exact: true,
+  })
+  await desk.getByRole("button", { name: "Aprobar pieza", exact: true }).click()
+  await expect(
+    page.getByText("Pieza aprobada. Siguiente: publicarla.", { exact: true }),
+  ).toBeVisible()
+  await expect(
+    page.getByText(/La aprobación no publica en redes/),
+  ).toBeVisible()
+  expect(
+    mutations.filter((item) => item.path.endsWith("/package-review")),
+  ).toHaveLength(1)
+  expect(mutations.some((item) => item.path.endsWith("/publication"))).toBe(
+    false,
+  )
+  await page.getByRole("button", { name: "Ver aprobadas", exact: true }).click()
+  await expect(
+    page.getByRole("button", { name: "Aprobadas", exact: true }),
+  ).toHaveAttribute("aria-pressed", "true")
+  await expect(
+    page
+      .getByRole("button", { name: "Descargar paquete para publicar" })
+      .first(),
+  ).toBeVisible()
+  await expect(
+    page.getByLabel("URL de la publicación real").first(),
+  ).toBeVisible()
+})
+
+for (const width of [390, 1440]) {
+  test(`Acquisition header survives tab changes and safely reports unavailable activity at ${width}px`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height: 900 })
+    await page.route("**/api/acquisition/v1/**", async (route) => {
+      const path = new URL(route.request().url()).pathname
+      if (path.endsWith("/cycles"))
+        return route.fulfill({ json: { items: [], nextCursor: null } })
+      return route.fulfill({
+        status: 503,
+        json: { code: "FIXTURE_UNAVAILABLE" },
+      })
+    })
+    await page.goto("/es/portal/acquisition")
+    const header = page.locator(".workspace-header")
+    const control = header.locator(".engine-header-control")
+    await expect(
+      control.getByText("Sin verificar", { exact: true }),
+    ).toBeVisible()
+    await control.locator("summary").click()
+    await expect(
+      control.getByText("Ventana de hasta 2 horas", { exact: true }),
+    ).toBeVisible()
+    await expect(control.getByRole("alert")).toContainText(
+      "No se pudo verificar",
+    )
+    await screenshot(page, `header-acquisition-${width}`)
+    await page.keyboard.press("Escape")
+    await page.getByRole("button", { name: "Exploración", exact: true }).click()
+    await expect(control).toBeVisible()
+    await expect(
+      page
+        .locator("main")
+        .getByRole("button", { name: /Solicitar ejecución manual/ }),
+    ).toHaveCount(0)
+    expect(
+      await page.evaluate(
+        () => document.documentElement.scrollWidth <= innerWidth,
+      ),
+    ).toBe(true)
+  })
+}

@@ -1,10 +1,27 @@
-import { render, screen, fireEvent, waitFor, within } from "@testing-library/react"
-import { afterEach, expect, it, vi } from "vitest"
+import { render as renderComponent, screen, fireEvent, waitFor, within } from "@testing-library/react"
+import { afterEach, beforeEach, expect, it, vi } from "vitest"
 import { ExecutiveSystemStatus, executiveFlowPieces, moveExecutivePiece } from "@/components/acquisition/executive-system-status"
 import { acquisitionApi as api } from "@/lib/acquisition-api"
 import type { DiscoveryTruth } from "@/lib/acquisition-management-truth"
 
-afterEach(() => vi.restoreAllMocks())
+beforeEach(() => {
+  const header = document.createElement("header")
+  header.id = "test-engine-header"
+  header.innerHTML = '<div id="workspace-engine-controls"></div>'
+  document.body.append(header)
+})
+afterEach(() => {
+  vi.restoreAllMocks()
+  document.getElementById("test-engine-header")?.remove()
+})
+function render(element: Parameters<typeof renderComponent>[0]) {
+  const result = renderComponent(element)
+  const details = document.querySelector<HTMLDetailsElement>(
+    ".engine-header-control",
+  )
+  if (details) details.open = true
+  return result
+}
 
 type Session = NonNullable<DiscoveryTruth["routineOperatingSessions"]>[number]
 const activeSession = {
