@@ -61,6 +61,12 @@ it("shows real full-size image and video media with explicit user-controlled car
   expect(player).toHaveAttribute("controls")
   expect(player).toHaveAttribute("preload", "metadata")
   expect(player).not.toHaveAttribute("autoplay")
+  Object.defineProperty(player, "duration", { value: 24 })
+  fireEvent.loadedMetadata(player)
+  expect(player.currentTime).toBe(0.01)
+  player.currentTime = 8
+  fireEvent.loadedMetadata(player)
+  expect(player.currentTime).toBe(8)
   expect(player.querySelector("source")).toHaveAttribute("src", video.asset_url)
   expect(screen.getByText("2 / 2")).toBeInTheDocument()
   expect(

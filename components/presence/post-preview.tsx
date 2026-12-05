@@ -306,6 +306,19 @@ function MediaItem({ asset, locale }: { asset: PreviewAsset; locale: Locale }) {
           controls
           playsInline
           preload="metadata"
+          onLoadedMetadata={(event) => {
+            const video = event.currentTarget
+            // Decode the opening frame without autoplay or sound. Metadata-only
+            // loading otherwise leaves a black rectangle on mobile browsers.
+            if (
+              video.paused &&
+              video.currentTime === 0 &&
+              Number.isFinite(video.duration) &&
+              video.duration > 0
+            ) {
+              video.currentTime = Math.min(0.01, video.duration / 2)
+            }
+          }}
           aria-label={
             es ? "Video de la publicación de Brunova" : "Brunova post video"
           }
