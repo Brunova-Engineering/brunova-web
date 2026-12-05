@@ -159,6 +159,10 @@ export function ManagementOverview({
             ? latest.early_stop_reason.replaceAll("_", " ").toLocaleLowerCase()
             : null
   const markets = marketContextCounts(discovery)
+  const candidateOutbound = discovery.candidateOutbound
+  const candidateCycle = candidateOutbound?.cycles.find(
+    (row) => row.cycle_id === cycleId,
+  )
   const continuous =
     discovery.productionOperatingState?.current === true &&
     discovery.productionOperatingState.recurrence_authorized === true
@@ -419,32 +423,61 @@ export function ManagementOverview({
         </section>
       </div>
       <section className="acq-panel" aria-labelledby="management-funnel-title">
-        <p className="acq-eyebrow">{es ? "Progresión de Dirección" : "Management progression"}</p>
-        <h2 id="management-funnel-title">{es ? "Del mercado a una conversación" : "From market to conversation"}</h2>
-        <div className="acq-summary-metrics">
-          {([
-            ["candidates", es ? "Candidatas" : "Candidates"],
-            ["identitiesResolved", es ? "Identidades resueltas" : "Resolved identities"],
-            ["accounts", "Accounts"],
-            ["emailsSent", es ? "Emails enviados" : "Emails sent"],
-            ["replies", es ? "Respuestas" : "Replies"],
-            ["handoffs", "Handoffs"],
-            ["clients", es ? "Clientes" : "Clients"],
-          ] as const).map(([key, label]) => {
-            const item = discovery.managementFunnel?.currentCycle[key]
-            return (
-              <div key={key} title={item?.definition}>
-                <strong>{item?.available ? item.value : "—"}</strong>
-                <span>{label}</span>
-              </div>
-            )
-          })}
-        </div>
-        <p className="acq-muted">
-          {es
-            ? "— significa que el Engine no tiene una medición canónica confiable; no se infiere desde estados parecidos. Ventana reciente: últimos 7 días."
-            : "— means the Engine has no reliable canonical measurement; it is not inferred from similar states. Recent window: trailing 7 days."}
-        </p>
+        <p className="acq-eyebrow">{es ? "Resultado comercial" : "Commercial outcome"}</p>
+        <h2 id="management-funnel-title">
+          {es ? "Del contacto al interés" : "From outreach to interest"}
+        </h2>
+        {candidateOutbound ? (
+          <>
+            <p className="acq-muted">
+              {es ? "Últimos 7 días · candidatos contactados por el Engine" :
+                "Last 7 days · Engine-contacted candidates"}
+            </p>
+            <div className="acq-summary-metrics">
+              {([
+                [candidateOutbound.recent7Days.contacted_prospects, es ? "Empresas contactadas" : "Companies contacted"],
+                [candidateOutbound.recent7Days.accepted_sends, es ? "Envíos aceptados" : "Provider-accepted sends"],
+                [candidateOutbound.recent7Days.attributed_replies, es ? "Respuestas atribuidas" : "Attributed replies"],
+                [candidateOutbound.recent7Days.positive_companies, es ? "Empresas con interés" : "Interested companies"],
+              ] as const).map(([value, label]) => (
+                <div key={label}>
+                  <strong>{value}</strong>
+                  <span>{label}</span>
+                </div>
+              ))}
+            </div>
+            <p className="acq-muted">
+              {candidateCycle?.contacted_status === "OBSERVED" ? (
+                es
+                  ? `En este ciclo, el proveedor aceptó intentos dirigidos a ${candidateCycle.contacted_unique_prospects} empresas; ${candidateCycle.conversations ?? 0} tienen respuesta atribuida y ${candidateCycle.positive_responses ?? "—"} interés positivo interpretado.`
+                  : `This cycle has ${candidateCycle.contacted_unique_prospects} companies with provider-accepted attempts; ${candidateCycle.conversations ?? 0} have attributed replies and ${candidateCycle.positive_responses ?? "—"} have interpreted positive interest.`
+              ) : es
+                ? "Aún no hay un embudo saliente verificable para este ciclo."
+                : "There is no verifiable outbound funnel for this cycle yet."}
+            </p>
+            <p className="acq-muted">
+              {es
+                ? "Aceptación del proveedor no confirma entrega en la bandeja; cero respuestas atribuidas no descarta respuestas aún sin vincular."
+                : "Provider acceptance does not confirm inbox delivery; zero attributed replies does not rule out replies awaiting attribution."}
+            </p>
+            {candidateOutbound.recent7Days.inbox_events_to_review > 0 ? (
+              <p className="acq-muted" role="status">
+                {es
+                  ? `${candidateOutbound.recent7Days.inbox_events_to_review} eventos del buzón requieren revisar su origen. No cuentan como respuestas de prospectos.`
+                  : `${candidateOutbound.recent7Days.inbox_events_to_review} inbox events need provenance review. They are not counted as prospect replies.`}
+              </p>
+            ) : null}
+            <button onClick={() => onNavigate("Outreach")}>
+              {es ? "Revisar contacto" : "Review outreach"}
+            </button>
+          </>
+        ) : (
+          <p role="status" className="acq-muted">
+            {es
+              ? "La medición de contacto con candidatos aún no está disponible."
+              : "Candidate outreach measurement is not available yet."}
+          </p>
+        )}
       </section>
       <section className="acq-overview-strip">
         <div>

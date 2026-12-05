@@ -1776,6 +1776,28 @@ export const acquisitionApi = {
             ),
           })
           .optional(),
+        candidateOutbound: z
+          .object({
+            cycles: z.array(z.object({
+              cycle_id: z.string(),
+              contacted_unique_prospects: z.number().nullable(),
+              contacted_status: z.string(),
+              conversations: z.number().nullable(),
+              conversations_status: z.string(),
+              positive_responses: z.number().nullable(),
+              positive_responses_status: z.string(),
+              actionable_bottleneck: z.string(),
+            }).passthrough()),
+            recent7Days: z.object({
+              contacted_prospects: z.number(),
+              accepted_sends: z.number(),
+              attributed_replies: z.number(),
+              positive_companies: z.number(),
+              inbox_events_to_review: z.number(),
+            }),
+            boundary: z.string(),
+          })
+          .optional(),
         productionOperatingState: z
           .object({
             cycle_id: z.string(),
