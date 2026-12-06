@@ -2099,8 +2099,8 @@ export function PresencePageView({
                 <strong>{dashboard?.published ?? "—"}</strong>
                 <span>
                   {es
-                    ? "publicaciones registradas por una persona"
-                    : "human-recorded posts"}
+                    ? "publicaciones registradas"
+                    : "recorded posts"}
                 </span>
               </div>
               <div className="presence__metric">
