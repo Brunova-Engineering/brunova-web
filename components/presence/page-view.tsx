@@ -124,6 +124,7 @@ type ChannelSnapshot = {
   source_note: string
 }
 type PublishingChannel = {
+  transport?: "API" | "BROWSER"
   platform: string
   accountId: string | null
   accountName: string | null
@@ -131,6 +132,7 @@ type PublishingChannel = {
   blocker: string | null
 }
 type PublicationPlan = {
+  transport?: "API" | "BROWSER"
   draftId: string
   platform: string
   accountId: string | null
@@ -142,6 +144,7 @@ type PublicationPlan = {
   planToken: string
 }
 type PublicationJob = {
+  transport?: "API" | "BROWSER"
   id: string
   draft_id: string
   platform: string
@@ -262,6 +265,10 @@ function publicationFailureMessage(errorCode: string | null, es: boolean) {
     return es
       ? "Ajusta el texto antes de volver a programar la pieza."
       : "Adjust the post text before scheduling it again."
+  if (/BROWSER|MAC_/.test(code))
+    return es
+      ? "Revisa que la Mac y Chrome de Brunova estén disponibles y la sesión siga abierta."
+      : "Check that the Mac and Brunova Chrome are available and signed in."
   if (/ACCOUNT|CREDENTIAL|CONNECTION|GRANT|TOKEN|AUTHORIZATION/.test(code))
     return es
       ? "Verifica la conexión y los permisos de publicación de la cuenta."
@@ -723,6 +730,10 @@ export function PresencePageView({
             )
           }
           const scheduleErrors: Record<string, [string, string]> = {
+            MAC_PUBLISHER_UNAVAILABLE: [
+              "La Mac de publicación no está disponible. Mantén la Mac encendida y Chrome de Brunova conectado.",
+              "The publishing Mac is unavailable. Keep the Mac awake with Brunova Chrome connected.",
+            ],
             ACCOUNT_NOT_CONNECTED: [
               "Falta conectar la cuenta oficial para publicar.",
               "The official account needs to be connected before publishing.",
@@ -748,6 +759,7 @@ export function PresencePageView({
           if (scheduleError) {
             if (
               [
+                "MAC_PUBLISHER_UNAVAILABLE",
                 "ACCOUNT_NOT_CONNECTED",
                 "CONNECTION_NOT_VERIFIED",
                 "TOKEN_EXPIRES_BEFORE_SLOT",
@@ -894,21 +906,24 @@ export function PresencePageView({
       Boolean(job && ["FAILED", "CANCELLED"].includes(job.status))
     const rawBlocker = plan?.blocker || channel?.blocker || ""
     const blockerCode = rawBlocker.toUpperCase()
-    const blockerKind = /TIKTOK|DIRECT_POST|POLICY/.test(blockerCode)
-      ? "channel"
-      : /CREDENTIAL|CONNECTION|GRANT|ACCOUNT|TOKEN|AUTHORIZATION/.test(
-            blockerCode,
-          )
-        ? "connection"
-        : /MEDIA|ASSET|IMAGE|VIDEO/.test(blockerCode)
-          ? "media"
-          : /CAPTION|TEXT|LENGTH/.test(blockerCode)
-            ? "copy"
-            : /SLOT|SCHEDULE|TIME/.test(blockerCode)
-              ? "time"
-              : "general"
+    const blockerKind = /MAC_PUBLISHER/.test(blockerCode)
+      ? "mac"
+      : /TIKTOK|DIRECT_POST|POLICY/.test(blockerCode)
+        ? "channel"
+        : /CREDENTIAL|CONNECTION|GRANT|ACCOUNT|TOKEN|AUTHORIZATION/.test(
+              blockerCode,
+            )
+          ? "connection"
+          : /MEDIA|ASSET|IMAGE|VIDEO/.test(blockerCode)
+            ? "media"
+            : /CAPTION|TEXT|LENGTH/.test(blockerCode)
+              ? "copy"
+              : /SLOT|SCHEDULE|TIME/.test(blockerCode)
+                ? "time"
+                : "general"
     const blockerHeading = es
       ? {
+          mac: "Mac de publicación desconectada",
           channel: "Canal no disponible",
           connection: "Conexión pendiente",
           media: "Revisa los archivos",
@@ -917,6 +932,7 @@ export function PresencePageView({
           general: "Programación no disponible",
         }[blockerKind]
       : {
+          mac: "Publishing Mac disconnected",
           channel: "Channel unavailable",
           connection: "Connection pending",
           media: "Review the media",
@@ -925,33 +941,37 @@ export function PresencePageView({
           general: "Scheduling unavailable",
         }[blockerKind]
     const blockerCopy =
-      blockerKind === "channel"
+      blockerKind === "mac"
         ? es
-          ? "TikTok no está disponible para publicación directa en esta herramienta interna."
-          : "TikTok direct publishing is unavailable for this internal tool."
-        : blockerKind === "connection"
+          ? "Mantén la Mac encendida y Chrome de Brunova conectado. Panky publicará desde esa sesión."
+          : "Keep the Mac awake with Brunova Chrome connected. Panky will publish from that session."
+        : blockerKind === "channel"
           ? es
-            ? "Falta conectar la cuenta oficial y verificar sus permisos de publicación."
-            : "The official account needs to be connected and its publishing permissions verified."
-          : blockerKind === "media"
+            ? "TikTok no está disponible para publicación directa en esta herramienta interna."
+            : "TikTok direct publishing is unavailable for this internal tool."
+          : blockerKind === "connection"
             ? es
-              ? "Los archivos de esta pieza no cumplen los requisitos de publicación. Actualiza los archivos y vuelve a revisar."
-              : "This post's media does not meet publishing requirements. Update the media and review again."
-            : blockerKind === "copy"
+              ? "Falta conectar la cuenta oficial y verificar sus permisos de publicación."
+              : "The official account needs to be connected and its publishing permissions verified."
+            : blockerKind === "media"
               ? es
-                ? "El texto supera los límites de esta red. Edítalo antes de volver a programar."
-                : "The post text exceeds this channel's limits. Edit it before scheduling again."
-              : blockerKind === "time"
+                ? "Los archivos de esta pieza no cumplen los requisitos de publicación. Actualiza los archivos y vuelve a revisar."
+                : "This post's media does not meet publishing requirements. Update the media and review again."
+              : blockerKind === "copy"
                 ? es
-                  ? "No hay un horario válido disponible. Actualiza la vista para consultar otro."
-                  : "No valid time is available. Refresh to check again."
-                : publicationPlanErrors[draft.id]
+                  ? "El texto supera los límites de esta red. Edítalo antes de volver a programar."
+                  : "The post text exceeds this channel's limits. Edit it before scheduling again."
+                : blockerKind === "time"
                   ? es
-                    ? "No pudimos preparar la programación. Actualiza la vista para volver a intentar."
-                    : "We could not prepare scheduling. Refresh the view to try again."
-                  : es
-                    ? "Esta pieza o cuenta aún no cumple los requisitos para programarse."
-                    : "This post or account is not ready to schedule yet."
+                    ? "No hay un horario válido disponible. Actualiza la vista para consultar otro."
+                    : "No valid time is available. Refresh to check again."
+                  : publicationPlanErrors[draft.id]
+                    ? es
+                      ? "No pudimos preparar la programación. Actualiza la vista para volver a intentar."
+                      : "We could not prepare scheduling. Refresh the view to try again."
+                    : es
+                      ? "Esta pieza o cuenta aún no cumple los requisitos para programarse."
+                      : "This post or account is not ready to schedule yet."
     const scheduledLabel = plan?.scheduledFor
       ? new Intl.DateTimeFormat(es ? "es-MX" : "en-US", {
           dateStyle: "full",
@@ -1070,6 +1090,16 @@ export function PresencePageView({
                   platformNames[draft.platform]}
                 <br />
                 {scheduledLabel} · {timezoneLabel}
+                {(plan.transport || channel?.transport) === "BROWSER" && (
+                  <>
+                    <br />
+                    <small>
+                      {es
+                        ? "Publica Panky desde la Mac. Debe estar encendida y conectada."
+                        : "Panky publishes from the Mac. It must be awake and connected."}
+                    </small>
+                  </>
+                )}
               </p>
             ) : publicationPlans[draft.id] === undefined &&
               !publicationPlanErrors[draft.id] ? (
@@ -2098,9 +2128,7 @@ export function PresencePageView({
               <div className="presence__metric">
                 <strong>{dashboard?.published ?? "—"}</strong>
                 <span>
-                  {es
-                    ? "publicaciones registradas"
-                    : "recorded posts"}
+                  {es ? "publicaciones registradas" : "recorded posts"}
                 </span>
               </div>
               <div className="presence__metric">

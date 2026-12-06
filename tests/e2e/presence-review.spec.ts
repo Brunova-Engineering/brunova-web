@@ -24,6 +24,7 @@ async function fixtureRoutes(
   page: Page,
   historicalManual = false,
   channelReady = true,
+  browser = false,
 ) {
   const data = presenceFixture()
   const mutations: Mutation[] = []
@@ -96,10 +97,15 @@ async function fixtureRoutes(
           channels: [
             {
               platform: "LINKEDIN",
+              transport: browser ? "BROWSER" : "API",
               accountId: channelReady ? "li-1" : null,
               accountName: channelReady ? "Brunova LinkedIn" : null,
               ready: channelReady,
-              blocker: channelReady ? null : "MISSING_PUBLISH_CREDENTIALS",
+              blocker: channelReady
+                ? null
+                : browser
+                  ? "MAC_PUBLISHER_UNAVAILABLE"
+                  : "MISSING_PUBLISH_CREDENTIALS",
             },
           ],
           jobs: scheduledJob ? [scheduledJob] : [],
@@ -110,10 +116,15 @@ async function fixtureRoutes(
         json: {
           draftId: path.split("/")[1],
           platform: "LINKEDIN",
+          transport: browser ? "BROWSER" : "API",
           accountId: channelReady ? "li-1" : null,
           accountName: channelReady ? "Brunova LinkedIn" : null,
           ready: channelReady,
-          blocker: channelReady ? null : "MISSING_PUBLISH_CREDENTIALS",
+          blocker: channelReady
+            ? null
+            : browser
+              ? "MAC_PUBLISHER_UNAVAILABLE"
+              : "MISSING_PUBLISH_CREDENTIALS",
           scheduledFor: "2027-01-01T18:00:00Z",
           timezone: "America/Mexico_City",
           planToken: "signed-plan-token",
@@ -671,3 +682,35 @@ test("an old Mac start receipt is labelled as historical rather than an active r
     "Última solicitud a la Mac: inicio registrado",
   )
 })
+
+for (const ready of [true, false]) {
+  test(`browser publishing ${ready ? "shows the Mac dependency" : "blocks an offline Mac"}`, async ({
+    page,
+  }) => {
+    const { mutations } = await fixtureRoutes(page, false, ready, true)
+    await page.goto("/es/portal/presence")
+    const desk = page.getByRole("region", {
+      name: "Tu siguiente revisión",
+      exact: true,
+    })
+    if (ready) {
+      await expect(
+        desk.getByText(
+          "Publica Panky desde la Mac. Debe estar encendida y conectada.",
+        ),
+      ).toBeVisible()
+      await expect(
+        desk.getByRole("button", { name: "Aprobar y programar", exact: true }),
+      ).toBeEnabled()
+    } else {
+      await expect(
+        desk.getByText("Mac de publicación desconectada", { exact: true }),
+      ).toBeVisible()
+      await expect(
+        desk.getByRole("button", { name: "Aprobar y programar", exact: true }),
+      ).toBeDisabled()
+    }
+    expect(mutations).toHaveLength(0)
+    await assertFits(page)
+  })
+}
