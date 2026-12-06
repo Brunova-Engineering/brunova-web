@@ -20,10 +20,16 @@ type Mutation = {
   csrf: string | undefined
 }
 
-async function fixtureRoutes(page: Page, historicalManual = false) {
+async function fixtureRoutes(
+  page: Page,
+  historicalManual = false,
+  channelReady = true,
+) {
   const data = presenceFixture()
   const mutations: Mutation[] = []
   const mediaRequests: string[] = []
+  let scheduledJob: Record<string, unknown> | null = null
+  let scheduledCount = 0
   await page.route("**/api/presence/v1/**", async (route) => {
     const request = route.request()
     const path = new URL(request.url()).pathname.replace(
@@ -33,13 +39,86 @@ async function fixtureRoutes(page: Page, historicalManual = false) {
     if (request.method() !== "GET") {
       const body = request.postDataJSON() as Record<string, unknown>
       mutations.push({ path, body, csrf: request.headers()["x-csrf-token"] })
-      const match = path.match(/^drafts\/([^/]+)\/package-review$/)
+      const scheduleMatch = path.match(
+        /^drafts\/([^/]+)\/approve-and-schedule$/,
+      )
+      if (scheduleMatch) {
+        scheduledCount += 1
+        const draft = data.drafts.find((item) => item.id === scheduleMatch[1])
+        if (draft) draft.status = "APPROVED"
+        scheduledJob = {
+          id: `job-${scheduledCount}`,
+          draft_id: scheduleMatch[1],
+          platform: "LINKEDIN",
+          account_name: "Brunova LinkedIn",
+          scheduled_for: "2027-01-01T18:00:00Z",
+          timezone: "America/Mexico_City",
+          status: "SCHEDULED",
+          published_url: null,
+          published_at: null,
+          error_code: null,
+          updated_at: "2026-12-05T18:00:00Z",
+        }
+        await route.fulfill({ json: { job: scheduledJob } })
+        return
+      }
+      const cancelMatch = path.match(/^publishing\/([^/]+)\/cancel$/)
+      if (cancelMatch && scheduledJob) {
+        scheduledJob = {
+          ...scheduledJob,
+          status: "CANCELLED",
+          updated_at: "2026-12-05T18:01:00Z",
+        }
+        await route.fulfill({
+          json: { id: scheduledJob.id, status: scheduledJob.status },
+        })
+        return
+      }
+      const reopenMatch = path.match(
+        /^drafts\/([^/]+)\/reopen-for-publication$/,
+      )
+      if (reopenMatch) {
+        const draft = data.drafts.find((item) => item.id === reopenMatch[1])
+        if (draft) draft.status = "IN_REVIEW"
+        await route.fulfill({ json: { item: draft } })
+        return
+      }
+      const match = path.match(/^drafts\/([^/]+)\/(?:package-review|review)$/)
       const draft = data.drafts.find((item) => item.id === match?.[1])
       if (draft && typeof body.decision === "string")
         draft.status = body.decision
       await route.fulfill({ json: { ok: true } })
       return
     }
+    if (path === "publishing")
+      return route.fulfill({
+        json: {
+          channels: [
+            {
+              platform: "LINKEDIN",
+              accountId: channelReady ? "li-1" : null,
+              accountName: channelReady ? "Brunova LinkedIn" : null,
+              ready: channelReady,
+              blocker: channelReady ? null : "MISSING_PUBLISH_CREDENTIALS",
+            },
+          ],
+          jobs: scheduledJob ? [scheduledJob] : [],
+        },
+      })
+    if (/^drafts\/[^/]+\/publication-plan$/.test(path))
+      return route.fulfill({
+        json: {
+          draftId: path.split("/")[1],
+          platform: "LINKEDIN",
+          accountId: channelReady ? "li-1" : null,
+          accountName: channelReady ? "Brunova LinkedIn" : null,
+          ready: channelReady,
+          blocker: channelReady ? null : "MISSING_PUBLISH_CREDENTIALS",
+          scheduledFor: "2027-01-01T18:00:00Z",
+          timezone: "America/Mexico_City",
+          planToken: "signed-plan-token",
+        },
+      })
     const value =
       path === "dashboard" && historicalManual
         ? {
@@ -137,7 +216,7 @@ test("Nat sees a full social preview and can request changes without opening tec
     "\n\n",
   )
   await expect(
-    desk.getByRole("button", { name: "Aprobar pieza", exact: true }),
+    desk.getByRole("button", { name: "Aprobar y programar", exact: true }),
   ).toBeVisible()
   await expect(
     desk.getByRole("button", { name: "Pedir cambios", exact: true }),
@@ -147,7 +226,7 @@ test("Nat sees a full social preview and can request changes without opening tec
   ).toBeVisible()
   expect(
     await desk
-      .getByRole("button", { name: "Aprobar pieza", exact: true })
+      .getByRole("button", { name: "Aprobar y programar", exact: true })
       .evaluate((element) => element.closest("details") === null),
   ).toBe(true)
   await expect(desk.locator(".presence__creative-brief dd").last()).toHaveText(
@@ -172,6 +251,9 @@ test("Nat sees a full social preview and can request changes without opening tec
   await desk
     .getByLabel("¿Qué te gustaría cambiar?", { exact: true })
     .fill("Más cercano y una pregunta al final.")
+  await expect(
+    desk.getByRole("button", { name: "Aprobar y programar", exact: true }),
+  ).toBeDisabled()
   expect(mutations).toHaveLength(0)
   await desk
     .getByRole("button", { name: "Enviar cambios", exact: true })
@@ -408,7 +490,7 @@ for (const width of [320, 390, 768, 1440]) {
   })
 }
 
-test("approval confirms the saved piece and offers the next human publishing step", async ({
+test("approval schedules the reviewed piece automatically and confirms its receipt", async ({
   page,
 }) => {
   const { mutations } = await fixtureRoutes(page)
@@ -417,31 +499,120 @@ test("approval confirms the saved piece and offers the next human publishing ste
     name: "Tu siguiente revisión",
     exact: true,
   })
-  await desk.getByRole("button", { name: "Aprobar pieza", exact: true }).click()
+  await expect(desk.getByText(/Brunova LinkedIn/)).toBeVisible()
+  await expect(desk.getByText(/hora de Ciudad de México/)).toBeVisible()
+  await desk
+    .getByRole("button", { name: "Aprobar y programar", exact: true })
+    .click()
+  await expect.poll(() => mutations.length).toBe(1)
   await expect(
-    page.getByText("Pieza aprobada. Siguiente: publicarla.", { exact: true }),
-  ).toBeVisible()
-  await expect(
-    page.getByText(/La aprobación no publica en redes/),
+    page.getByText("Publicación programada", { exact: true }),
   ).toBeVisible()
   expect(
-    mutations.filter((item) => item.path.endsWith("/package-review")),
+    mutations.filter((item) => item.path.endsWith("/approve-and-schedule")),
   ).toHaveLength(1)
-  expect(mutations.some((item) => item.path.endsWith("/publication"))).toBe(
-    false,
-  )
-  await page.getByRole("button", { name: "Ver aprobadas", exact: true }).click()
+  const scheduled = mutations.find((item) =>
+    item.path.endsWith("/approve-and-schedule"),
+  )!
+  expect(scheduled.body).toMatchObject({
+    planToken: "signed-plan-token",
+    expectedUpdatedAt: expect.any(String),
+    assetIds: expect.any(Array),
+    commandId: expect.any(String),
+  })
+  await expect(page.getByText("Descargar paquete para publicar")).toHaveCount(0)
+  await expect(page.getByLabel("URL de la publicación real")).toHaveCount(0)
+  await page.getByRole("button", { name: /^Contenido/ }).click()
+  await page.getByRole("button", { name: "Aprobadas", exact: true }).click()
+  const scheduledRow = page.locator(".presence__row").filter({
+    hasText: "Menos hojas sueltas",
+  })
+  await scheduledRow
+    .getByRole("button", { name: "Cancelar programación" })
+    .click()
+  await expect(scheduledRow.getByText("Programación cancelada")).toBeVisible()
+  expect(mutations[1]).toMatchObject({
+    path: "publishing/job-1/cancel",
+    body: {
+      expectedUpdatedAt: "2026-12-05T18:00:00Z",
+      commandId: expect.any(String),
+    },
+  })
+  await scheduledRow
+    .getByRole("button", { name: "Revisar de nuevo", exact: true })
+    .click()
+  await page.getByRole("button", { name: "Por revisar", exact: true }).click()
+  const reReviewed = page.locator(".presence__row").filter({
+    hasText: "Menos hojas sueltas",
+  })
+  await reReviewed
+    .getByRole("button", { name: "Aprobar y programar", exact: true })
+    .click()
+  await expect.poll(() => mutations.length).toBe(4)
+  expect(mutations[3]!.path).toBe("drafts/draft-linkedin/approve-and-schedule")
+  expect(
+    mutations.filter((item) => item.path.endsWith("/approve-and-schedule")),
+  ).toHaveLength(2)
+})
+
+test("missing account credentials disable scheduling with a clear explanation", async ({
+  page,
+}) => {
+  const { mutations } = await fixtureRoutes(page, false, false)
+  await page.goto("/es/portal/presence")
+  const desk = page.getByRole("region", {
+    name: "Tu siguiente revisión",
+    exact: true,
+  })
   await expect(
-    page.getByRole("button", { name: "Aprobadas", exact: true }),
-  ).toHaveAttribute("aria-pressed", "true")
-  await expect(
-    page
-      .getByRole("button", { name: "Descargar paquete para publicar" })
-      .first(),
+    desk.getByText("Conexión pendiente", { exact: true }),
   ).toBeVisible()
+  await expect(desk.getByText(/Falta conectar la cuenta oficial/)).toBeVisible()
   await expect(
-    page.getByLabel("URL de la publicación real").first(),
+    desk.getByRole("button", { name: "Aprobar y programar", exact: true }),
+  ).toBeDisabled()
+  expect(mutations).toHaveLength(0)
+})
+
+test("legacy editorial approvals require a fresh publication review", async ({
+  page,
+}) => {
+  const { mutations } = await fixtureRoutes(page)
+  await page.goto("/es/portal/presence")
+  await page.getByRole("button", { name: /^Contenido/ }).click()
+  await page.getByRole("button", { name: "Aprobadas", exact: true }).click()
+  const legacy = page.locator(".presence__row").filter({
+    hasText: "Aprobada para preparar",
+  })
+  await expect(
+    legacy.getByText(
+      "Aprobada antes de la publicación automática; requiere una nueva revisión.",
+    ),
   ).toBeVisible()
+  await legacy
+    .getByRole("button", { name: "Preparar publicación", exact: true })
+    .click()
+  await expect.poll(() => mutations.length).toBe(1)
+  expect(mutations[0]).toMatchObject({
+    path: "drafts/draft-approved/reopen-for-publication",
+    body: {
+      expectedUpdatedAt: expect.any(String),
+      commandId: expect.any(String),
+    },
+  })
+  await page.getByRole("button", { name: "Por revisar", exact: true }).click()
+  const reopened = page.locator(".presence__row").filter({
+    hasText: "Aprobada para preparar",
+  })
+  await expect(
+    reopened.getByRole("button", {
+      name: "Aprobar y programar",
+      exact: true,
+    }),
+  ).toBeVisible()
+  expect(
+    mutations.some((item) => item.path.endsWith("/approve-and-schedule")),
+  ).toBe(false)
 })
 
 for (const width of [390, 1440]) {

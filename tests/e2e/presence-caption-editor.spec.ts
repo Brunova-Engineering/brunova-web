@@ -34,6 +34,39 @@ async function fixtureRoutes(page: Page, conflict = false) {
     )
     if (request.method() === "GET") {
       reads.push(path)
+      if (path === "publishing") {
+        await route.fulfill({
+          json: {
+            channels: [
+              {
+                platform: "LINKEDIN",
+                accountId: "li-1",
+                accountName: "Brunova LinkedIn",
+                ready: true,
+                blocker: null,
+              },
+            ],
+            jobs: [],
+          },
+        })
+        return
+      }
+      if (/^drafts\/[^/]+\/publication-plan$/.test(path)) {
+        await route.fulfill({
+          json: {
+            draftId: path.split("/")[1],
+            platform: "LINKEDIN",
+            accountId: "li-1",
+            accountName: "Brunova LinkedIn",
+            ready: true,
+            blocker: null,
+            scheduledFor: "2027-01-01T18:00:00Z",
+            timezone: "America/Mexico_City",
+            planToken: "signed-plan-token",
+          },
+        })
+        return
+      }
       if (/^drafts\/[^/]+$/.test(path)) {
         await route.fulfill({
           json: { item: drafts.find((draft) => path === `drafts/${draft.id}`) },
@@ -49,6 +82,22 @@ async function fixtureRoutes(page: Page, conflict = false) {
     }
     const body = request.postDataJSON() as Record<string, unknown>
     mutations.push({ path, body, csrf: request.headers()["x-csrf-token"] })
+    if (/^drafts\/[^/]+\/approve-and-schedule$/.test(path)) {
+      const draft = drafts.find(
+        (item) => path === `drafts/${item.id}/approve-and-schedule`,
+      )
+      if (draft && body.expectedUpdatedAt !== draft.updated_at) {
+        await route.fulfill({
+          status: 409,
+          json: { code: "DRAFT_REVIEW_CONFLICT" },
+        })
+      } else {
+        await route.fulfill({
+          json: { job: { id: "job-1", status: "SCHEDULED" } },
+        })
+      }
+      return
+    }
     const draft = drafts.find((item) =>
       ["revision", "review", "package-review"].some(
         (action) => path === `drafts/${item.id}/${action}`,
@@ -155,7 +204,7 @@ for (const viewport of [
     await expect(field).toBeFocused()
     await expect(field).toHaveValue(drafts[0]!.body)
     await expect(
-      desk.getByRole("button", { name: "Aprobar pieza", exact: true }),
+      desk.getByRole("button", { name: "Aprobar y programar", exact: true }),
     ).toBeDisabled()
     expect(
       await field.evaluate((element) => getComputedStyle(element).fontSize),
@@ -190,14 +239,14 @@ for (const viewport of [
     await desk
       .getByRole("button", { name: "Guardar texto", exact: true })
       .click()
-    await expect(desk.getByRole("status")).toHaveText(
+    await expect(desk.locator(".presence-caption-editor__success")).toHaveText(
       "Texto guardado. Sigue por revisar.",
     )
     await expect(desk.locator(".social-preview__copy-content")).toHaveText(
       "Un cambio pequeño.\n\nMás tiempo para tu equipo. #Brunova",
     )
     await expect(
-      desk.getByRole("button", { name: "Aprobar pieza", exact: true }),
+      desk.getByRole("button", { name: "Aprobar y programar", exact: true }),
     ).toBeEnabled()
     expect(drafts[0]!.status).toBe("IN_REVIEW")
     expect(mutations).toHaveLength(1)
@@ -284,7 +333,9 @@ test("a stale save preserves typed copy and requires explicit review of the curr
     .click()
   expect(mutations).toHaveLength(1)
   await desk.getByRole("button", { name: "Guardar texto", exact: true }).click()
-  await expect(desk.getByRole("status")).toContainText("Texto guardado")
+  await expect(desk.locator(".presence-caption-editor__success")).toContainText(
+    "Texto guardado",
+  )
   expect(mutations).toHaveLength(2)
   expect(mutations[1]!.body.expectedUpdatedAt).toBe("2026-12-03T17:01:00.000Z")
   expect(drafts[0]!.status).toBe("IN_REVIEW")
@@ -386,7 +437,7 @@ for (const scope of ["package", "text"]) {
     drafts[0]!.updated_at = "2026-12-03T17:01:00.000Z"
     await card
       .getByRole("button", {
-        name: scope === "package" ? "Aprobar pieza" : "Aprobar texto",
+        name: "Aprobar y programar",
         exact: true,
       })
       .click()

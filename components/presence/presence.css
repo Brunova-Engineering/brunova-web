@@ -1143,6 +1143,60 @@ body:has(.presence) .back-to-top {
   width: 44px;
   min-height: 44px;
 }
+.presence__publication {
+  display: grid;
+  gap: 12px;
+  margin-top: 18px;
+  padding: 18px;
+  border: 1px solid var(--color-border);
+  border-radius: 16px;
+  background: var(--color-surface);
+}
+.presence__publication-plan > p,
+.presence__publication-status > span,
+.presence__publication-legacy {
+  margin: 0;
+  line-height: 1.55;
+}
+.presence__publication-plan > p strong {
+  display: inline-block;
+  margin-bottom: 4px;
+}
+.presence__publication-blocker {
+  color: var(--color-text-muted);
+}
+.presence__schedule-button {
+  width: 100%;
+  min-height: 48px;
+  border: 0;
+  border-radius: 12px;
+  background: var(--color-accent, #176b5b);
+  color: var(--color-accent-foreground);
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+.presence__schedule-button:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+.presence__publication-status {
+  display: grid;
+  gap: 7px;
+}
+.presence__publication-status a {
+  width: fit-content;
+}
+.presence__publication-status.is-published {
+  color: var(--color-success, #176b5b);
+}
+.presence__publication-status.is-failed,
+.presence__publication-status.is-verifying {
+  color: var(--color-warning, #8a5710);
+}
+.presence__publication-legacy {
+  color: var(--color-text-muted);
+}
 @media (max-width: 42rem) {
   .presence__approval-next {
     flex-wrap: wrap;

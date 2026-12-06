@@ -112,6 +112,7 @@ export function presenceFixture() {
         ? "https://www.facebook.com/brunova/posts/fixture"
         : null,
     created_at: date,
+    updated_at: date,
   }))
   const assets = [
     {
