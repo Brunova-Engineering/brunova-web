@@ -166,7 +166,14 @@ async function fixtureRoutes(
       body: '<!doctype html><html lang="es"><body style="margin:0;background:#f5efd9;color:#163d39;font:24px Arial;padding:40px"><h1>Vista de Drive de prueba</h1><p>Material completo del carrusel de Brunova.</p></body></html>',
     })
   })
-  return { data, mutations, mediaRequests }
+  return {
+    data,
+    mutations,
+    mediaRequests,
+    setChannelReady(value: boolean) {
+      channelReady = value
+    },
+  }
 }
 
 async function assertFits(page: Page) {
@@ -714,3 +721,30 @@ for (const ready of [true, false]) {
     await assertFits(page)
   })
 }
+
+test("Mac availability refreshes while the review is open without changing content", async ({
+  page,
+}) => {
+  await page.clock.install()
+  const fixture = await fixtureRoutes(page, false, true, true)
+  await page.goto("/es/portal/presence")
+  const desk = page.getByRole("region", {
+    name: "Tu siguiente revisión",
+    exact: true,
+  })
+  const approve = desk.getByRole("button", {
+    name: "Aprobar y programar",
+    exact: true,
+  })
+  await expect(approve).toBeEnabled()
+  fixture.setChannelReady(false)
+  await page.clock.fastForward(15001)
+  await expect(
+    desk.getByText("Mac de publicación desconectada", { exact: true }),
+  ).toBeVisible()
+  await expect(approve).toBeDisabled()
+  fixture.setChannelReady(true)
+  await page.clock.fastForward(15001)
+  await expect(approve).toBeEnabled()
+  expect(fixture.mutations).toHaveLength(0)
+})

@@ -1122,6 +1122,7 @@ export function PresencePageView({
                 busy ||
                 !canManage ||
                 !plan?.ready ||
+                channel?.ready === false ||
                 !scheduledLabel ||
                 editingDrafts.has(draft.id) ||
                 feedbackEditing.has(reviewKey("draft", draft.id))
@@ -1458,6 +1459,14 @@ export function PresencePageView({
   const publicationPlanRequest = JSON.stringify(
     plansToReview.map((draft) => [draft.id, draft.updated_at || ""]),
   )
+  const publicationConnectionKey = JSON.stringify(
+    publishingChannels.map(({ platform, accountId, ready, blocker }) => [
+      platform,
+      accountId,
+      ready,
+      blocker,
+    ]),
+  )
   useEffect(() => {
     const draftsToLoad = JSON.parse(publicationPlanRequest) as [
       string,
@@ -1499,15 +1508,18 @@ export function PresencePageView({
     return () => {
       active = false
     }
-  }, [es, publicationPlanRequest, planRefreshNonce])
+  }, [es, publicationPlanRequest, publicationConnectionKey, planRefreshNonce])
+  const hasBrowserChannels = publishingChannels.some(
+    (channel) => channel.transport === "BROWSER",
+  )
   useEffect(() => {
     const hasActiveJobs = publicationJobs.some((job) =>
       ["SCHEDULED", "PUBLISHING", "VERIFYING"].includes(job.status),
     )
-    if (!hasActiveJobs) return
+    if (!hasActiveJobs && !hasBrowserChannels) return
     const timer = window.setInterval(() => void refreshPublishing(), 15000)
     return () => window.clearInterval(timer)
-  }, [publicationJobs, refreshPublishing])
+  }, [publicationJobs, hasBrowserChannels, refreshPublishing])
   const recommendedIdea = ideas.find((i) => i.id === recommended?.idea_id)
   const recommendedAssets = assets.filter(
     (a) =>
