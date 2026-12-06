@@ -1,6 +1,13 @@
 "use client"
 
-import { useCallback, useEffect, useRef, useState, type FormEvent } from "react"
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  type FormEvent,
+  type MouseEvent,
+} from "react"
 import Link from "next/link"
 import { EngineHeaderControl } from "@/components/layout/engine-header-control"
 import { SocialPostPreview, parsePostPresentation } from "./post-preview"
@@ -116,6 +123,37 @@ type ChannelSnapshot = {
   published_posts: number | null
   source_note: string
 }
+type PublishingChannel = {
+  platform: string
+  accountId: string | null
+  accountName: string | null
+  ready: boolean
+  blocker: string | null
+}
+type PublicationPlan = {
+  draftId: string
+  platform: string
+  accountId: string | null
+  accountName: string | null
+  ready: boolean
+  blocker: string | null
+  scheduledFor: string
+  timezone: string
+  planToken: string
+}
+type PublicationJob = {
+  id: string
+  draft_id: string
+  platform: string
+  account_name: string | null
+  scheduled_for: string
+  timezone: string
+  status: string
+  published_url: string | null
+  published_at: string | null
+  error_code: string | null
+  updated_at: string
+}
 type ResponseSuggestion = {
   id: string
   interaction_id: string
@@ -210,6 +248,28 @@ function displayStatus(value: string, es: boolean) {
     (es ? "Registrado" : "Recorded")
   )
 }
+function publicationFailureMessage(errorCode: string | null, es: boolean) {
+  const code = (errorCode || "").toUpperCase()
+  if (/MISSED|SLOT|TIME/.test(code))
+    return es
+      ? "Se perdió el horario. Revisa la pieza para elegir una nueva hora."
+      : "The scheduled time was missed. Review the post to choose a new time."
+  if (/MEDIA|ASSET|IMAGE|VIDEO/.test(code))
+    return es
+      ? "Revisa los archivos de la pieza antes de volver a programarla."
+      : "Review the post's media before scheduling it again."
+  if (/CAPTION|TEXT|LENGTH/.test(code))
+    return es
+      ? "Ajusta el texto antes de volver a programar la pieza."
+      : "Adjust the post text before scheduling it again."
+  if (/ACCOUNT|CREDENTIAL|CONNECTION|GRANT|TOKEN|AUTHORIZATION/.test(code))
+    return es
+      ? "Verifica la conexión y los permisos de publicación de la cuenta."
+      : "Check the account connection and publishing permissions."
+  return es
+    ? "No se confirmó la publicación. Revisa los detalles y vuelve a intentar desde una nueva revisión."
+    : "Publication was not confirmed. Review the details before trying again with a new review."
+}
 
 export function PresencePageView({
   locale,
@@ -230,9 +290,10 @@ export function PresencePageView({
     | "results"
   >("overview")
   const [draftStatus, setDraftStatus] = useState("IN_REVIEW")
-  const [approvalNotice, setApprovalNotice] = useState<"piece" | "copy" | null>(
-    null,
-  )
+  const [approvalNotice, setApprovalNotice] = useState<
+    "piece" | "copy" | "scheduled" | null
+  >(null)
+  const [noticeDraftId, setNoticeDraftId] = useState<string | null>(null)
   const [ideaStatus, setIdeaStatus] = useState("ACTIVE")
   const [planEditing, setPlanEditing] = useState(false)
   const [assetStatus, setAssetStatus] = useState("IN_REVIEW")
@@ -242,6 +303,17 @@ export function PresencePageView({
     Boolean(platform && dashboard?.activePlatforms.includes(platform))
   const [ideas, setIdeas] = useState<Idea[]>([])
   const [drafts, setDrafts] = useState<Draft[]>([])
+  const [publishingChannels, setPublishingChannels] = useState<
+    PublishingChannel[]
+  >([])
+  const [publicationJobs, setPublicationJobs] = useState<PublicationJob[]>([])
+  const [publicationPlans, setPublicationPlans] = useState<
+    Record<string, PublicationPlan | null>
+  >({})
+  const [publicationPlanErrors, setPublicationPlanErrors] = useState<
+    Record<string, string>
+  >({})
+  const [planRefreshNonce, setPlanRefreshNonce] = useState(0)
   function draftTitle(item: Draft | string | undefined) {
     const draft =
       typeof item === "string" ? drafts.find((d) => d.id === item) : item
@@ -294,6 +366,17 @@ export function PresencePageView({
     new Map<string, { id: string; payload: Record<string, unknown> }>(),
   )
   const [busy, setBusy] = useState(false)
+  const refreshPublishing = useCallback(async () => {
+    try {
+      const response = await fetch(`${endpoint}/publishing`, {
+        cache: "no-store",
+      })
+      if (!response.ok) return
+      const data = await response.json()
+      if (Array.isArray(data.channels)) setPublishingChannels(data.channels)
+      if (Array.isArray(data.jobs)) setPublicationJobs(data.jobs)
+    } catch {}
+  }, [])
   const latestLoad = useRef(0)
   const [editingDrafts, setEditingDrafts] = useState<Set<string>>(new Set())
   const [feedbackEditing, setFeedbackEditing] = useState<Set<string>>(new Set())
@@ -447,6 +530,7 @@ export function PresencePageView({
             break
         }
       }
+      void refreshPublishing()
       setLoadedView(viewKey)
       setError("")
     } catch {
@@ -459,7 +543,7 @@ export function PresencePageView({
     } finally {
       if (request === loadingRequest.current) setLoading(false)
     }
-  }, [es, tab, ideaStatus, draftStatus, viewKey])
+  }, [es, tab, ideaStatus, draftStatus, viewKey, refreshPublishing])
   async function loadMore(kind: "ideas" | "drafts") {
     const cursor = pages[kind].nextCursor
     if (!cursor || busy) return
@@ -520,6 +604,16 @@ export function PresencePageView({
           draft.id === confirmed.id ? { ...draft, ...confirmed } : draft,
         ),
       )
+      setPublicationPlans((current) => {
+        const next = { ...current }
+        delete next[confirmed.id]
+        return next
+      })
+      setPublicationPlanErrors((current) => {
+        const next = { ...current }
+        delete next[confirmed.id]
+        return next
+      })
       // Idempotent receipts describe their original save; fetch any newer edit.
       await load()
     },
@@ -576,6 +670,111 @@ export function PresencePageView({
       })
       const data = await response.json().catch(() => null)
       if (!response.ok) {
+        const scheduleDraftId = path.match(
+          /^drafts\/([^/]+)\/approve-and-schedule$/,
+        )?.[1]
+        if (scheduleDraftId) {
+          void refreshPublishing()
+          if (
+            [
+              "DRAFT_REVIEW_CONFLICT",
+              "DRAFT_REVISION_CONFLICT",
+              "ASSET_PACKAGE_CHANGED",
+            ].includes(data?.code)
+          ) {
+            setReviewConflict(true)
+            setPublicationPlans((current) => {
+              const next = { ...current }
+              delete next[scheduleDraftId]
+              return next
+            })
+            setPublicationPlanErrors((current) => {
+              const next = { ...current }
+              delete next[scheduleDraftId]
+              return next
+            })
+            setPlanRefreshNonce((current) => current + 1)
+            throw Error(
+              es
+                ? "Esta pieza cambió desde que la viste. Actualizamos la vista; revisa el texto y los archivos antes de programar."
+                : "This post changed since you saw it. We refreshed the view; review the copy and media before scheduling.",
+            )
+          }
+          if (
+            ["PUBLICATION_PLAN_EXPIRED", "PUBLICATION_SLOT_CHANGED"].includes(
+              data?.code,
+            )
+          ) {
+            setPublicationPlans((current) => {
+              const next = { ...current }
+              delete next[scheduleDraftId]
+              return next
+            })
+            setPublicationPlanErrors((current) => {
+              const next = { ...current }
+              delete next[scheduleDraftId]
+              return next
+            })
+            setPlanRefreshNonce((current) => current + 1)
+            throw Error(
+              es
+                ? "El horario cambió o venció. Actualizamos la propuesta; revisa la nueva hora antes de programar."
+                : "The proposed time changed or expired. We refreshed it; review the new time before scheduling.",
+            )
+          }
+          const scheduleErrors: Record<string, [string, string]> = {
+            ACCOUNT_NOT_CONNECTED: [
+              "Falta conectar la cuenta oficial para publicar.",
+              "The official account needs to be connected before publishing.",
+            ],
+            CONNECTION_NOT_VERIFIED: [
+              "La conexión de la cuenta todavía no tiene permisos verificados.",
+              "The account connection's publishing permissions are not verified yet.",
+            ],
+            TOKEN_EXPIRES_BEFORE_SLOT: [
+              "La autorización de la cuenta vence antes del horario propuesto. Renueva el acceso y vuelve a revisar.",
+              "The account authorization expires before the proposed time. Renew access and review again.",
+            ],
+            MEDIA_UNAVAILABLE: [
+              "Los archivos de esta pieza no están disponibles para publicar.",
+              "This post's media is not available for publishing.",
+            ],
+            CAPTION_TOO_LONG: [
+              "El texto supera el límite de esta red. Edítalo antes de programar.",
+              "The post text exceeds this channel's limit. Edit it before scheduling.",
+            ],
+          }
+          const scheduleError = scheduleErrors[data?.code]
+          if (scheduleError) {
+            if (
+              [
+                "ACCOUNT_NOT_CONNECTED",
+                "CONNECTION_NOT_VERIFIED",
+                "TOKEN_EXPIRES_BEFORE_SLOT",
+                "MEDIA_UNAVAILABLE",
+                "CAPTION_TOO_LONG",
+              ].includes(data?.code)
+            ) {
+              setPublicationPlans((current) => {
+                const next = { ...current }
+                delete next[scheduleDraftId]
+                return next
+              })
+              setPublicationPlanErrors((current) => {
+                const next = { ...current }
+                delete next[scheduleDraftId]
+                return next
+              })
+              setPlanRefreshNonce((current) => current + 1)
+            }
+            throw Error(es ? scheduleError[0] : scheduleError[1])
+          }
+          throw Error(
+            es
+              ? "No pudimos confirmar la programación. Conservamos la solicitud y puedes volver a intentarlo."
+              : "We could not confirm the schedule. The request is preserved; you can retry.",
+          )
+        }
         if (response.status === 409 && data?.code !== "CHANNEL_PAUSED") {
           setReviewConflict(true)
           throw Error(
@@ -641,6 +840,271 @@ export function PresencePageView({
       setBusy(false)
     }
   }
+  async function approveAndSchedule(draft: Draft) {
+    if (
+      editingDrafts.has(draft.id) ||
+      feedbackEditing.has(reviewKey("draft", draft.id))
+    )
+      return
+    const plan = publicationPlans[draft.id]
+    if (!plan?.ready || !plan.planToken || !draft.updated_at) return
+    const pendingAssetIds = assets
+      .filter(
+        (asset) => asset.draft_id === draft.id && asset.status === "IN_REVIEW",
+      )
+      .map((asset) => asset.id)
+    const result = await post(`drafts/${draft.id}/approve-and-schedule`, {
+      planToken: plan.planToken,
+      expectedUpdatedAt: draft.updated_at,
+      assetIds: pendingAssetIds,
+    })
+    const job = result && (result as { job?: PublicationJob }).job
+    if (!job) return
+    setPublicationJobs((current) => [
+      job,
+      ...current.filter((item) => item.id !== job.id),
+    ])
+    setNoticeDraftId(draft.id)
+    setApprovalNotice("scheduled")
+    void refreshPublishing()
+  }
+  async function cancelScheduledJob(job: PublicationJob) {
+    const result = await post(`publishing/${job.id}/cancel`, {
+      expectedUpdatedAt: job.updated_at,
+    })
+    const cancelled = result && (result as { job?: PublicationJob }).job
+    if (cancelled) {
+      setPublicationJobs((current) =>
+        current.map((item) => (item.id === cancelled.id ? cancelled : item)),
+      )
+    }
+    if (result) void refreshPublishing()
+  }
+  function publicationDetails(draft: Draft) {
+    const timezoneLabel = es ? "hora de Ciudad de México" : "Mexico City time"
+    const channel = publishingChannels.find(
+      (item) => item.platform === draft.platform,
+    )
+    const plan = publicationPlans[draft.id]
+    const job = publicationJobs
+      .filter((item) => item.draft_id === draft.id)
+      .sort((a, b) => Date.parse(b.updated_at) - Date.parse(a.updated_at))[0]
+    const canReviewAgain =
+      draft.status === "IN_REVIEW" &&
+      Boolean(job && ["FAILED", "CANCELLED"].includes(job.status))
+    const rawBlocker = plan?.blocker || channel?.blocker || ""
+    const blockerCode = rawBlocker.toUpperCase()
+    const blockerKind = /TIKTOK|DIRECT_POST|POLICY/.test(blockerCode)
+      ? "channel"
+      : /CREDENTIAL|CONNECTION|GRANT|ACCOUNT|TOKEN|AUTHORIZATION/.test(
+            blockerCode,
+          )
+        ? "connection"
+        : /MEDIA|ASSET|IMAGE|VIDEO/.test(blockerCode)
+          ? "media"
+          : /CAPTION|TEXT|LENGTH/.test(blockerCode)
+            ? "copy"
+            : /SLOT|SCHEDULE|TIME/.test(blockerCode)
+              ? "time"
+              : "general"
+    const blockerHeading = es
+      ? {
+          channel: "Canal no disponible",
+          connection: "Conexión pendiente",
+          media: "Revisa los archivos",
+          copy: "Ajusta el texto",
+          time: "Horario no disponible",
+          general: "Programación no disponible",
+        }[blockerKind]
+      : {
+          channel: "Channel unavailable",
+          connection: "Connection pending",
+          media: "Review the media",
+          copy: "Adjust the post text",
+          time: "Time unavailable",
+          general: "Scheduling unavailable",
+        }[blockerKind]
+    const blockerCopy =
+      blockerKind === "channel"
+        ? es
+          ? "TikTok no está disponible para publicación directa en esta herramienta interna."
+          : "TikTok direct publishing is unavailable for this internal tool."
+        : blockerKind === "connection"
+          ? es
+            ? "Falta conectar la cuenta oficial y verificar sus permisos de publicación."
+            : "The official account needs to be connected and its publishing permissions verified."
+          : blockerKind === "media"
+            ? es
+              ? "Los archivos de esta pieza no cumplen los requisitos de publicación. Actualiza los archivos y vuelve a revisar."
+              : "This post's media does not meet publishing requirements. Update the media and review again."
+            : blockerKind === "copy"
+              ? es
+                ? "El texto supera los límites de esta red. Edítalo antes de volver a programar."
+                : "The post text exceeds this channel's limits. Edit it before scheduling again."
+              : blockerKind === "time"
+                ? es
+                  ? "No hay un horario válido disponible. Actualiza la vista para consultar otro."
+                  : "No valid time is available. Refresh to check again."
+                : publicationPlanErrors[draft.id]
+                  ? es
+                    ? "No pudimos preparar la programación. Actualiza la vista para volver a intentar."
+                    : "We could not prepare scheduling. Refresh the view to try again."
+                  : es
+                    ? "Esta pieza o cuenta aún no cumple los requisitos para programarse."
+                    : "This post or account is not ready to schedule yet."
+    const scheduledLabel = plan?.scheduledFor
+      ? new Intl.DateTimeFormat(es ? "es-MX" : "en-US", {
+          dateStyle: "full",
+          timeStyle: "short",
+          timeZone: plan.timezone,
+        }).format(new Date(plan.scheduledFor))
+      : null
+    const statusCopy: Record<string, string> = es
+      ? {
+          SCHEDULED: "Programada",
+          PUBLISHING: "Publicando",
+          PUBLISHED: "Publicada",
+          FAILED: "No se pudo publicar",
+          VERIFYING: "Verificando el resultado",
+          CANCELLED: "Programación cancelada",
+        }
+      : {
+          SCHEDULED: "Scheduled",
+          PUBLISHING: "Publishing",
+          PUBLISHED: "Published",
+          FAILED: "Could not publish",
+          VERIFYING: "Checking the result",
+          CANCELLED: "Schedule cancelled",
+        }
+    const failureCopy = publicationFailureMessage(job?.error_code || null, es)
+    return (
+      <div className="presence__publication" aria-live="polite">
+        {job ? (
+          <div
+            className={`presence__publication-status is-${job.status.toLowerCase()}`}
+            role="status"
+          >
+            <strong>{statusCopy[job.status] || job.status}</strong>
+            <span>
+              {job.account_name || platformNames[job.platform] || job.platform}
+            </span>
+            {job.status === "SCHEDULED" && (
+              <span>
+                {new Intl.DateTimeFormat(es ? "es-MX" : "en-US", {
+                  dateStyle: "full",
+                  timeStyle: "short",
+                  timeZone: job.timezone,
+                }).format(new Date(job.scheduled_for))}{" "}
+                · {timezoneLabel}
+              </span>
+            )}
+            {job.status === "PUBLISHED" && job.published_url && (
+              <a href={job.published_url} target="_blank" rel="noreferrer">
+                {es ? "Ver publicación real" : "View live post"}
+              </a>
+            )}
+            {job.status === "FAILED" && <span>{failureCopy}</span>}
+            {job.status === "VERIFYING" && (
+              <span>
+                {es
+                  ? "El resultado todavía no se confirma. No se volverá a enviar automáticamente."
+                  : "The result is not confirmed yet. It will not be resent automatically."}
+              </span>
+            )}
+            {job.status === "SCHEDULED" && canManage && (
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() => void cancelScheduledJob(job)}
+              >
+                {es ? "Cancelar programación" : "Cancel schedule"}
+              </button>
+            )}
+            {canManage &&
+              draft.status !== "IN_REVIEW" &&
+              ["FAILED", "CANCELLED"].includes(job.status) && (
+                <button
+                  type="button"
+                  disabled={busy}
+                  data-draft-id={draft.id}
+                  onClick={handleReopenPublication}
+                >
+                  {es ? "Revisar de nuevo" : "Review again"}
+                </button>
+              )}
+          </div>
+        ) : draft.status === "APPROVED" ? (
+          <p className="presence__publication-legacy" role="note">
+            {es
+              ? "Aprobada antes de la publicación automática; requiere una nueva revisión."
+              : "Approved before automatic publishing; a new review is required."}
+            {canManage && (
+              <>
+                <br />
+                <button
+                  type="button"
+                  disabled={busy}
+                  data-draft-id={draft.id}
+                  onClick={handleReopenPublication}
+                >
+                  {es ? "Preparar publicación" : "Prepare to publish"}
+                </button>
+              </>
+            )}
+          </p>
+        ) : null}
+        {draft.status === "IN_REVIEW" && (!job || canReviewAgain) && (
+          <div className="presence__publication-plan">
+            {channel?.ready === false ? (
+              <p role="status" className="presence__publication-blocker">
+                <strong>{blockerHeading}</strong>
+                <br />
+                {blockerCopy}
+              </p>
+            ) : plan?.ready && scheduledLabel ? (
+              <p>
+                <strong>{es ? "Cuenta y horario" : "Account and time"}</strong>
+                <br />
+                {plan.accountName ||
+                  channel?.accountName ||
+                  platformNames[draft.platform]}
+                <br />
+                {scheduledLabel} · {timezoneLabel}
+              </p>
+            ) : publicationPlans[draft.id] === undefined &&
+              !publicationPlanErrors[draft.id] ? (
+              <p role="status" className="presence__publication-blocker">
+                {es
+                  ? "Buscando una hora disponible…"
+                  : "Finding an available time…"}
+              </p>
+            ) : (
+              <p role="status" className="presence__publication-blocker">
+                <strong>{blockerHeading}</strong>
+                <br />
+                {blockerCopy}
+              </p>
+            )}
+            <button
+              type="button"
+              className="presence__schedule-button"
+              disabled={
+                busy ||
+                !canManage ||
+                !plan?.ready ||
+                !scheduledLabel ||
+                editingDrafts.has(draft.id) ||
+                feedbackEditing.has(reviewKey("draft", draft.id))
+              }
+              onClick={() => void approveAndSchedule(draft)}
+            >
+              {es ? "Aprobar y programar" : "Approve and schedule"}
+            </button>
+          </div>
+        )}
+      </div>
+    )
+  }
   function formValues(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     const form = event.currentTarget
@@ -648,13 +1112,40 @@ export function PresencePageView({
     const data = Object.fromEntries(new FormData(form).entries())
     return data
   }
+  function refreshPresenceView() {
+    setPublicationPlans({})
+    setPublicationPlanErrors({})
+    setPlanRefreshNonce((current) => current + 1)
+    void refreshPublishing()
+    void load()
+  }
   async function lifecycle(
     kind: "ideas" | "drafts",
     item: { id: string; updated_at?: string },
-    action: "archive" | "discard" | "restore" | "priority",
+    action:
+      "archive" | "discard" | "restore" | "priority" | "reopen-for-publication",
     title: string,
     priority?: "NORMAL" | "HIGH",
   ) {
+    if (action === "reopen-for-publication") {
+      const result = await post(`drafts/${item.id}/${action}`, {
+        expectedUpdatedAt: item.updated_at,
+      })
+      if (!result) return false
+      setPublicationPlans((current) => {
+        const next = { ...current }
+        delete next[item.id]
+        return next
+      })
+      setPublicationPlanErrors((current) => {
+        const next = { ...current }
+        delete next[item.id]
+        return next
+      })
+      setPlanRefreshNonce((current) => current + 1)
+      void refreshPublishing()
+      return true
+    }
     const result = await post(`${kind}/${item.id}/${action}`, {
       expectedUpdatedAt: item.updated_at,
       reason:
@@ -670,6 +1161,18 @@ export function PresencePageView({
     if (action === "archive" || action === "discard")
       setUndo({ kind, id: item.id, title, version: result.item.updated_at })
     return true
+  }
+  function handleReopenPublication(event: MouseEvent<HTMLButtonElement>) {
+    const draft = drafts.find(
+      (item) => item.id === event.currentTarget.dataset.draftId,
+    )
+    if (draft)
+      void lifecycle(
+        "drafts",
+        draft,
+        "reopen-for-publication",
+        draftTitle(draft),
+      )
   }
   function priorityControls(kind: "ideas" | "drafts", item: Idea | Draft) {
     const parentHigh =
@@ -916,93 +1419,74 @@ export function PresencePageView({
   const recommended = retainedReview || recommendation?.piece
   const currentRecommendation =
     recommendation?.piece.id === recommended?.id ? recommendation : undefined
+  const plansToReview = [
+    ...(recommended?.status === "IN_REVIEW" ? [recommended] : []),
+    ...(tab === "drafts"
+      ? visibleDrafts.filter((draft) => draft.status === "IN_REVIEW")
+      : []),
+  ]
+  const publicationPlanRequest = JSON.stringify(
+    plansToReview.map((draft) => [draft.id, draft.updated_at || ""]),
+  )
+  useEffect(() => {
+    const draftsToLoad = JSON.parse(publicationPlanRequest) as [
+      string,
+      string,
+    ][]
+    if (!draftsToLoad.length) return
+    let active = true
+    void Promise.all(
+      draftsToLoad.map(async ([draftId]) => {
+        try {
+          const response = await fetch(
+            `${endpoint}/drafts/${draftId}/publication-plan`,
+            { cache: "no-store" },
+          )
+          const data = await response.json().catch(() => null)
+          if (!response.ok || !data || typeof data !== "object") throw Error()
+          return { id: draftId, plan: data as PublicationPlan }
+        } catch {
+          return { id: draftId, plan: null }
+        }
+      }),
+    ).then((results) => {
+      if (!active) return
+      setPublicationPlans((current) => {
+        const next = { ...current }
+        for (const result of results) next[result.id] = result.plan
+        return next
+      })
+      setPublicationPlanErrors((current) => {
+        const next = { ...current }
+        for (const result of results)
+          if (!result.plan)
+            next[result.id] = es
+              ? "No pudimos preparar la programación. Actualiza la vista para volver a intentar."
+              : "We could not prepare scheduling. Refresh the view to try again."
+        return next
+      })
+    })
+    return () => {
+      active = false
+    }
+  }, [es, publicationPlanRequest, planRefreshNonce])
+  useEffect(() => {
+    const hasActiveJobs = publicationJobs.some((job) =>
+      ["SCHEDULED", "PUBLISHING", "VERIFYING"].includes(job.status),
+    )
+    if (!hasActiveJobs) return
+    const timer = window.setInterval(() => void refreshPublishing(), 15000)
+    return () => window.clearInterval(timer)
+  }, [publicationJobs, refreshPublishing])
   const recommendedIdea = ideas.find((i) => i.id === recommended?.idea_id)
   const recommendedAssets = assets.filter(
     (a) =>
       a.draft_id === recommended?.id &&
       ["IN_REVIEW", "APPROVED"].includes(a.status),
   )
-  function downloadPublicationPackage(draft: Draft) {
-    if (draft.status !== "APPROVED" && draft.status !== "IN_REVIEW") return
-    const idea = ideas.find((item) => item.id === draft.idea_id)
-    const selectedAssets = assets.filter(
-      (item) =>
-        item.draft_id === draft.id &&
-        (draft.status === "APPROVED"
-          ? item.status === "APPROVED"
-          : item.status === "IN_REVIEW" || item.status === "APPROVED"),
-    )
-    const approvedDate = calendar.find(
-      (item) => item.draft_id === draft.id && item.status === "APPROVED",
-    )
-    const ready = draft.status === "APPROVED"
-    const presentation = parsePostPresentation(draft.body, draft.platform)
-    const text = [
-      `# ${idea?.title || platformNames[draft.platform] || "Brunova"}`,
-      `Canal: ${platformNames[draft.platform] || draft.platform}`,
-      ready
-        ? "Estado: borrador aprobado para publicación humana; aún no publicado"
-        : "Estado: paquete de revisión; no aprobado para publicación",
-      `Borrador: ${draft.id}`,
-      approvedDate
-        ? `Fecha propuesta aprobada: ${new Date(approvedDate.proposed_for).toLocaleString(locale)}`
-        : "Fecha: pendiente de selección humana",
-      "",
-      ...(draft.platform === "YOUTUBE" && presentation.videoTitle
-        ? [
-            es ? "## Título para YouTube" : "## YouTube publication title",
-            presentation.videoTitle,
-            "",
-          ]
-        : []),
-      "## Texto para la red",
-      presentation.caption ??
-        (es
-          ? "Texto de publicación pendiente. No copies el guion como caption."
-          : "Publication caption pending. Do not use the production script as a caption."),
-      "",
-      ...(presentation.productionNotes
-        ? [
-            es
-              ? "## Guion y notas de producción (no pegar como caption)"
-              : "## Production script and notes (not a caption)",
-            presentation.productionNotes,
-            "",
-          ]
-        : []),
-      ready ? "## Archivos aprobados" : "## Archivos para revisar",
-      ...(selectedAssets.length
-        ? selectedAssets.map(
-            (item) =>
-              `- ${item.kind} [${item.status}]: ${item.asset_url}\n  Derechos: ${item.rights_basis}. ${item.rights_note}`,
-          )
-        : [
-            "- Sin archivo registrado; comprobar si esta pieza debe llevar uno.",
-          ]),
-      "",
-      "## Fuente y revisión",
-      idea
-        ? `- Fuente: ${idea.source_url}\n- Qué sustenta: ${idea.source_note}`
-        : "- Fuente no disponible en esta vista.",
-      `- Revisión editorial: ${draft.review_note || (ready ? "Aprobación registrada sin nota visible." : "Pendiente; no hay aprobación registrada.")}`,
-      "",
-      "## Cierre operativo",
-      ready
-        ? "Una persona publica en la cuenta oficial, comprueba la pieza visible y registra su URL real en el portal. Este paquete no publica ni acredita una publicación por sí mismo."
-        : "Natalia o una persona autorizada debe revisar por separado el texto y los archivos. Este paquete no autoriza publicación.",
-      "",
-    ].join("\n")
-    const url = URL.createObjectURL(
-      new Blob([text], { type: "text/markdown;charset=utf-8" }),
-    )
-    const link = document.createElement("a")
-    link.href = url
-    link.download = `brunova-${draft.platform.toLowerCase()}-${draft.id.slice(0, 8)}.md`
-    document.body.appendChild(link)
-    link.click()
-    link.remove()
-    window.setTimeout(() => URL.revokeObjectURL(url), 1000)
-  }
+  const noticeJob = publicationJobs.find(
+    (item) => item.draft_id === noticeDraftId,
+  )
   const content = (
     <main className="presence" id="main-content" lang={locale}>
       <EngineHeaderControl
@@ -1139,29 +1623,117 @@ export function PresencePageView({
           >
             <div>
               <strong>
-                {approvalNotice === "piece"
-                  ? es
-                    ? "Pieza aprobada. Siguiente: publicarla."
-                    : "Piece approved. Next: publish it."
-                  : es
-                    ? "Texto aprobado. Revisa sus archivos antes de publicar."
-                    : "Copy approved. Review its media before publishing."}
+                {approvalNotice === "scheduled"
+                  ? (() => {
+                      const job = publicationJobs.find(
+                        (item) => item.draft_id === noticeDraftId,
+                      )
+                      if (!job)
+                        return es
+                          ? "La programación fue recibida; consultando el estado."
+                          : "Schedule request received; checking its status."
+                      const labels: Record<string, string> = es
+                        ? {
+                            SCHEDULED: "Publicación programada",
+                            PUBLISHING: "Publicación en curso",
+                            PUBLISHED: "Publicación confirmada",
+                            FAILED: "No se pudo publicar",
+                            VERIFYING: "Verificando el resultado",
+                            CANCELLED: "Programación cancelada",
+                          }
+                        : {
+                            SCHEDULED: "Post scheduled",
+                            PUBLISHING: "Publishing is in progress",
+                            PUBLISHED: "Publication confirmed",
+                            FAILED: "Publication failed",
+                            VERIFYING: "Checking the result",
+                            CANCELLED: "Schedule cancelled",
+                          }
+                      return (
+                        labels[job.status] ||
+                        (es
+                          ? "Estado de publicación actualizado"
+                          : "Publication status updated")
+                      )
+                    })()
+                  : approvalNotice === "piece"
+                    ? es
+                      ? "Pieza aprobada. Siguiente: publicarla."
+                      : "Piece approved. Next: publish it."
+                    : es
+                      ? "Texto aprobado. Revisa sus archivos antes de publicar."
+                      : "Copy approved. Review its media before publishing."}
               </strong>
               <p>
-                {es
-                  ? "La aprobación no publica en redes. Descarga el paquete, publica en la cuenta oficial y registra aquí el enlace real."
-                  : "Approval does not publish to social media. Download the package, publish on the official account, and record its real link here."}
+                {approvalNotice === "scheduled"
+                  ? (() => {
+                      const job = publicationJobs.find(
+                        (item) => item.draft_id === noticeDraftId,
+                      )
+                      if (
+                        job &&
+                        job.status === "PUBLISHED" &&
+                        job.published_url
+                      )
+                        return (
+                          <>
+                            <span>
+                              {job.account_name || platformNames[job.platform]}{" "}
+                              ·{" "}
+                            </span>
+                            <a
+                              href={job.published_url}
+                              target="_blank"
+                              rel="noreferrer"
+                            >
+                              {job.published_url}
+                            </a>
+                          </>
+                        )
+                      if (!job)
+                        return es
+                          ? "La programación fue recibida; consultando el estado."
+                          : "Schedule request received; checking its status."
+                      const account =
+                        job.account_name ||
+                        platformNames[job.platform] ||
+                        job.platform
+                      const detail =
+                        job.status === "FAILED"
+                          ? publicationFailureMessage(job.error_code, es)
+                          : job.status === "VERIFYING"
+                            ? es
+                              ? "El resultado aún no se puede confirmar. No se volverá a enviar automáticamente."
+                              : "The result cannot be confirmed yet. It will not be resent automatically."
+                            : job.status === "SCHEDULED" && job.scheduled_for
+                              ? `${new Intl.DateTimeFormat(es ? "es-MX" : "en-US", { dateStyle: "full", timeStyle: "short", timeZone: job.timezone }).format(new Date(job.scheduled_for))} · ${es ? "hora de Ciudad de México" : "Mexico City time"}`
+                              : es
+                                ? "El estado se actualiza automáticamente."
+                                : "Status updates automatically."
+                      return `${account} · ${detail}`
+                    })()
+                  : es
+                    ? "La aprobación editorial anterior no programó una publicación automática. Revisa la pieza de nuevo para programarla."
+                    : "This earlier editorial approval did not schedule a post. Review the piece again to schedule it."}
               </p>
             </div>
             <button
               type="button"
               onClick={() => {
-                setDraftStatus("APPROVED")
+                setDraftStatus(
+                  noticeJob?.status === "PUBLISHED" ? "PUBLISHED" : "APPROVED",
+                )
                 setTab("drafts")
                 setApprovalNotice(null)
               }}
             >
-              {es ? "Ver aprobadas" : "View approved"}
+              {noticeJob?.status === "PUBLISHED"
+                ? es
+                  ? "Ver publicación real"
+                  : "View live post"
+                : es
+                  ? "Ver contenido"
+                  : "View content"}
             </button>
             <button
               type="button"
@@ -1192,7 +1764,7 @@ export function PresencePageView({
             {es
               ? "La sección aún no está actualizada."
               : "This section has not been refreshed yet."}{" "}
-            <button type="button" onClick={() => void load()}>
+            <button type="button" onClick={refreshPresenceView}>
               {es ? "Actualizar vista" : "Refresh view"}
             </button>
           </p>
@@ -1225,7 +1797,7 @@ export function PresencePageView({
         {error && (
           <div className="presence__error" role="alert">
             {error}{" "}
-            <button onClick={() => void load()}>
+            <button onClick={refreshPresenceView}>
               {reviewConflict
                 ? es
                   ? "Actualizar vista"
@@ -1313,6 +1885,9 @@ export function PresencePageView({
                           : "First by your priority"}
                       </p>
                     )}
+                    {canManage &&
+                      recommended.status === "IN_REVIEW" &&
+                      publicationDetails(recommended)}
                     {canManage && isActivePlatform(recommended.platform) && (
                       <ReviewForm
                         storageKey={reviewKey("draft", recommended.id)}
@@ -1320,6 +1895,7 @@ export function PresencePageView({
                         key={recommended.id}
                         locale={locale}
                         approveLabel={es ? "Aprobar pieza" : "Approve piece"}
+                        showApprove={false}
                         busy={busy || editingDrafts.has(recommended.id)}
                         onReview={(decision, note) =>
                           post(`drafts/${recommended.id}/package-review`, {
@@ -1327,8 +1903,8 @@ export function PresencePageView({
                             note,
                             expectedUpdatedAt: recommended.updated_at,
                             assetIds: recommendedAssets
-                              .filter((a) => a.status === "IN_REVIEW")
-                              .map((a) => a.id),
+                              .filter((asset) => asset.status === "IN_REVIEW")
+                              .map((asset) => asset.id),
                           })
                         }
                       />
@@ -1366,8 +1942,8 @@ export function PresencePageView({
                     </details>
                     <p className="presence__muted">
                       {es
-                        ? "Aprobar guarda tu visto bueno. Publicar sigue siendo un paso aparte."
-                        : "Approval records your decision. Publishing remains a separate step."}
+                        ? "Al aprobar, la pieza queda programada para la cuenta y hora indicadas."
+                        : "Approval schedules the reviewed post for the account and time shown."}
                     </p>
                     <details className="presence__provenance">
                       <summary>
@@ -2106,6 +2682,7 @@ export function PresencePageView({
                       id={`review-d-${d.id}`}
                     >
                       <h4>{es ? "Revisar publicación" : "Review post"}</h4>
+                      {canManage && <div>{publicationDetails(d)}</div>}
                       {["IN_REVIEW", "CHANGES_REQUESTED"].includes(d.status) &&
                         priorityControls("drafts", d)}
                       {canManage &&
@@ -2115,64 +2692,25 @@ export function PresencePageView({
                             storageKey={reviewKey("draft", d.id)}
                             onEditingChange={handleFeedbackOpen}
                             approveLabel={es ? "Aprobar texto" : "Approve copy"}
+                            showApprove={false}
                             locale={locale}
                             busy={busy || editingDrafts.has(d.id)}
                             onReview={(decision, note) =>
-                              post(`drafts/${d.id}/review`, {
+                              post(`drafts/${d.id}/package-review`, {
                                 decision,
                                 note,
                                 expectedUpdatedAt: d.updated_at,
+                                assetIds: assets
+                                  .filter(
+                                    (asset) =>
+                                      asset.draft_id === d.id &&
+                                      asset.status === "IN_REVIEW",
+                                  )
+                                  .map((asset) => asset.id),
                               })
                             }
                           />
                         )}
-                      {canManage &&
-                        (d.status === "APPROVED" ||
-                          d.status === "IN_REVIEW") && (
-                          <div className="presence__actions">
-                            <button
-                              type="button"
-                              onClick={() => downloadPublicationPackage(d)}
-                            >
-                              {d.status === "APPROVED"
-                                ? es
-                                  ? "Descargar paquete para publicar"
-                                  : "Download publication package"
-                                : es
-                                  ? "Descargar paquete de revisión"
-                                  : "Download review package"}
-                            </button>
-                          </div>
-                        )}
-                      {canManage && d.status === "APPROVED" && (
-                        <form
-                          className="presence__inline"
-                          onSubmit={(e) =>
-                            void post(
-                              `drafts/${d.id}/publication`,
-                              formValues(e),
-                            )
-                          }
-                        >
-                          <label>
-                            {es
-                              ? "URL de la publicación real"
-                              : "Actual post URL"}
-                            <input
-                              name="publishedUrl"
-                              type="url"
-                              pattern="https://.*"
-                              required
-                              maxLength={1200}
-                            />
-                          </label>
-                          <button
-                            disabled={busy || !isActivePlatform(d.platform)}
-                          >
-                            {es ? "Registrar comprobante" : "Record receipt"}
-                          </button>
-                        </form>
-                      )}
                       {canManage &&
                         [
                           "IN_REVIEW",

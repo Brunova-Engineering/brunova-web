@@ -136,6 +136,15 @@
   min-height: 46px;
   font-size: 14px;
 }
+.presence
+  .presence-review-actions--feedback-only
+  .presence-review-actions__buttons
+  button {
+  background: transparent;
+  color: var(--color-foreground);
+  border: 1px solid var(--color-border);
+  font-weight: 600;
+}
 .presence-review-actions__feedback {
   margin-top: 16px;
 }

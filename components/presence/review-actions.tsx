@@ -35,12 +35,14 @@ export function ReviewActions({
   approveLabel,
   storageKey,
   onEditingChange,
+  showApprove = true,
 }: {
   locale: Locale
   busy: boolean
   approveLabel?: string
   storageKey?: string
   onEditingChange?: (key: string, editing: boolean) => void
+  showApprove?: boolean
   onReview: (
     decision: "APPROVED" | "CHANGES_REQUESTED",
     note: string,
@@ -109,7 +111,7 @@ export function ReviewActions({
   }
   return (
     <div
-      className="presence__review presence-review-actions"
+      className={`presence__review presence-review-actions${showApprove ? "" : " presence-review-actions--feedback-only"}`}
       onKeyDown={(event) => {
         if (event.key === "Escape" && editing && !disabled) {
           event.preventDefault()
@@ -118,7 +120,7 @@ export function ReviewActions({
       }}
     >
       <div className="presence__actions presence-review-actions__buttons">
-        {!editing && (
+        {showApprove && !editing && (
           <button
             type="button"
             disabled={disabled}
