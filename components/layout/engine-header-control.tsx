@@ -68,7 +68,9 @@ export function EngineHeaderControl({
           aria-hidden="true"
         />
         <span>{status}</span>
-        <span aria-hidden="true">⌄</span>
+        <svg className="engine-header-control__chevron" viewBox="0 0 12 12" fill="none" aria-hidden="true">
+          <path d="m2.5 4.5 3.5 3.5 3.5-3.5" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
+        </svg>
       </summary>
       <div className="engine-header-control__panel">
         <h2>{label}</h2>
