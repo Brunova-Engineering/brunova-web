@@ -55,11 +55,22 @@ export function EngineScheduleControl({ engine, locale }: { engine: "presence" |
   const status = schedule?.enabled ? es ? "Activada" : "On" : es ? "Pausada" : "Paused"
   const label = es ? "Ventana diaria" : "Daily window"
   return <div className="workspace-header__schedule">
-    {schedule && (canManage ? <button type="button" aria-pressed={schedule.enabled} disabled={busy || !csrf}
-      aria-label={`${label}: ${status}`}
-      onClick={() => void toggle()}>
-      <span className="workspace-header__schedule-label">{label}: </span>{status}
-    </button> : <span role="status" aria-label={`${label}: ${status}`}><span className="workspace-header__schedule-label">{label}: </span>{status}</span>)}
+    {schedule && <div className="workspace-header__schedule-row">
+      <span className="workspace-header__schedule-copy">
+        <strong>{label}</strong>
+        <small>{schedule.enabled
+          ? es ? "Se ejecutará en su horario" : "Runs at its scheduled time"
+          : es ? "No se ejecutará automáticamente" : "Will not run automatically"}</small>
+      </span>
+      {canManage ? <button type="button" role="switch" aria-checked={schedule.enabled} disabled={busy || !csrf}
+        aria-label={label} aria-describedby={`${engine}-schedule-status`}
+        onClick={() => void toggle()}>
+        <span className="workspace-header__schedule-thumb" aria-hidden="true" />
+      </button> : <span className="workspace-header__schedule-readonly" data-enabled={schedule.enabled} aria-hidden="true">
+        <span className="workspace-header__schedule-thumb" />
+      </span>}
+      <span id={`${engine}-schedule-status`} className="workspace-header__schedule-status" role="status">{status}</span>
+    </div>}
     {error && <span role="alert" className="workspace-header__schedule-error">{error}</span>}
   </div>
 }

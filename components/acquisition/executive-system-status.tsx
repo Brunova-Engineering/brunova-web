@@ -176,6 +176,7 @@ export function ExecutiveSystemStatus({
   const [manualStartStatus, setManualStartStatus] = useState<"PENDING" | "CLAIMED" | null>(null)
   const [manualStartLoading, setManualStartLoading] = useState(false)
   const [manualMessage, setManualMessage] = useState("")
+  const [manualFeedbackError, setManualFeedbackError] = useState(false)
   const manualStartCommandId = useRef<string | null>(null)
   const manualStartMutation = useRef(0)
   const [message, setMessage] = useState("")
@@ -225,7 +226,7 @@ export function ExecutiveSystemStatus({
   }, [active])
   const requestManualStart = async () => {
     if (!canManage || active || manualStartStatus || manualStartLoading) return
-    setManualStartLoading(true); setManualMessage("")
+    setManualStartLoading(true); setManualMessage(""); setManualFeedbackError(false)
     manualStartCommandId.current ??= crypto.randomUUID()
     try {
       const receipt = await acquisitionApi.requestManualRoutineStart(manualStartCommandId.current, csrf)
@@ -235,6 +236,7 @@ export function ExecutiveSystemStatus({
         ? `Solicitud ${receipt.status === "ALREADY_QUEUED" ? "ya estaba en cola" : "enviada a la cola"}. En espera de que el listener de Mac la reciba; esto no confirma que el Engine haya iniciado.`
         : `Request ${receipt.status === "ALREADY_QUEUED" ? "was already queued" : "queued"}. Waiting for the Mac listener; this does not confirm the Engine has started.`)
     } catch (failure) {
+      setManualFeedbackError(true)
       const status = failure instanceof Error && "status" in failure ? Number(failure.status) : 0
       setManualMessage(status === 409
         ? es ? "No se pudo poner en cola: hay una sesión activa, otra solicitud pendiente o conflicto con la ventana programada. Actualiza el estado del sistema."
@@ -413,7 +415,21 @@ export function ExecutiveSystemStatus({
           </div>
         )}
 
-        {manualMessage && <p role="status">{manualMessage}</p>}
+        {!active && (manualStartLoading || manualStartStatus || (manualFeedbackError && manualMessage)) && (
+          <div className="engine-manual-feedback"
+            data-state={manualFeedbackError ? "error" : manualStartLoading ? "sending" : "success"}
+            role={manualFeedbackError ? "alert" : "status"} aria-live="polite">
+            <span className="engine-manual-feedback__icon" aria-hidden="true">
+              {manualFeedbackError ? "!" : manualStartLoading ? "…" : "✓"}
+            </span>
+            <span>{manualStartLoading
+              ? es ? "Enviando solicitud a la Mac…" : "Sending request to the Mac…"
+              : manualFeedbackError ? manualMessage
+              : manualStartStatus === "CLAIMED"
+                ? es ? "La Mac recibió la solicitud. Esperando el inicio del Engine." : "The Mac received the request. Waiting for the Engine to start."
+                : manualMessage || (es ? "Solicitud enviada. Esperando a que la Mac la reciba." : "Request sent. Waiting for the Mac to receive it.")}</span>
+          </div>
+        )}
         {error && (
           <p role="alert">
             {es

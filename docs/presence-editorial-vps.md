@@ -1,10 +1,10 @@
 # Presence editorial assistant: existing VPS integration
 
-Local development only until Jorge explicitly authorizes deployment. No push to main: current CI deploys main automatically.
+Deployment authorized by Jorge on 2026-12-09. Main CI deploys to the new VPS after validation.
 
 ## Verified infrastructure, 2026-12-09
 
-- Host 69.48.202.231 runs Brunova web, Portal Backend and Presence Engine in Docker.
+- Host 74.208.190.155 runs Brunova web, Portal Backend and Presence Engine in Docker.
 - Existing Redis is `sightbridge-agent-redis-1`, Redis 7, private on `sightbridge-agent_default`. AOF is enabled, last write status OK, persistent volume `sightbridge-agent_redis_data`; eviction policy `noeviction`. Current Sightbridge data is in database 0.
 - Reuse this Redis on database 15 and fixed prefix `brunova:presence:editorial:v1`. A separate internal network connects only web and Redis, not the Sightbridge database or other services. No port is published. Database/prefix separation is application-level isolation, not a separate security boundary inside Redis.
 - `scripts/prepare-presence-memory.sh --check` is read-only. `--apply` creates the dedicated internal network and adds a private alias to the existing Redis container. It never recreates Redis, removes its volume, changes persistence, flushes keys or changes existing app configuration. This preparation is wired into the deployment script, which has NOT been executed for this change.
