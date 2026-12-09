@@ -373,6 +373,8 @@ export function PresencePageView({
     new Map<string, { id: string; payload: Record<string, unknown> }>(),
   )
   const [busy, setBusy] = useState(false)
+  const [manualFeedback, setManualFeedback] = useState<"sent" | "error" | null>(null)
+  const [manualRequestLoading, setManualRequestLoading] = useState(false)
   const refreshPublishing = useCallback(async () => {
     try {
       const response = await fetch(`${endpoint}/publishing`, {
@@ -1577,7 +1579,13 @@ export function PresencePageView({
               dashboard?.manualRequest?.status === "CLAIMED" ||
               dashboard?.latestRuns.some((r) => r.status === "RUNNING")
             }
-            onClick={() => void post("manual_requests", {})}
+            onClick={() => {
+              setManualFeedback(null)
+              setManualRequestLoading(true)
+              void post("manual_requests", {}).then((receipt) =>
+                setManualFeedback(receipt ? "sent" : "error"))
+                .finally(() => setManualRequestLoading(false))
+            }}
           >
             {es ? "Iniciar corrida manual" : "Start manual run"}
           </button>
@@ -1599,6 +1607,21 @@ export function PresencePageView({
                 )[dashboard.manualRequest.status] ||
                 dashboard.manualRequest.status}
           </p>
+        )}
+        {(manualRequestLoading || manualFeedback || dashboard?.manualRequest?.status === "PENDING" || dashboard?.manualRequest?.status === "CLAIMED") && (
+          <div className="engine-manual-feedback"
+            data-state={manualFeedback === "error" ? "error" : manualRequestLoading ? "sending" : "success"}
+            role={manualFeedback === "error" ? "alert" : "status"} aria-live="polite">
+            <span className="engine-manual-feedback__icon" aria-hidden="true">
+              {manualFeedback === "error" ? "!" : manualRequestLoading ? "…" : "✓"}
+            </span>
+            <span>{manualFeedback === "error"
+              ? es ? "No se pudo confirmar la solicitud. Intenta de nuevo." : "Could not confirm the request. Try again."
+              : manualRequestLoading ? es ? "Enviando solicitud a la Mac…" : "Sending request to the Mac…"
+              : dashboard?.manualRequest?.status === "CLAIMED"
+                ? es ? "La Mac recibió la solicitud. Esperando el inicio del Engine." : "The Mac received the request. Waiting for the Engine to start."
+                : es ? "Solicitud enviada. Esperando a que la Mac la reciba." : "Request sent. Waiting for the Mac to receive it."}</span>
+          </div>
         )}
       </EngineHeaderControl>
 
