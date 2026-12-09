@@ -440,6 +440,25 @@ it("shows the actual local close time, elapsed duration and binding capacity lim
       current: true,
       recurrence_authorized: true,
     },
+    candidateOutbound: {
+      cycles: [{
+        cycle_id: "real-cycle",
+        contacted_unique_prospects: 6,
+        contacted_status: "OBSERVED",
+        conversations: 0,
+        conversations_status: "OBSERVED",
+        positive_responses: null,
+        positive_responses_status: "UNKNOWN",
+        actionable_bottleneck: "NO_ATTRIBUTED_CONVERSATIONS",
+      }],
+      recent7Days: {
+        contacted_prospects: 6,
+        accepted_sends: 6,
+        attributed_replies: 0,
+        positive_companies: 0,
+      },
+      boundary: "ATTRIBUTED_ENGINE_LEDGER_ONLY;ACCEPTED_SEND_IS_NOT_INBOX_DELIVERY",
+    },
     archiveEligibility: [],
   } as never)
   render(
@@ -457,4 +476,9 @@ it("shows the actual local close time, elapsed duration and binding capacity lim
   expect(screen.getByText(/4 \/ 4/)).toBeVisible()
   expect(screen.getByText(/6 \/ 12 consultas/)).toBeVisible()
   expect(screen.getByText(/5 \/ 110 minutos efectivos/)).toBeVisible()
+  expect(screen.getByText("Del contacto al interés")).toBeVisible()
+  expect(screen.getByText("Envíos aceptados")).toBeVisible()
+  expect(screen.getByText("Respuestas atribuidas")).toBeVisible()
+  expect(screen.queryByText("Emails enviados")).not.toBeInTheDocument()
+  expect(screen.getByText(/cero respuestas atribuidas no descarta respuestas aún sin vincular/i)).toBeVisible()
 })
