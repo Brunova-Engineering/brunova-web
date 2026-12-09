@@ -379,6 +379,11 @@ export function PresencePageView({
   const [manualFeedback, setManualFeedback] = useState<"sent" | "cancelled" | "stopping" | "stopped" | "error" | "cancel-error" | null>(null)
   const [manualRequestLoading, setManualRequestLoading] = useState(false)
   const [manualCancelLoading, setManualCancelLoading] = useState(false)
+  useEffect(() => {
+    if (!manualFeedback || manualRequestLoading || manualCancelLoading) return
+    const timeout = window.setTimeout(() => setManualFeedback(null), 5_000)
+    return () => window.clearTimeout(timeout)
+  }, [manualFeedback, manualRequestLoading, manualCancelLoading])
   const refreshPublishing = useCallback(async () => {
     try {
       const response = await fetch(`${endpoint}/publishing`, {
@@ -1674,7 +1679,7 @@ export function PresencePageView({
                 dashboard.manualRequest.status}
           </p>
         )}
-        {(manualRequestLoading || manualCancelLoading || visibleManualFeedback || manualRequestPending || manualCancellationConfirmed || manualRun?.control_intent === "CANCELLED") && (
+        {(manualRequestLoading || manualCancelLoading || visibleManualFeedback) && (
           <div className="engine-manual-feedback"
             data-state={manualFeedbackError ? "error" : manualFeedbackSending ? "sending" : "success"}
             role={manualFeedbackError ? "alert" : "status"} aria-live="polite">
