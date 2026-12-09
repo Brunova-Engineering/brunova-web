@@ -43,8 +43,8 @@ jobs:
           install -d -m 700 ~/.ssh
           printf '%s\n' "$DEPLOY_KEY" > ~/.ssh/brunova_deploy
           chmod 600 ~/.ssh/brunova_deploy
-          printf '%s\n' '69.48.202.231 ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIKvpBAIf4YoOydrbUGaE3NP+N/ObkmlnUdpQfdnsFZuh' > ~/.ssh/known_hosts
-          ssh -i ~/.ssh/brunova_deploy -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes root@69.48.202.231 "bash -s -- '$REVISION'" <<'REMOTE'
+          printf '%s\n' '74.208.190.155 ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIDE6Rkc0GnuWhZ49bjDjaFZq9llFW52hmeDPhIC+9kcC' > ~/.ssh/known_hosts
+          ssh -i ~/.ssh/brunova_deploy -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes root@74.208.190.155 "bash -s -- '$REVISION'" <<'REMOTE'
           set -euo pipefail
           revision="$1"
           repo=/root/brunova/brunova-web
