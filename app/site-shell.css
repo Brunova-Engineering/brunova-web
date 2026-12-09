@@ -941,7 +941,7 @@ body:has(.workspace-header) .site-utilities--shell {
 }
 .workspace-header__context {
   display: flex;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
   align-items: center;
   gap: 10px;
   min-width: 0;
@@ -951,7 +951,15 @@ body:has(.workspace-header) .site-utilities--shell {
   color: var(--color-foreground);
   text-decoration: none;
   font-weight: 600;
-  padding-block: 10px;
+  line-height: 1;
+}
+.workspace-header__path {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  flex: none;
+  white-space: nowrap;
+  line-height: 1;
 }
 .workspace-header__context a:hover {
   text-decoration: underline;
@@ -969,8 +977,34 @@ body:has(.workspace-header) .site-utilities--shell {
   color: var(--color-muted-foreground);
 }
 .workspace-header__detail {
-  margin-inline-start: auto;
   font-size: 12px;
+}
+.engine-header-control__panel .workspace-header__schedule button,
+.engine-header-control__panel .workspace-header__schedule > span:first-child {
+  width: 100%;
+  min-height: 44px;
+  margin: 0 0 12px;
+  padding: 10px 14px;
+  border: 1px solid var(--color-border);
+  border-radius: 12px;
+  background: var(--color-surface);
+  color: var(--color-foreground);
+  font: inherit;
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+}
+.engine-header-control__panel .workspace-header__schedule button[aria-pressed="false"] {
+  color: var(--color-muted-foreground);
+}
+.engine-header-control__panel .workspace-header__schedule button:disabled {
+  cursor: wait;
+  opacity: .7;
+}
+.workspace-header__schedule-error {
+  display: block;
+  margin-bottom: 12px;
+  color: var(--color-danger);
 }
 .site-utilities--header {
   position: relative;

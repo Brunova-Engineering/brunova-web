@@ -324,6 +324,8 @@ export function ExecutiveSystemStatus({
   return (
     <>
       <EngineHeaderControl
+        engine="acquisition"
+        locale={locale}
         label={es ? "Actividad del Engine" : "Engine activity"}
         active={active}
         status={

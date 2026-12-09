@@ -1532,6 +1532,8 @@ export function PresencePageView({
   const content = (
     <main className="presence" id="main-content" lang={locale}>
       <EngineHeaderControl
+        engine="presence"
+        locale={locale}
         label={es ? "Actividad del Engine" : "Engine activity"}
         active={Boolean(
           dashboard?.latestRuns.some((run) => run.status === "RUNNING"),
