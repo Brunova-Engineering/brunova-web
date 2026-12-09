@@ -1965,7 +1965,6 @@ details[open] > summary .disclosure-mark::after {
   padding: 0;
 }
 
-body:has(.portal-page[data-authenticated="true"]) .site-header,
 body:has(.portal-page[data-authenticated="true"]) .site-footer,
 body:has(.portal-page[data-authenticated="true"]) .site-utilities--shell,
 body:has(.portal-page[data-authenticated="true"]) .back-to-top {

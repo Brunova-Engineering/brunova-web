@@ -16,7 +16,7 @@ export function SiteUtilities({
   placement = "shell",
 }: {
   locale: Locale
-  placement?: "shell" | "navigation"
+  placement?: "shell" | "navigation" | "header"
 }) {
   const copy = shellCopy[locale]
   const pathname = usePathname()
@@ -67,7 +67,11 @@ export function SiteUtilities({
     window.localStorage.setItem("brunova-locale", nextLocale)
     setOpenPanel(null)
     if (nextLocale !== locale) {
-      window.location.assign(equivalentLocalePath(pathname, nextLocale))
+      window.location.assign(
+        equivalentLocalePath(pathname, nextLocale) +
+          window.location.search +
+          window.location.hash,
+      )
     }
   }
 

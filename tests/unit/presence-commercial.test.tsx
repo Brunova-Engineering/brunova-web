@@ -59,7 +59,9 @@ it("persists the buyer, offer, weekly limit, selected channels and visual requir
     screen.getByLabelText("Máximo de piezas nuevas cada siete días"),
     { target: { value: 4 } },
   )
-  fireEvent.click(screen.getByRole("button", { name: "Publicar plan" }))
+  fireEvent.click(
+    screen.getByRole("button", { name: "Guardar dirección creativa" }),
+  )
   await waitFor(() => expect(fetcher).toHaveBeenCalledTimes(1))
   expect(JSON.parse(fetcher.mock.calls[0]![1].body)).toMatchObject({
     expectedVersion: 4,

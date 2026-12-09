@@ -331,7 +331,6 @@ body:has(.brunia-ops) {
   background: var(--workspace-bg);
   color: var(--workspace-ink);
 }
-body:has(.brunia-ops) .site-header,
 body:has(.brunia-ops) .site-footer,
 body:has(.brunia-ops) .site-utilities--shell,
 body:has(.brunia-ops) .back-to-top {
