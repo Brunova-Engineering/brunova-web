@@ -2,6 +2,8 @@
 
 import { useEffect, useRef, useSyncExternalStore, type ReactNode } from "react"
 import { createPortal } from "react-dom"
+import { EngineScheduleControl } from "./engine-schedule-control"
+import type { Locale } from "@/lib/i18n"
 
 const slotId = "workspace-engine-controls"
 function subscribe(notify: () => void) {
@@ -21,11 +23,15 @@ export function EngineHeaderControl({
   label,
   status,
   active = false,
+  engine,
+  locale,
   children,
 }: {
   label: string
   status: string
   active?: boolean
+  engine?: "presence" | "acquisition"
+  locale?: Locale
   children: ReactNode
 }) {
   const target = useSyncExternalStore(subscribe, snapshot, serverSnapshot)
@@ -66,6 +72,7 @@ export function EngineHeaderControl({
       </summary>
       <div className="engine-header-control__panel">
         <h2>{label}</h2>
+        {engine && locale && <EngineScheduleControl engine={engine} locale={locale} />}
         {children}
       </div>
     </details>,

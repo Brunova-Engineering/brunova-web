@@ -52,7 +52,7 @@ export function WorkspaceHeader({
           className="workspace-header__context"
           aria-label={es ? "Navegación del portal" : "Portal navigation"}
         >
-          <Link
+          <span className="workspace-header__path"><Link
             href={localizedPath(locale, "/portal")}
             aria-current={context.label === "Portal" ? "page" : undefined}
           >
@@ -68,6 +68,7 @@ export function WorkspaceHeader({
               </span>
             </>
           )}
+          </span>
           <span className="workspace-header__detail">{context.detail}</span>
         </nav>
         <div

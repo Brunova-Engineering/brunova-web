@@ -1,5 +1,32 @@
 import { expect, test } from "@playwright/test"
 
+test("Portal path aligns with the logo for all three product labels", async ({ page }) => {
+  await page.goto("/es/portal")
+  for (const label of ["Presence", "Adquisición", "Brunia"]) {
+    await page.locator(".workspace-header__path").evaluate((path, name) => {
+      let product = path.querySelector(".workspace-header__product")
+      if (!product) {
+        const separator = document.createElement("span")
+        separator.textContent = "/"
+        path.append(separator)
+        product = document.createElement("span")
+        product.className = "workspace-header__product"
+        path.append(product)
+      }
+      product.textContent = name
+    }, label)
+    await expect(page.locator(".workspace-header__product")).toHaveText(label)
+    const logo = await page.locator(".workspace-header .brunova-logo").boundingBox()
+    const route = await page.locator(".workspace-header__path").boundingBox()
+    expect(logo).not.toBeNull()
+    expect(route).not.toBeNull()
+    expect(Math.abs((logo!.y + logo!.height / 2) - (route!.y + route!.height / 2))).toBeLessThan(4)
+  }
+})
+
+// The page's server session stays unauthenticated. These markers reproduce the
+// authenticated workspace CSS boundary without manufacturing an identity.
+
 // The page's server session stays unauthenticated. These markers reproduce the
 // authenticated workspace CSS boundary without manufacturing an identity.
 test("all portal products keep Brunova navigation and preferences visible", async ({
