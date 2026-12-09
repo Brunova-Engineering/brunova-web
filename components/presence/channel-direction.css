@@ -2288,3 +2288,19 @@
     bottom: calc(max(18px, env(safe-area-inset-bottom)) + 74px);
   }
 }
+
+/* Keep channel names and their purpose readable in the mobile channel rail. */
+@media (max-width: 760px) {
+  .presence .direction .direction__channels button {
+    flex: 0 0 240px;
+    min-width: 240px;
+    padding: 15px;
+  }
+  .presence .direction .direction__channels button[aria-pressed="true"] {
+    padding: 14px;
+  }
+  .presence .direction .direction__channels button > span:last-child {
+    min-width: 0;
+    white-space: normal;
+  }
+}
