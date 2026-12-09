@@ -171,6 +171,8 @@ type Run = {
   ended_at: string | null
   status: string
   summary: string | null
+  control_version: number
+  control_intent: string
 }
 type ManualRequest = {
   id: string
@@ -373,8 +375,9 @@ export function PresencePageView({
     new Map<string, { id: string; payload: Record<string, unknown> }>(),
   )
   const [busy, setBusy] = useState(false)
-  const [manualFeedback, setManualFeedback] = useState<"sent" | "error" | null>(null)
+  const [manualFeedback, setManualFeedback] = useState<"sent" | "cancelled" | "stopping" | "error" | "cancel-error" | null>(null)
   const [manualRequestLoading, setManualRequestLoading] = useState(false)
+  const [manualCancelLoading, setManualCancelLoading] = useState(false)
   const refreshPublishing = useCallback(async () => {
     try {
       const response = await fetch(`${endpoint}/publishing`, {
@@ -1385,6 +1388,23 @@ export function PresencePageView({
   const manualRun = dashboard?.latestRuns.find(
     (r) => r.id === dashboard.manualRequest?.run_id,
   )
+  const manualRequestPending = dashboard?.manualRequest?.status === "PENDING" || dashboard?.manualRequest?.status === "CLAIMED"
+  const manualRunCancellable = dashboard?.manualRequest?.status === "STARTED" && manualRun?.status === "RUNNING" && manualRun.control_intent !== "CANCELLED"
+  async function cancelManual() {
+    const request = dashboard?.manualRequest
+    if (!request || manualCancelLoading || (!manualRequestPending && !manualRunCancellable)) return
+    setManualCancelLoading(true)
+    setManualFeedback(null)
+    const receipt = manualRequestPending
+      ? await post(`manual_requests/${request.id}/cancel`, {})
+      : await post(`runs/${manualRun!.id}/control`, { action: "CANCEL", expectedVersion: manualRun!.control_version })
+    if (receipt) setManualFeedback(manualRequestPending ? "cancelled" : "stopping")
+    else {
+      setManualFeedback("cancel-error")
+      await load()
+    }
+    setManualCancelLoading(false)
+  }
   const latestMetricByDraft = [...metrics]
     .sort((a, b) => Date.parse(b.observed_at) - Date.parse(a.observed_at))
     .filter(
@@ -1571,7 +1591,7 @@ export function PresencePageView({
             ? "Hora local de la Mac. Una solicitud manual entra en la misma ventana máxima de dos horas."
             : "Mac local time. A manual request uses the same two-hour maximum."}
         </p>
-        {canManage && (
+        {canManage && !manualRequestPending && !manualRunCancellable && (
           <button
             disabled={
               busy ||
@@ -1590,6 +1610,16 @@ export function PresencePageView({
             {es ? "Iniciar corrida manual" : "Start manual run"}
           </button>
         )}
+        {canManage && (manualRequestPending || manualRunCancellable) && (
+          <button className="engine-manual-cancel" type="button" disabled={manualCancelLoading || busy}
+            onClick={() => void cancelManual()}>
+            {manualCancelLoading
+              ? es ? "Cancelando…" : "Cancelling…"
+              : manualRequestPending
+                ? es ? "Cancelar solicitud" : "Cancel request"
+                : es ? "Cancelar corrida" : "Cancel run"}
+          </button>
+        )}
         {dashboard?.manualRequest && (
           <p role="status" className="presence__muted">
             {es ? "Última solicitud a la Mac" : "Last request to Mac"}:{" "}
@@ -1602,22 +1632,32 @@ export function PresencePageView({
                     PENDING: es ? "pendiente de recepción" : "waiting for Mac",
                     CLAIMED: es ? "recibida" : "received",
                     STARTED: es ? "inicio registrado" : "start recorded",
+                    CANCELLED: es ? "cancelada" : "cancelled",
                     EXPIRED: es ? "caducada" : "expired",
                   } as Record<string, string>
                 )[dashboard.manualRequest.status] ||
                 dashboard.manualRequest.status}
           </p>
         )}
-        {(manualRequestLoading || manualFeedback || dashboard?.manualRequest?.status === "PENDING" || dashboard?.manualRequest?.status === "CLAIMED") && (
+        {(manualRequestLoading || manualCancelLoading || manualFeedback || manualRequestPending || manualRun?.control_intent === "CANCELLED") && (
           <div className="engine-manual-feedback"
-            data-state={manualFeedback === "error" || dashboard?.manualRequest?.status === "EXPIRED" ? "error" : manualRequestLoading ? "sending" : "success"}
-            role={manualFeedback === "error" || dashboard?.manualRequest?.status === "EXPIRED" ? "alert" : "status"} aria-live="polite">
+            data-state={manualFeedback === "error" || manualFeedback === "cancel-error" || dashboard?.manualRequest?.status === "EXPIRED" ? "error" : manualRequestLoading || manualCancelLoading || manualFeedback === "stopping" ? "sending" : "success"}
+            role={manualFeedback === "error" || manualFeedback === "cancel-error" || dashboard?.manualRequest?.status === "EXPIRED" ? "alert" : "status"} aria-live="polite">
             <span className="engine-manual-feedback__icon" aria-hidden="true">
-              {manualFeedback === "error" || dashboard?.manualRequest?.status === "EXPIRED" ? "!" : manualRequestLoading ? "…" : "✓"}
+              {manualFeedback === "error" || manualFeedback === "cancel-error" || dashboard?.manualRequest?.status === "EXPIRED" ? "!" : manualRequestLoading || manualCancelLoading || manualFeedback === "stopping" ? "…" : "✓"}
             </span>
-            <span>{manualFeedback === "error"
+            <span>{manualFeedback === "cancel-error"
+              ? es ? "No se pudo confirmar la cancelación. Actualizamos el estado; intenta de nuevo si sigue disponible." : "Could not confirm cancellation. Status was refreshed; retry if the action is still available."
+              : manualFeedback === "error"
               ? es ? "No se pudo confirmar la solicitud. Intenta de nuevo." : "Could not confirm the request. Try again."
+              : manualCancelLoading ? es ? "Enviando cancelación…" : "Sending cancellation…"
               : manualRequestLoading ? es ? "Enviando solicitud a la Mac…" : "Sending request to the Mac…"
+              : manualFeedback === "cancelled" || dashboard?.manualRequest?.status === "CANCELLED"
+                ? es ? "Solicitud cancelada; la Mac ya no la iniciará." : "Request cancelled; the Mac will not start it."
+              : manualRun?.status === "CANCELLED"
+                ? es ? "La Mac confirmó que la corrida se detuvo." : "The Mac confirmed that the run stopped."
+              : manualRun?.control_intent === "CANCELLED" || manualFeedback === "stopping"
+                ? es ? "Detención solicitada. La Mac terminará la tarea en curso." : "Stop requested. The Mac will finish its current task."
               : dashboard?.manualRequest?.status === "EXPIRED"
                 ? es ? "La solicitud caducó antes de iniciar." : "The request expired before starting."
               : dashboard?.manualRequest?.status === "STARTED" || dashboard?.latestRuns.some((r) => r.status === "RUNNING")
