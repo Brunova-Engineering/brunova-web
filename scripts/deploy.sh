@@ -34,6 +34,9 @@ export VCS_REF="$deployment_revision"
 export IMAGE_TAG="${IMAGE_TAG:-$deployment_short_revision}"
 
 docker compose config --quiet
+# This script itself runs only after the owner's explicit deployment instruction.
+# Reuse the verified VPS Redis without exposing its port or replacing its volume.
+./scripts/prepare-presence-memory.sh --apply
 docker compose build
 docker run --rm --env-file .env --entrypoint node "brunova-web:${IMAGE_TAG}" \
   /app/scripts/validate-production-env.mjs

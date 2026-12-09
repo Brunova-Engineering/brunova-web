@@ -1,11 +1,13 @@
 # Dependencies and framework output
 node_modules/
+node_modules
 .next/
 out/
 
 # Environment files (keep the documented template)
 .env
 .env.*
+local-preview-data.json
 !.env.example
 
 # Test and analysis output
@@ -30,3 +32,6 @@ test-results/
 /docs/BRUNOVA_WEBSITE_V1_BUILD_SPECIFICATION.md
 /docs/BRUNOVA_HANDOFF_PRIVATE.md
 /public/sketches/
+
+# Isolated local production verification output
+.next-production-check/

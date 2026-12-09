@@ -19,6 +19,9 @@ services:
       LOCAL_C6_PREVIEW_ENABLED: ${LOCAL_C6_PREVIEW_ENABLED:-false}
     volumes:
       - /var/lib/brunova-presence/media:/app/presence-media:ro
+    networks:
+      - default
+      - presence_memory
     labels:
       org.opencontainers.image.revision: ${VCS_REF:-unknown}
     ports:
@@ -48,3 +51,7 @@ services:
       options:
         max-size: 10m
         max-file: "3"
+networks:
+  presence_memory:
+    external: true
+    name: brunova-presence-memory
