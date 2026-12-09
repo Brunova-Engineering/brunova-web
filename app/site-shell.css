@@ -1136,6 +1136,10 @@ body:has(.workspace-header__engine:not(:empty)) .workspace-header__bar {
 .engine-header-control > summary::-webkit-details-marker {
   display: none;
 }
+.engine-header-control > summary:hover {
+  border-color: var(--color-focus);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-focus) 16%, transparent);
+}
 .engine-header-control > summary:focus-visible {
   outline: 2px solid var(--color-focus);
   outline-offset: 3px;
@@ -1150,6 +1154,16 @@ body:has(.workspace-header__engine:not(:empty)) .workspace-header__bar {
 .engine-header-control__dot.is-active {
   background: #73b69a;
   box-shadow: 0 0 0 4px #73b69a20;
+}
+.engine-header-control__chevron {
+  display: block;
+  width: 12px;
+  height: 12px;
+  flex: none;
+  transition: transform .16s ease;
+}
+.engine-header-control[open] .engine-header-control__chevron {
+  transform: rotate(180deg);
 }
 .engine-header-control__panel {
   position: absolute;
@@ -1197,6 +1211,23 @@ body:has(.workspace-header__engine:not(:empty)) .workspace-header__bar {
   color: var(--color-background);
   font: inherit;
   font-weight: 600;
+  cursor: pointer;
+  transition: transform .16s ease, box-shadow .16s ease, background .16s ease;
+}
+.engine-header-control__panel button:not([role="switch"]):hover:not(:disabled) {
+  transform: translateY(-1px);
+  box-shadow: 0 3px 10px #0003;
+}
+.engine-header-control__panel .workspace-header__schedule button:hover:not(:disabled) {
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--color-focus) 22%, transparent);
+}
+.engine-header-control__panel .engine-manual-cancel {
+  border-color: var(--color-danger);
+  background: transparent;
+  color: var(--color-danger);
+}
+.engine-header-control__panel .engine-manual-cancel:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--color-danger) 12%, transparent);
 }
 .engine-header-control__panel button:disabled {
   opacity: 0.55;
