@@ -415,7 +415,7 @@ export function ExecutiveSystemStatus({
           </div>
         )}
 
-        {(manualStartLoading || manualMessage || manualStartStatus) && (
+        {!active && (manualStartLoading || manualStartStatus || (manualFeedbackError && manualMessage)) && (
           <div className="engine-manual-feedback"
             data-state={manualFeedbackError ? "error" : manualStartLoading ? "sending" : "success"}
             role={manualFeedbackError ? "alert" : "status"} aria-live="polite">
@@ -424,9 +424,10 @@ export function ExecutiveSystemStatus({
             </span>
             <span>{manualStartLoading
               ? es ? "Enviando solicitud a la Mac…" : "Sending request to the Mac…"
-              : manualMessage || (manualStartStatus === "CLAIMED"
+              : manualFeedbackError ? manualMessage
+              : manualStartStatus === "CLAIMED"
                 ? es ? "La Mac recibió la solicitud. Esperando el inicio del Engine." : "The Mac received the request. Waiting for the Engine to start."
-                : es ? "Solicitud enviada. Esperando a que la Mac la reciba." : "Request sent. Waiting for the Mac to receive it.")}</span>
+                : manualMessage || (es ? "Solicitud enviada. Esperando a que la Mac la reciba." : "Request sent. Waiting for the Mac to receive it.")}</span>
           </div>
         )}
         {error && (

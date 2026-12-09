@@ -1610,14 +1610,18 @@ export function PresencePageView({
         )}
         {(manualRequestLoading || manualFeedback || dashboard?.manualRequest?.status === "PENDING" || dashboard?.manualRequest?.status === "CLAIMED") && (
           <div className="engine-manual-feedback"
-            data-state={manualFeedback === "error" ? "error" : manualRequestLoading ? "sending" : "success"}
-            role={manualFeedback === "error" ? "alert" : "status"} aria-live="polite">
+            data-state={manualFeedback === "error" || dashboard?.manualRequest?.status === "EXPIRED" ? "error" : manualRequestLoading ? "sending" : "success"}
+            role={manualFeedback === "error" || dashboard?.manualRequest?.status === "EXPIRED" ? "alert" : "status"} aria-live="polite">
             <span className="engine-manual-feedback__icon" aria-hidden="true">
-              {manualFeedback === "error" ? "!" : manualRequestLoading ? "…" : "✓"}
+              {manualFeedback === "error" || dashboard?.manualRequest?.status === "EXPIRED" ? "!" : manualRequestLoading ? "…" : "✓"}
             </span>
             <span>{manualFeedback === "error"
               ? es ? "No se pudo confirmar la solicitud. Intenta de nuevo." : "Could not confirm the request. Try again."
               : manualRequestLoading ? es ? "Enviando solicitud a la Mac…" : "Sending request to the Mac…"
+              : dashboard?.manualRequest?.status === "EXPIRED"
+                ? es ? "La solicitud caducó antes de iniciar." : "The request expired before starting."
+              : dashboard?.manualRequest?.status === "STARTED" || dashboard?.latestRuns.some((r) => r.status === "RUNNING")
+                ? es ? "El Engine registró el inicio de la corrida." : "The Engine recorded the start of the run."
               : dashboard?.manualRequest?.status === "CLAIMED"
                 ? es ? "La Mac recibió la solicitud. Esperando el inicio del Engine." : "The Mac received the request. Waiting for the Engine to start."
                 : es ? "Solicitud enviada. Esperando a que la Mac la reciba." : "Request sent. Waiting for the Mac to receive it."}</span>
