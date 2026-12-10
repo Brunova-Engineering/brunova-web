@@ -1,0 +1,10 @@
+$kind: http-request
+name: Find saved Instagram reference
+order: 6000
+method: GET
+url: "{{baseUrl}}/api/presence-assistant/memory?section=Rumbo&channel=Instagram"
+scripts:
+  - type: afterResponse
+    language: text/javascript
+    code: |-
+      pm.test('saved reel is retained',()=>{pm.response.to.have.status(200); const r=pm.response.json().memory.references.find(x=>x.url.includes('/Dgk_TxyuXDT/')); pm.expect(r).to.be.an('object'); pm.collectionVariables.set('instagramReferenceId',r.id);});

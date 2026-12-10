@@ -14,6 +14,7 @@ import {
   type EditorialSuggestion,
 } from "@/lib/presence-editorial"
 import "./channel-direction.css"
+import { ChannelReferences } from "./channel-references"
 import { useEditorialMemory } from "./use-editorial-memory"
 import { DirectionFieldInput } from "./direction-field-input"
 import {
@@ -31,24 +32,32 @@ const channels = [
     name: "LinkedIn",
     symbol: "in",
     purpose: "Oportunidades comerciales",
+    description:
+      "Convertir problemas de operación en conversaciones de negocio, mostrando cómo Brunova los resuelve.",
   },
   {
     id: "INSTAGRAM",
     name: "Instagram",
     symbol: "◎",
     purpose: "Visibilidad de marca",
+    description:
+      "Mostrar lo que Brunova resuelve con comparativas, demostraciones y resultados fáciles de entender.",
   },
   {
     id: "TIKTOK",
     name: "TikTok",
     symbol: "♪",
     purpose: "Descubrimiento de marca",
+    description:
+      "Despertar interés con demostraciones breves: un problema reconocible y una solución concreta.",
   },
   {
     id: "FACEBOOK",
     name: "Facebook",
     symbol: "f",
     purpose: "Confianza y conversación",
+    description:
+      "Generar confianza con ejemplos cercanos y abrir conversaciones con negocios que necesitan mejorar su operación.",
   },
 ]
 const questions: Record<DirectionField, string> = {
@@ -88,8 +97,10 @@ export function ChannelDirection({
   drafts,
   onReview,
   onResearch,
+  actor,
 }: {
   plan: WorkPlan
+  actor?: string
   drafts: Piece[]
   onReview: (
     channel: string,
@@ -430,15 +441,13 @@ export function ChannelDirection({
             trabajamos contigo.
           </p>
         </div>
-        <div className="direction__heading-actions">
-          <span className="direction__label">
-            {shared.status === "shared"
-              ? "Memoria compartida"
-              : shared.status === "connecting"
-                ? "Conectando memoria…"
-                : "Sin conexión a la memoria"}
-          </span>
-        </div>
+        {shared.status !== "shared" && (
+          <p role="status" className="direction__connection">
+            {shared.status === "connecting"
+              ? "Cargando tus cambios…"
+              : "No pudimos conectar. Tus cambios sin guardar se conservan en este navegador."}
+          </p>
+        )}
       </header>
       <div
         className="direction__channels"
@@ -486,12 +495,107 @@ export function ChannelDirection({
         <div className="direction__strategy">
           <div className="direction__channel-heading">
             <h3>{selected.name}</h3>
-            <span>Base editable</span>
           </div>
-          <p className="direction__context">
-            Una propuesta para Brunova, pensada para esta red. Cambia lo que no
-            encaje; Brío usará tus decisiones como contexto.
-          </p>
+          <p className="direction__context">{selected.description}</p>
+          <aside
+            className="direction__priorities direction__overview direction__pulse"
+            aria-label={`Panorama de ${selected.name}`}
+          >
+            <div className="direction__pulse-heading">
+              <span className="presence__eyebrow">TU CANAL, DE UN VISTAZO</span>{" "}
+              <div className="direction__overview-priority">
+                <span>Prioridad</span>
+                <strong>{fields.priority || "Por definir"}</strong>
+              </div>
+            </div>
+            <h4>
+              {pending > 0
+                ? "Hay contenido listo para revisar"
+                : corrections > 0
+                  ? "Hay propuestas en corrección"
+                  : published > 0
+                    ? "Ya hay contenido publicado"
+                    : "Preparado para empezar"}
+            </h4>
+            <p className="direction__overview-intro">
+              {pending > 0
+                ? `Revisa ${pending === 1 ? "la propuesta pendiente" : "las " + pending + " propuestas pendientes"} de ${selected.name}: puedes aprobar o pedir cambios antes de publicar.`
+                : corrections > 0
+                  ? "Consulta los cambios solicitados antes de volver a aprobar el contenido."
+                  : published > 0
+                    ? "Consulta lo que salió desde Presence y úsalo para orientar las siguientes piezas."
+                    : `Aún no hay propuestas de ${selected.name} por revisar. Empieza reuniendo referencias e ideas para este canal.`}
+            </p>
+            <ul className="direction__publication-links">
+              {(
+                [
+                  {
+                    count: pending,
+                    status: "IN_REVIEW",
+                    label:
+                      pending === 1
+                        ? "publicación por revisar"
+                        : "publicaciones por revisar",
+                    hint: "Revisa el texto y el visual para aprobar o pedir cambios.",
+                  },
+                  {
+                    count: corrections,
+                    status: "CHANGES_REQUESTED",
+                    label:
+                      corrections === 1
+                        ? "publicación con cambios pedidos"
+                        : "publicaciones con cambios pedidos",
+                    hint: "Se pidieron cambios antes de poder aprobar.",
+                  },
+                  {
+                    count: published,
+                    status: "PUBLISHED",
+                    label:
+                      published === 1
+                        ? "publicación desde Presence"
+                        : "publicadas desde Presence",
+                    hint: "Abre las publicaciones registradas para este canal.",
+                  },
+                ] as const
+              )
+                .filter((item) => item.count > 0)
+                .map((item) => (
+                  <li key={item.status}>
+                    <button
+                      type="button"
+                      className="direction__publication-link"
+                      aria-label={`${item.count} ${item.label} en ${selected.name}`}
+                      onClick={() => onReview(channel, item.status)}
+                    >
+                      <span
+                        className="direction__publication-count"
+                        aria-hidden="true"
+                      >
+                        {item.count}
+                      </span>
+                      <span className="direction__publication-copy">
+                        <strong>{item.label}</strong>
+                        <span>{item.hint}</span>
+                      </span>
+                      <span
+                        className="direction__publication-arrow"
+                        aria-hidden="true"
+                      >
+                        →
+                      </span>
+                    </button>
+                  </li>
+                ))}
+            </ul>
+            <details className="direction__data-source">
+              <summary>Qué estamos contando</summary>
+              <p>
+                Sólo las propuestas de {selected.name} registradas en Presence.
+                No son estadísticas de alcance ni un conteo de todo lo publicado
+                en la red.
+              </p>
+            </details>
+          </aside>
           <dl className="direction__cards">
             {fieldKeys
               .filter(
@@ -684,96 +788,17 @@ export function ChannelDirection({
           </p>
         </div>
         <div className="direction__sidebar">
-          <aside
-            className="direction__priorities direction__overview"
-            aria-label={`Panorama de ${selected.name}`}
-          >
-            <span className="presence__eyebrow">
-              ESTADO DE TUS PUBLICACIONES
-            </span>
-            <h3>{selected.name}</h3>
-            <div className="direction__overview-priority">
-              <span>Prioridad</span>
-              <strong>{fields.priority || "Por definir"}</strong>
-            </div>
-            <p className="direction__overview-intro">
-              Piezas de {selected.name} que están registradas en Presence.
-            </p>
-            <ul className="direction__publication-links">
-              {(
-                [
-                  {
-                    count: pending,
-                    status: "IN_REVIEW",
-                    label:
-                      pending === 1
-                        ? "publicación por revisar"
-                        : "publicaciones por revisar",
-                    hint: "Revisa el texto y el visual para aprobar o pedir cambios.",
-                  },
-                  {
-                    count: corrections,
-                    status: "CHANGES_REQUESTED",
-                    label:
-                      corrections === 1
-                        ? "publicación con cambios pedidos"
-                        : "publicaciones con cambios pedidos",
-                    hint: "Se pidieron cambios antes de poder aprobar.",
-                  },
-                  {
-                    count: published,
-                    status: "PUBLISHED",
-                    label:
-                      published === 1
-                        ? "publicación desde Presence"
-                        : "publicadas desde Presence",
-                    hint: "Abre las publicaciones registradas para este canal.",
-                  },
-                ] as const
-              )
-                .filter((item) => item.count > 0)
-                .map((item) => (
-                  <li key={item.status}>
-                    <button
-                      type="button"
-                      className="direction__publication-link"
-                      aria-label={`${item.count} ${item.label} en ${selected.name}`}
-                      onClick={() => onReview(channel, item.status)}
-                    >
-                      <span
-                        className="direction__publication-count"
-                        aria-hidden="true"
-                      >
-                        {item.count}
-                      </span>
-                      <span className="direction__publication-copy">
-                        <strong>{item.label}</strong>
-                        <span>{item.hint}</span>
-                      </span>
-                      <span
-                        className="direction__publication-arrow"
-                        aria-hidden="true"
-                      >
-                        →
-                      </span>
-                    </button>
-                  </li>
-                ))}
-            </ul>
-            {pending + corrections + published === 0 && (
-              <p className="direction__empty-status">
-                Cuando haya piezas por revisar, con cambios o publicadas, las
-                verás aquí.
-              </p>
-            )}
-            <details className="direction__data-source">
-              <summary>Qué estamos contando</summary>
-              <p>
-                Sólo las propuestas de {selected.name} registradas en Presence.
-                No son estadísticas de alcance ni un conteo de todo lo publicado
-                en la red.
-              </p>
-            </details>
+          <ChannelReferences
+            key={channel}
+            channel={selected.name}
+            viewer={actor}
+            memory={shared.memory}
+            status={shared.status}
+            save={shared.save}
+          />
+
+          <aside className="direction__priorities direction__research-next">
+            {" "}
             <div className="direction__next-stage">
               <span className="presence__eyebrow">SIGUIENTE ETAPA</span>
               <h4>Investigar antes de crear.</h4>

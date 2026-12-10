@@ -1,0 +1,17 @@
+$kind: http-request
+name: Reject stale edit
+order: 3000
+method: POST
+url: "{{baseUrl}}/api/presence-assistant/memory"
+headers:
+  Content-Type: application/json
+  Origin: "{{baseUrl}}"
+body:
+  type: json
+  content: >-
+    {"commandId": "{{commandId}}", "section": "Rumbo", "channel": "LinkedIn", "operation": "reference-upsert", "reference": {"id": "{{referenceId}}", "url": "https://www.linkedin.com/in/presence-feature-test-{{referenceId}}/", "note": "Temporary local API verification", "aspects": ["Gancho"]}, "expectedUpdatedAt": null}
+scripts:
+  - type: afterResponse
+    language: text/javascript
+    code: |-
+      pm.test('stale insertion rejected',()=>pm.response.to.have.status(409));

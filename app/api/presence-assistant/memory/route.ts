@@ -63,8 +63,15 @@ export async function POST(request: Request) {
   } catch (error) {
     const message = error instanceof Error ? error.message : ""
     if (message === "MEMORY_CONFLICT") return fail("MEMORY_CONFLICT", 409)
-    if (message === "INVALID_INPUT" || message === "MEMORY_TURN_NOT_FOUND")
-      return fail("INVALID_INPUT", 400)
+    if (
+      message === "INVALID_INPUT" ||
+      message === "MEMORY_TURN_NOT_FOUND" ||
+      message.startsWith("REFERENCE_")
+    )
+      return fail(
+        message.startsWith("REFERENCE_") ? message : "INVALID_INPUT",
+        400,
+      )
     return fail("MEMORY_UNAVAILABLE", 503)
   }
 }

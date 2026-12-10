@@ -13,6 +13,7 @@ import { EngineHeaderControl } from "@/components/layout/engine-header-control"
 import { SocialPostPreview, parsePostPresentation } from "./post-preview"
 import { ChannelDirection } from "./channel-direction"
 import { PublicationStage } from "./publication-stage"
+import { stageContext } from "./stage-context"
 import {
   FloatingEditorial,
   EditorialWidgetProvider,
@@ -313,6 +314,10 @@ export function PresencePageView({
     | "ads"
     | "results"
   >("direction")
+  useEffect(() => {
+    // Each phase is a new task: never inherit the deep scroll position of the previous one.
+    window.scrollTo({ top: 0, behavior: "instant" })
+  }, [tab])
   const [draftStatus, setDraftStatus] = useState("IN_REVIEW")
   const [approvalNotice, setApprovalNotice] = useState<
     "piece" | "copy" | "scheduled" | null
@@ -1855,7 +1860,7 @@ export function PresencePageView({
                     {index + 1}
                   </b>
                   <span className="phase-name">{label}</span>
-                  {count !== null && (
+                  {count !== null && (count === undefined || count > 0) && (
                     <small className="phase-count">{count ?? "—"}</small>
                   )}
                 </button>
@@ -1877,23 +1882,9 @@ export function PresencePageView({
             <section className="presence__hero">
               <div>
                 <p className="presence__eyebrow">PRESENCE ENGINE</p>
-                <h1>
-                  {tab === "direction"
-                    ? es
-                      ? "Creemos con intención."
-                      : "Create with intention."
-                    : es
-                      ? "Tu próxima buena publicación."
-                      : "Your next great post."}
-                </h1>
-                <p>
-                  {es
-                    ? tab === "direction"
-                      ? "Un público claro. Una oferta útil. Un propósito para cada canal."
-                      : "Mira cómo se verá, decide si conecta con tu público y dale tu toque. Las ideas nacen de lo que hacemos en Brunova."
-                    : "See how it will look, decide if it connects with your audience, and add your touch. Ideas come from our work at Brunova."}
-                </p>
-                {canManage && (
+                <h1>{stageContext[tab]![es ? "es" : "en"][0]}</h1>
+                <p>{stageContext[tab]![es ? "es" : "en"][1]}</p>
+                {canManage && tab === "direction" && (
                   <div className="presence__manual-launch">
                     <button type="button" onClick={() => setTab("ideas")}>
                       {es ? "Agregar mi idea" : "Add my idea"}
@@ -1904,14 +1895,14 @@ export function PresencePageView({
                   </div>
                 )}
               </div>
-              <div className="presence__hero-stat">
-                <strong>{dashboard?.activeAwaitingReview ?? "—"}</strong>
-                <span>
-                  {es
-                    ? "piezas para darles tu visto bueno"
-                    : "pieces ready for your eye"}
-                </span>
-              </div>
+              {tab === "overview" && !!dashboard?.activeAwaitingReview && (
+                <div className="presence__hero-stat">
+                  <strong>{dashboard.activeAwaitingReview}</strong>
+                  <span>
+                    {es ? "publicaciones por revisar" : "posts to review"}
+                  </span>
+                </div>
+              )}
             </section>
           </div>
           {["results", "community", "ads"].includes(tab) && (
@@ -2141,6 +2132,7 @@ export function PresencePageView({
           {(tab === "publishing" || tab === "verification") && !loading && (
             <PublicationStage
               verification={tab === "verification"}
+              activePlatforms={dashboard?.activePlatforms}
               drafts={drafts}
               onReview={() => setTab("overview")}
             />
@@ -2236,6 +2228,7 @@ export function PresencePageView({
           {tab === "direction" &&
             (dashboard ? (
               <ChannelDirection
+                actor={session.actor.email}
                 plan={dashboard.workPlan}
                 drafts={drafts}
                 onReview={(channel, status) => {

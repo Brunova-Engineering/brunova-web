@@ -20,7 +20,7 @@ export function createContentSecurityPolicy({
     "font-src 'self'",
     "form-action 'self'",
     "frame-ancestors 'none'",
-    "frame-src https://drive.google.com",
+    "frame-src https://drive.google.com https://www.instagram.com https://www.linkedin.com https://www.tiktok.com https://www.facebook.com",
     "img-src 'self' data: blob: https:",
     "manifest-src 'self'",
     "media-src 'self' https:",

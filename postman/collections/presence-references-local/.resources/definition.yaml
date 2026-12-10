@@ -1,0 +1,11 @@
+$kind: collection
+name: Presence channel references local
+variables:
+  baseUrl: http://localhost:3000
+scripts:
+  - type: http:beforeRequest
+    language: text/javascript
+    code: |-
+      if (!/^http:\/\/(localhost|127\.0\.0\.1):3000$/.test(pm.variables.get('baseUrl'))) throw new Error('LOCAL_TARGET_REQUIRED');
+      if (!pm.collectionVariables.get('referenceId')) pm.collectionVariables.set('referenceId', pm.variables.replaceIn('{{$guid}}'));
+      pm.variables.set('commandId', pm.variables.replaceIn('{{$guid}}'));
