@@ -10,7 +10,7 @@ const fixture = {
     timeZone: "America/Mexico_City",
   },
   activity: {
-    phase: "IDLE",
+    phase: "WAITING_APPROVAL",
     active: 0,
     tasks: [],
     queued: 0,
@@ -113,6 +113,14 @@ for (const viewport of [
       ).toBeLessThanOrEqual(viewport.width + 1)
     }
     const header = page.locator(".engine-header-control")
+    const pathBox = await page
+      .locator(".workspace-header__context")
+      .boundingBox()
+    const statusBox = await header.boundingBox()
+    expect(pathBox).not.toBeNull()
+    expect(statusBox).not.toBeNull()
+    if (pathBox && statusBox && Math.abs(pathBox.y - statusBox.y) < 35)
+      expect(pathBox.x + pathBox.width).toBeLessThanOrEqual(statusBox.x + 1)
     await header.locator("summary").click()
     await expect(
       header.getByRole("button", {

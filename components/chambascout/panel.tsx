@@ -403,7 +403,15 @@ export function ChambaScoutPanel({ session }: { session: PortalSession }) {
     >
       <EngineHeaderControl
         label="Actividad de ChambaScout"
-        status={activity ? label(activity.phase) : "Comprobando actividad"}
+        status={
+          activity
+            ? ({
+                WAITING_APPROVAL: "Por autorizar",
+                PAUSING: "Pausando",
+                CANCELLING: "Cancelando",
+              }[activity.phase] ?? label(activity.phase))
+            : "Comprobando"
+        }
         active={activity?.phase === "RUNNING"}
       >
         {schedule}
