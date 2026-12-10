@@ -62,6 +62,7 @@ type Snapshot = {
 const endpoint = "/api/chambascout/v1/operations"
 const names: Record<string, string> = {
   IDLE: "En espera",
+  EXTERNAL_BOUNDARY: "Requieren acceso o revisión",
   PREPARING: "Preparando ejecución",
   RUNNING: "Trabajando",
   PAUSING: "Terminando para pausar",
@@ -102,6 +103,17 @@ const names: Record<string, string> = {
   cancel: "Cancelar",
 }
 const label = (s: string) => names[s] ?? "Otra etapa"
+const jobLabel = (status: string) =>
+  (
+    ({
+      DISCOVERED: "Por revisar",
+      CLOSED: "Cerradas por la empresa",
+      EXPIRED: "No vigentes",
+      REJECTED: "Descartadas por encaje",
+      IDENTITY_CONFLICT: "Identidad por verificar",
+      APPLIED: "Enviadas",
+    }) as Record<string, string>
+  )[status] ?? label(status)
 const when = (s?: string | null) =>
   s
     ? new Date(s).toLocaleString("es-MX", {
@@ -519,7 +531,7 @@ export function ChambaScoutPanel({ session }: { session: PortalSession }) {
                 <div className="chamba-ops__stage-grid">
                   {data.pipeline.jobs.map((row) => (
                     <div key={row.status}>
-                      <span>{label(row.status)}</span>
+                      <span>{jobLabel(row.status)}</span>
                       <strong>{number(row.count)}</strong>
                     </div>
                   ))}
