@@ -1,0 +1,128 @@
+import { test, expect } from "@playwright/test"
+const fixture = {
+  schemaVersion: 1,
+  generatedAt: "2026-12-10T02:00:00Z",
+  policy: {
+    version: 1,
+    scheduleEnabled: true,
+    hour: 16,
+    minute: 30,
+    timeZone: "America/Mexico_City",
+  },
+  activity: {
+    phase: "IDLE",
+    active: 0,
+    tasks: [],
+    queued: 0,
+    browserConnected: true,
+    paused: false,
+    stopped: false,
+    manual: null,
+    nextRunAt: "2026-12-10T22:30:00Z",
+  },
+  overview: {
+    accounts: 1,
+    jobs: 27332,
+    confirmedApplications: 44,
+    pendingQuestions: 2,
+  },
+  pipeline: {
+    jobs: [
+      { status: "APPLIED", count: 44 },
+      { status: "REJECTED", count: 29 },
+    ],
+    work: [],
+  },
+  usage: {
+    research: [{ status: "COMPLETED", count: 25 }],
+    costUsd: null,
+    accountingAvailable: false,
+  },
+  users: [
+    {
+      id: "fixture",
+      email: "long-synthetic-account@example.invalid",
+      createdAt: "2026-12-01",
+      completedAt: "2026-12-02",
+    },
+  ],
+  runs: [],
+  cycles: [],
+  events: [],
+}
+test.beforeEach(({}, info) => {
+  test.skip(
+    info.config.metadata.chambaMobileFixture !== true,
+    "Uses isolated synthetic session only",
+  )
+})
+for (const viewport of [
+  { width: 320, height: 568 },
+  { width: 390, height: 844 },
+  { width: 844, height: 390 },
+  { width: 1440, height: 1000 },
+]) {
+  test(`control center and header fit ${viewport.width}x${viewport.height}`, async ({
+    page,
+  }) => {
+    await page.setViewportSize(viewport)
+    const mutations: unknown[] = []
+    await page.route("**/api/chambascout/v1/operations", async (route) => {
+      if (route.request().method() === "POST") {
+        const body = route.request().postDataJSON()
+        mutations.push(body)
+        fixture.policy.version++
+        return route.fulfill({ json: { snapshot: fixture } })
+      }
+      return route.fulfill({ json: fixture })
+    })
+    await page.route("**/api/chambascout/v1/events", (route) =>
+      route.fulfill({
+        status: 200,
+        contentType: "text/event-stream",
+        body: ": synthetic\n\n",
+      }),
+    )
+    await page.goto("/es/portal/chambascout")
+    await expect(
+      page.getByRole("heading", { name: "Operación de ChambaScout" }),
+    ).toBeVisible()
+    await expect(page.getByText("27,332", { exact: true })).toBeVisible()
+    for (const tab of [
+      "Corridas y horarios",
+      "Usuarios",
+      "Consumo y trazabilidad",
+      "Panorama general",
+    ]) {
+      await page.getByRole("button", { name: tab, exact: true }).click()
+      expect(
+        await page.evaluate(() => document.documentElement.scrollWidth),
+      ).toBeLessThanOrEqual(viewport.width + 1)
+    }
+    const header = page.locator(".engine-header-control")
+    await header.locator("summary").click()
+    await expect(
+      header.getByRole("button", {
+        name: "Solicitar ejecución manual · 2 horas",
+      }),
+    ).toBeVisible()
+    expect(
+      await header
+        .locator(".engine-header-control__panel")
+        .evaluate((el) => el.getBoundingClientRect().right),
+    ).toBeLessThanOrEqual(viewport.width + 1)
+    await header
+      .getByRole("button", { name: "Solicitar ejecución manual · 2 horas" })
+      .click()
+    await expect.poll(() => mutations.length).toBe(1)
+    await page.keyboard.press("Escape")
+    await expect(header).not.toHaveAttribute("open", "")
+    await page.locator("h1").click()
+    await page.evaluate(() => window.scrollTo(0, 0))
+    await page.waitForFunction(() => window.scrollY === 0)
+    await page.screenshot({
+      path: `/tmp/chambascout-control-${viewport.width}.png`,
+      fullPage: true,
+    })
+  })
+}
