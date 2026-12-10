@@ -1,7 +1,7 @@
 "use client"
 import { useCallback, useEffect, useRef, useState } from "react"
 import Link from "next/link"
-import type { PortalSession } from "@/lib/acquisition-api"
+import { sessionSchema, type PortalSession } from "@/lib/acquisition-api"
 import { EngineHeaderControl } from "@/components/layout/engine-header-control"
 import "@/components/brunia/panel.css"
 import "./panel.css"
@@ -68,6 +68,7 @@ const names: Record<string, string> = {
   PAUSING: "Terminando para pausar",
   PAUSED: "En pausa",
   STOPPED: "Detenido",
+  CANCELLING: "Terminando para cancelar",
   WAITING_APPROVAL: "Esperando aceptación en la HP",
   OFFLINE: "HP desconectada",
   QUEUED: "En cola",
@@ -143,6 +144,8 @@ function Metric({
 export function ChambaScoutPanel({ session }: { session: PortalSession }) {
   const [data, setData] = useState<Snapshot | null>(null),
     [error, setError] = useState(""),
+    [readError, setReadError] = useState(""),
+    [csrf, setCsrf] = useState(""),
     [notice, setNotice] = useState(""),
     [tab, setTab] = useState("overview"),
     [busy, setBusy] = useState<string | null>(null),
@@ -151,6 +154,33 @@ export function ChambaScoutPanel({ session }: { session: PortalSession }) {
   const lock = useRef(false),
     serial = useRef(0)
   const canManage = session.actor.capabilities.includes("MANAGE_CHAMBASCOUT")
+  useEffect(() => {
+    let active = true
+    fetch("/api/acquisition/v1/auth/session", {
+      credentials: "include",
+      cache: "no-store",
+      signal: AbortSignal.timeout(12000),
+    })
+      .then(async (response) => {
+        const parsed = sessionSchema.safeParse(
+          response.ok ? await response.json() : null,
+        )
+        if (!parsed.success || !parsed.data.csrfToken)
+          throw Error(
+            "Tu sesión necesita renovarse. Vuelve al portal para entrar.",
+          )
+        if (active) setCsrf(parsed.data.csrfToken)
+      })
+      .catch((e) => {
+        if (active)
+          setError(
+            e instanceof Error ? e.message : "No pudimos verificar tu sesión.",
+          )
+      })
+    return () => {
+      active = false
+    }
+  }, [])
   const load = useCallback(async () => {
     const seq = ++serial.current
     try {
@@ -169,10 +199,10 @@ export function ChambaScoutPanel({ session }: { session: PortalSession }) {
         throw Error("La respuesta no pudo verificarse.")
       if (seq === serial.current && !lock.current) {
         setData(next)
-        setError("")
+        setReadError("")
       }
     } catch (e) {
-      setError(e instanceof Error ? e.message : "No pudimos actualizar.")
+      setReadError(e instanceof Error ? e.message : "No pudimos actualizar.")
     }
   }, [])
   useEffect(() => {
@@ -199,7 +229,7 @@ export function ChambaScoutPanel({ session }: { session: PortalSession }) {
     }
   }, [load])
   async function command(action: string, extra: Record<string, unknown> = {}) {
-    if (!data || lock.current || !canManage) return
+    if (!data || !csrf || lock.current || !canManage) return
     lock.current = true
     serial.current++
     setBusy(action)
@@ -227,7 +257,7 @@ export function ChambaScoutPanel({ session }: { session: PortalSession }) {
         credentials: "include",
         headers: {
           "content-type": "application/json",
-          "x-csrf-token": session.csrfToken,
+          "x-csrf-token": csrf,
         },
         body: JSON.stringify({
           action,
@@ -295,7 +325,7 @@ export function ChambaScoutPanel({ session }: { session: PortalSession }) {
         role="switch"
         aria-label="Cierre diario"
         aria-checked={policy?.scheduleEnabled ?? false}
-        disabled={!policy || !!busy || !canManage}
+        disabled={!policy || !!busy || !canManage || !csrf}
         onClick={() =>
           void command("schedule", {
             enabled: !policy?.scheduleEnabled,
@@ -341,7 +371,7 @@ export function ChambaScoutPanel({ session }: { session: PortalSession }) {
       )}
       <div className="chamba-ops__actions">
         <button
-          disabled={!data || !!busy || !canManage}
+          disabled={!data || !!busy || !canManage || !csrf}
           onClick={() =>
             void command(
               activity?.paused || activity?.stopped ? "resume" : "pause",
@@ -421,9 +451,9 @@ export function ChambaScoutPanel({ session }: { session: PortalSession }) {
           </button>
         </div>
       </header>
-      {error && (
+      {(error || readError) && (
         <p className="brunia-ops__alert" role="alert">
-          {error}
+          {error || readError}
         </p>
       )}
       {notice && (
@@ -559,7 +589,7 @@ export function ChambaScoutPanel({ session }: { session: PortalSession }) {
                       disabled={!canManage || !!busy}
                     />
                     <button
-                      disabled={!time || !!busy || !canManage}
+                      disabled={!time || !!busy || !canManage || !csrf}
                       onClick={() => {
                         const [hour, minute] = time.split(":").map(Number)
                         void command("schedule", {

@@ -85,7 +85,14 @@ describe("ChambaScout product operations", () => {
     const interval = vi.spyOn(globalThis, "setInterval")
     vi.stubGlobal(
       "fetch",
-      vi.fn(async () => new Response(JSON.stringify(fixture()))),
+      vi.fn(
+        async (url) =>
+          new Response(
+            JSON.stringify(
+              url === "/api/acquisition/v1/auth/session" ? session : fixture(),
+            ),
+          ),
+      ),
     )
     render(<ChambaScoutPanel session={session} />)
     await screen.findByText("100")
@@ -118,7 +125,11 @@ describe("ChambaScout product operations", () => {
             input.action === "schedule" ? input.enabled : false
           return new Response(JSON.stringify({ snapshot: next }))
         }
-        return new Response(JSON.stringify(fixture()))
+        return new Response(
+          JSON.stringify(
+            _url === "/api/acquisition/v1/auth/session" ? session : fixture(),
+          ),
+        )
       }),
     )
     render(<ChambaScoutPanel session={session} />)
@@ -140,7 +151,14 @@ describe("ChambaScout product operations", () => {
   it("keeps management controls disabled for a view-only operator", async () => {
     vi.stubGlobal(
       "fetch",
-      vi.fn(async () => new Response(JSON.stringify(fixture()))),
+      vi.fn(
+        async (url) =>
+          new Response(
+            JSON.stringify(
+              url === "/api/acquisition/v1/auth/session" ? session : fixture(),
+            ),
+          ),
+      ),
     )
     render(
       <ChambaScoutPanel
@@ -155,5 +173,34 @@ describe("ChambaScout product operations", () => {
     expect(
       (screen.getAllByRole("switch")[1] as HTMLButtonElement).disabled,
     ).toBe(true)
+  })
+  it("keeps a rejected command visible after a successful state refresh", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(
+        async (url, init) =>
+          new Response(
+            JSON.stringify(
+              init?.method === "POST"
+                ? { code: "CSRF_FAILED" }
+                : url === "/api/acquisition/v1/auth/session"
+                  ? session
+                  : fixture(),
+            ),
+            { status: init?.method === "POST" ? 403 : 200 },
+          ),
+      ),
+    )
+    render(<ChambaScoutPanel session={session} />)
+    await screen.findByText("100")
+    fireEvent.click(screen.getByRole("button", { name: "Corridas y horarios" }))
+    fireEvent.click(screen.getAllByRole("switch")[1]!)
+    await screen.findByRole("alert")
+    expect(screen.getByRole("alert").textContent).toContain(
+      "No pudimos confirmar",
+    )
+    expect(screen.getByRole("alert").textContent).toContain(
+      "No pudimos confirmar",
+    )
   })
 })

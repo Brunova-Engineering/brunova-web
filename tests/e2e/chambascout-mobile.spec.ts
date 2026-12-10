@@ -83,6 +83,19 @@ for (const viewport of [
         body: ": synthetic\n\n",
       }),
     )
+    await page.route("**/api/acquisition/v1/auth/session", (route) =>
+      route.fulfill({
+        json: {
+          authenticated: true,
+          actor: {
+            email: "synthetic@example.invalid",
+            capabilities: ["VIEW_CHAMBASCOUT", "MANAGE_CHAMBASCOUT"],
+          },
+          csrfToken: "brunia-mobile-fixture-csrf",
+          expiresAt: "2099-01-01T00:00:00Z",
+        },
+      }),
+    )
     await page.goto("/es/portal/chambascout")
     await expect(
       page.getByRole("heading", { name: "Operación de ChambaScout" }),
