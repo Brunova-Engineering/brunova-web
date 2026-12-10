@@ -279,8 +279,8 @@ function publicationFailureMessage(errorCode: string | null, es: boolean) {
       : "Adjust the post text before scheduling it again."
   if (/BROWSER|MAC_/.test(code))
     return es
-      ? "Revisa que la Mac y Chrome de Brunova estén disponibles y la sesión siga abierta."
-      : "Check that the Mac and Brunova Chrome are available and signed in."
+      ? "Revisa que el equipo de trabajo y Chrome de Brunova estén disponibles y la sesión siga abierta."
+      : "Check that the worker computer and Brunova Chrome are available and signed in."
   if (/ACCOUNT|CREDENTIAL|CONNECTION|GRANT|TOKEN|AUTHORIZATION/.test(code))
     return es
       ? "Verifica la conexión y los permisos de publicación de la cuenta."
@@ -767,8 +767,8 @@ export function PresencePageView({
           }
           const scheduleErrors: Record<string, [string, string]> = {
             MAC_PUBLISHER_UNAVAILABLE: [
-              "La Mac de publicación no está disponible. Mantén la Mac encendida y Chrome de Brunova conectado.",
-              "The publishing Mac is unavailable. Keep the Mac awake with Brunova Chrome connected.",
+              "El equipo de publicación no está disponible. Mantén el equipo de trabajo encendido y Chrome de Brunova conectado.",
+              "The publishing computer is unavailable. Keep the worker computer awake with Brunova Chrome connected.",
             ],
             ACCOUNT_NOT_CONNECTED: [
               "Falta conectar la cuenta oficial para publicar.",
@@ -959,7 +959,7 @@ export function PresencePageView({
                 : "general"
     const blockerHeading = es
       ? {
-          mac: "Mac de publicación desconectada",
+          mac: "Equipo de publicación desconectado",
           channel: "Canal no disponible",
           connection: "Conexión pendiente",
           media: "Revisa los archivos",
@@ -968,7 +968,7 @@ export function PresencePageView({
           general: "Programación no disponible",
         }[blockerKind]
       : {
-          mac: "Publishing Mac disconnected",
+          mac: "Publishing computer disconnected",
           channel: "Channel unavailable",
           connection: "Connection pending",
           media: "Review the media",
@@ -979,8 +979,8 @@ export function PresencePageView({
     const blockerCopy =
       blockerKind === "mac"
         ? es
-          ? "Mantén la Mac encendida y Chrome de Brunova conectado. Panky publicará desde esa sesión."
-          : "Keep the Mac awake with Brunova Chrome connected. Panky will publish from that session."
+          ? "Mantén el equipo de trabajo encendido y Chrome de Brunova conectado. Panky publicará desde esa sesión."
+          : "Keep the worker computer awake with Brunova Chrome connected. Panky will publish from that session."
         : blockerKind === "channel"
           ? es
             ? "TikTok no está disponible para publicación directa en esta herramienta interna."
@@ -1131,8 +1131,8 @@ export function PresencePageView({
                     <br />
                     <small>
                       {es
-                        ? "Publica Panky desde la Mac. Debe estar encendida y conectada."
-                        : "Panky publishes from the Mac. It must be awake and connected."}
+                        ? "Publica Panky desde el equipo de trabajo. Debe estar encendido y conectado."
+                        : "Panky publishes from the worker computer. It must be awake and connected."}
                     </small>
                   </>
                 )}
@@ -1681,13 +1681,13 @@ export function PresencePageView({
           }
         >
           <p className="presence__eyebrow">
-            {es ? "VENTANA EN ESTA MAC" : "WINDOW ON THIS MAC"}
+            {es ? "HORARIO AUTOMÁTICO" : "AUTOMATIC SCHEDULE"}
           </p>
           <h2>{es ? "19:00 a 21:00" : "7–9 PM"}</h2>
           <p className="presence__muted">
             {es
-              ? "Hora local de la Mac. Una solicitud manual entra en la misma ventana máxima de dos horas."
-              : "Mac local time. A manual request uses the same two-hour maximum."}
+              ? "Hora del equipo de trabajo. Cada ejecución tiene un máximo de dos horas."
+              : "Worker computer time. Each run lasts up to two hours."}
           </p>
           {canManage && !manualRequestPending && !manualRunCancellable && (
             <button
@@ -1707,7 +1707,7 @@ export function PresencePageView({
                   .finally(() => setManualRequestLoading(false))
               }}
             >
-              {es ? "Iniciar corrida manual" : "Start manual run"}
+              {es ? "Solicitar inicio" : "Request a run"}
             </button>
           )}
           {canManage && (manualRequestPending || manualRunCancellable) && (
@@ -1732,7 +1732,7 @@ export function PresencePageView({
           )}
           {dashboard?.manualRequest && (
             <p role="status" className="presence__muted">
-              {es ? "Última solicitud a la Mac" : "Last request to Mac"}:{" "}
+              {es ? "Última solicitud" : "Latest request"}:{" "}
               {manualRun && manualRun.status !== "RUNNING"
                 ? es
                   ? `corrida ${runStatusNames[manualRun.status] || manualRun.status.toLowerCase()}`
@@ -1741,7 +1741,7 @@ export function PresencePageView({
                     {
                       PENDING: es
                         ? "pendiente de recepción"
-                        : "waiting for Mac",
+                        : "waiting for the worker computer",
                       CLAIMED: es ? "recibida" : "received",
                       STARTED: es ? "inicio registrado" : "start recorded",
                       CANCELLED: es ? "cancelada" : "cancelled",
@@ -1784,23 +1784,23 @@ export function PresencePageView({
                         : "Sending cancellation…"
                       : manualRequestLoading
                         ? es
-                          ? "Enviando solicitud a la Mac…"
-                          : "Sending request to the Mac…"
+                          ? "Enviando solicitud al equipo de trabajo…"
+                          : "Sending request to the worker computer…"
                         : visibleManualFeedback === "cancelled" ||
                             dashboard?.manualRequest?.status === "CANCELLED"
                           ? es
-                            ? "Solicitud cancelada; la Mac ya no la iniciará."
-                            : "Request cancelled; the Mac will not start it."
+                            ? "Solicitud cancelada; el equipo de trabajo ya no la iniciará."
+                            : "Request cancelled; the worker computer will not start it."
                           : visibleManualFeedback === "stopped" ||
                               manualRun?.status === "CANCELLED"
                             ? es
-                              ? "La Mac confirmó que la corrida se detuvo."
-                              : "The Mac confirmed that the run stopped."
+                              ? "El equipo de trabajo confirmó que la corrida se detuvo."
+                              : "The worker computer confirmed that the run stopped."
                             : manualRun?.control_intent === "CANCELLED" ||
                                 visibleManualFeedback === "stopping"
                               ? es
-                                ? "Detención solicitada. La Mac terminará la tarea en curso."
-                                : "Stop requested. The Mac will finish its current task."
+                                ? "Detención solicitada. El equipo de trabajo terminará la tarea en curso."
+                                : "Stop requested. The worker computer will finish its current task."
                               : dashboard?.manualRequest?.status === "EXPIRED"
                                 ? es
                                   ? "La solicitud caducó antes de iniciar."
@@ -1816,11 +1816,11 @@ export function PresencePageView({
                                   : dashboard?.manualRequest?.status ===
                                       "CLAIMED"
                                     ? es
-                                      ? "La Mac recibió la solicitud. Esperando el inicio del Engine."
-                                      : "The Mac received the request. Waiting for the Engine to start."
+                                      ? "El equipo de trabajo recibió la solicitud. Esperando el inicio del Engine."
+                                      : "The worker computer received the request. Waiting for the Engine to start."
                                     : es
-                                      ? "Solicitud enviada. Esperando a que la Mac la reciba."
-                                      : "Request sent. Waiting for the Mac to receive it."}
+                                      ? "Solicitud enviada. Esperando a que el equipo de trabajo la reciba."
+                                      : "Request sent. Waiting for the worker computer to receive it."}
               </span>
             </div>
           )}

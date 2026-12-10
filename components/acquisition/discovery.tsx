@@ -1379,8 +1379,8 @@ export function DiscoverySection({
                           : "Eligible for a new search from"}
                         : {date(s.next_run_at)}.{" "}
                         {es
-                          ? "Sujeto a autoridad, presupuesto y disponibilidad del Mac."
-                          : "Subject to authority, budget and Mac availability."}
+                          ? "Sujeto a autoridad, presupuesto y disponibilidad del equipo de trabajo."
+                          : "Subject to authority, budget and worker computer availability."}
                       </p>
                     )}
                   </li>

@@ -44,8 +44,8 @@ export function EngineActivity({ locale }: { locale: Locale }) {
       <h2>{es ? "Actividad del Engine" : "Engine activity"}</h2>
       <p>
         {es
-          ? "No necesitas dejar abierto Portal o ChatGPT. El Mac procesa trabajo autorizado; si está dormido o desconectado, el trabajo permanece guardado y espera su regreso."
-          : "You do not need to keep Portal or ChatGPT open. The Mac processes authorized work; while asleep or offline, durable work waits for its return."}
+          ? "No necesitas dejar abierto Portal o ChatGPT. El equipo de trabajo procesa trabajo autorizado; si está dormido o desconectado, el trabajo permanece guardado y espera su regreso."
+          : "You do not need to keep Portal or ChatGPT open. The worker computer processes authorized work; while asleep or offline, durable work waits for its return."}
       </p>
       {failed ? (
         <p role="status">
@@ -123,11 +123,11 @@ export function EngineActivity({ locale }: { locale: Locale }) {
           <p>
             {listener?.current
               ? es
-                ? "El Mac está disponible para recibir trabajo inmediato."
-                : "The Mac is available to receive immediate work."
+                ? "El equipo de trabajo está disponible para recibir trabajo inmediato."
+                : "The worker computer is available to receive immediate work."
               : es
-                ? "Disponibilidad inmediata del Mac sin confirmar. Las Signals no reemplazan al trabajo durable."
-                : "Immediate Mac availability unconfirmed. Signals do not replace durable work."}
+                ? "Disponibilidad inmediata del equipo de trabajo sin confirmar. Las Signals no reemplazan al trabajo durable."
+                : "Immediate worker computer availability unconfirmed. Signals do not replace durable work."}
           </p>
         </>
       ) : (

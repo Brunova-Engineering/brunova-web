@@ -233,8 +233,8 @@ export function ExecutiveSystemStatus({
       manualStartMutation.current += 1
       setManualStartStatus("PENDING")
       setManualMessage(es
-        ? `Solicitud ${receipt.status === "ALREADY_QUEUED" ? "ya estaba en cola" : "enviada a la cola"}. En espera de que el listener de Mac la reciba; esto no confirma que el Engine haya iniciado.`
-        : `Request ${receipt.status === "ALREADY_QUEUED" ? "was already queued" : "queued"}. Waiting for the Mac listener; this does not confirm the Engine has started.`)
+        ? `Solicitud ${receipt.status === "ALREADY_QUEUED" ? "ya estaba en cola" : "enviada a la cola"}. En espera de que el equipo de trabajo la reciba; esto no confirma que el Engine haya iniciado.`
+        : `Request ${receipt.status === "ALREADY_QUEUED" ? "was already queued" : "queued"}. Waiting for the worker computer; this does not confirm the Engine has started.`)
     } catch (failure) {
       setManualFeedbackError(true)
       const status = failure instanceof Error && "status" in failure ? Number(failure.status) : 0
@@ -386,8 +386,8 @@ export function ExecutiveSystemStatus({
                   : manualStartStatus
                     ? manualStartStatus === "CLAIMED"
                       ? es
-                        ? "Señal recibida por Mac"
-                        : "Signal received by Mac"
+                        ? "Señal recibida por el equipo de trabajo"
+                        : "Signal received by the worker computer"
                       : es
                         ? "Solicitud pendiente"
                         : "Request pending"
@@ -402,12 +402,12 @@ export function ExecutiveSystemStatus({
                   : "The active session is confirmed by Engine status."
                 : manualStartStatus === "CLAIMED"
                   ? es
-                    ? "El listener de Mac recibió la señal; el Engine aún no confirma una sesión activa."
-                    : "The Mac listener claimed the signal; the Engine has not confirmed an active session yet."
+                    ? "El equipo de trabajo recibió la señal; el Engine aún no confirma una sesión activa."
+                    : "The worker computer listener claimed the signal; the Engine has not confirmed an active session yet."
                   : manualStartStatus
                     ? es
-                      ? "En espera de que el listener de Mac reciba la señal; la solicitud no confirma el inicio."
-                      : "Waiting for the Mac listener to receive the signal; the request does not confirm startup."
+                      ? "En espera de que el equipo de trabajo reciba la señal; la solicitud no confirma el inicio."
+                      : "Waiting for the worker computer to receive the signal; the request does not confirm startup."
                     : es
                       ? "Dirección puede solicitar una ventana manual de hasta dos horas."
                       : "Management can request a manual window of up to two hours."}
@@ -423,11 +423,11 @@ export function ExecutiveSystemStatus({
               {manualFeedbackError ? "!" : manualStartLoading ? "…" : "✓"}
             </span>
             <span>{manualStartLoading
-              ? es ? "Enviando solicitud a la Mac…" : "Sending request to the Mac…"
+              ? es ? "Enviando solicitud al equipo de trabajo…" : "Sending request to the worker computer…"
               : manualFeedbackError ? manualMessage
               : manualStartStatus === "CLAIMED"
-                ? es ? "La Mac recibió la solicitud. Esperando el inicio del Engine." : "The Mac received the request. Waiting for the Engine to start."
-                : manualMessage || (es ? "Solicitud enviada. Esperando a que la Mac la reciba." : "Request sent. Waiting for the Mac to receive it.")}</span>
+                ? es ? "El equipo de trabajo recibió la solicitud. Esperando el inicio del Engine." : "The worker computer received the request. Waiting for the Engine to start."
+                : manualMessage || (es ? "Solicitud enviada. Esperando a que el equipo de trabajo la reciba." : "Request sent. Waiting for the worker computer to receive it.")}</span>
           </div>
         )}
         {error && (
