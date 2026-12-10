@@ -72,6 +72,8 @@ for (const viewport of [
         const body = route.request().postDataJSON()
         mutations.push(body)
         fixture.policy.version++
+        if (body.action === "schedule")
+          fixture.policy.scheduleEnabled = body.enabled
         return route.fulfill({ json: { snapshot: fixture } })
       }
       return route.fulfill({ json: fixture })
@@ -122,6 +124,26 @@ for (const viewport of [
     if (pathBox && statusBox && Math.abs(pathBox.y - statusBox.y) < 35)
       expect(pathBox.x + pathBox.width).toBeLessThanOrEqual(statusBox.x + 1)
     await header.locator("summary").click()
+    const toggle = header.getByRole("switch", {
+      name: "Cierre diario",
+      exact: true,
+    })
+    for (const checked of [false, true]) {
+      await toggle.click()
+      await expect(toggle).toHaveAttribute("aria-checked", String(checked))
+      const track = await toggle.boundingBox()
+      const thumb = await toggle.locator("span").boundingBox()
+      expect(track?.height).toBe(26)
+      expect(track?.width).toBe(44)
+      if (track && thumb) {
+        expect(thumb.y).toBeGreaterThanOrEqual(track.y)
+        expect(thumb.y + thumb.height).toBeLessThanOrEqual(
+          track.y + track.height,
+        )
+        expect(thumb.x).toBeGreaterThanOrEqual(track.x)
+        expect(thumb.x + thumb.width).toBeLessThanOrEqual(track.x + track.width)
+      }
+    }
     await expect(
       header.getByRole("button", {
         name: "Solicitar ejecución manual · 2 horas",
@@ -135,7 +157,7 @@ for (const viewport of [
     await header
       .getByRole("button", { name: "Solicitar ejecución manual · 2 horas" })
       .click()
-    await expect.poll(() => mutations.length).toBe(1)
+    await expect.poll(() => mutations.length).toBe(3)
     await page.keyboard.press("Escape")
     await expect(header).not.toHaveAttribute("open", "")
     await page.locator("h1").click()
@@ -147,3 +169,50 @@ for (const viewport of [
     })
   })
 }
+
+for (const width of [320, 1440]) {
+  for (const theme of ["light", "dark"]) {
+    test(`recovery page centered at ${width} in ${theme}`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 900 })
+      await page.addInitScript(
+        (theme) => localStorage.setItem("brunova-theme", theme),
+        theme,
+      )
+      const response = await page.goto("/es/enlace-inexistente-validacion")
+      expect(response?.status()).toBe(404)
+      await expect(
+        page.getByRole("heading", { name: "Página no encontrada." }),
+      ).toBeVisible()
+      const card = await page.locator(".system-state__card").boundingBox()
+      expect(card).not.toBeNull()
+      if (card)
+        expect(Math.abs(card.x + card.width / 2 - width / 2)).toBeLessThan(10)
+      expect(
+        await page.evaluate(() => document.documentElement.scrollWidth),
+      ).toBeLessThanOrEqual(width)
+      await expect(page.locator("main .brunova-logo")).toHaveCount(0)
+      await expect(
+        page.getByRole("link", { name: "Ir al portal" }),
+      ).toHaveAttribute("href", "/es/portal")
+      await page.screenshot({
+        path: `/tmp/brunova-recovery-${width}-${theme}.png`,
+      })
+    })
+  }
+}
+test("Brunia short routes reach the portal and preserve the privacy document", async ({
+  page,
+}) => {
+  for (const prefix of ["/es", ""]) {
+    await page.goto(`${prefix}/brunia`)
+    await expect(page).toHaveURL(new RegExp(`${prefix}/portal/brunia$`))
+    await expect(
+      page.getByText("Página no encontrada.", { exact: true }),
+    ).toHaveCount(0)
+  }
+  const response = await page.goto("/es/brunia/privacidad")
+  expect(response?.status()).toBe(200)
+  await expect(
+    page.getByRole("heading", { name: "Privacidad y uso de IA", exact: true }),
+  ).toBeVisible()
+})

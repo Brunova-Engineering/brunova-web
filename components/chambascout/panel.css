@@ -93,28 +93,43 @@
   font-size: 12px;
 }
 .chamba-ops button.chamba-ops__switch,
-.engine-header-control .chamba-ops__switch {
-  width: 48px;
-  min-width: 48px;
-  height: 28px;
+.engine-header-control__panel button.chamba-ops__switch {
+  position: relative;
+  display: block;
+  flex: 0 0 44px;
+  width: 44px;
+  min-width: 44px;
+  min-height: 26px;
+  height: 26px;
+  margin: 0;
   padding: 3px;
   border: 0;
-  border-radius: 20px;
-  background: #666b65;
+  border-radius: 999px;
+  background: #626b67;
+  box-shadow: none;
+  transform: none;
+  transition: background 0.16s ease;
+}
+.chamba-ops__switch::before {
+  content: "";
+  position: absolute;
+  inset: -9px -2px;
 }
 .chamba-ops__switch span {
   display: block;
-  height: 22px;
-  width: 22px;
+  height: 20px;
+  width: 20px;
   background: #fff;
   border-radius: 50%;
-  transition: transform 0.16s;
+  box-shadow: 0 1px 3px #0002;
+  transition: transform 0.16s ease;
 }
-.chamba-ops__switch[aria-checked="true"] {
-  background: #74b99b !important;
+.chamba-ops button.chamba-ops__switch[aria-checked="true"],
+.engine-header-control__panel button.chamba-ops__switch[aria-checked="true"] {
+  background: #74b99b;
 }
 .chamba-ops__switch[aria-checked="true"] span {
-  transform: translateX(20px);
+  transform: translateX(18px);
 }
 .chamba-ops__controls > button {
   width: 100%;
