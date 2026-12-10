@@ -62,6 +62,7 @@ type Snapshot = {
 const endpoint = "/api/chambascout/v1/operations"
 const names: Record<string, string> = {
   IDLE: "En espera",
+  PREPARING: "Preparando ejecución",
   RUNNING: "Trabajando",
   PAUSING: "Terminando para pausar",
   PAUSED: "En pausa",
