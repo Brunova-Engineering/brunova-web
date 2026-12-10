@@ -1,0 +1,10 @@
+$kind: http-request
+name: Resolve public video for real mute
+order: 7000
+method: GET
+url: "{{baseUrl}}/api/presence-assistant/reference-preview?channel=Instagram&referenceId={{instagramReferenceId}}"
+scripts:
+  - type: afterResponse
+    language: text/javascript
+    code: |-
+      pm.test('public reel resolves to a native playable video',()=>{pm.response.to.have.status(200); const p=pm.response.json().playback; pm.expect(p.kind).to.eql('video'); pm.expect(p.author).to.eql('getkeyframes'); pm.expect(p.width).to.be.above(0); pm.expect(p.height).to.be.above(0); pm.expect(new URL(p.src).protocol).to.eql('https:'); pm.expect(pm.response.headers.get('Cache-Control')).to.include('no-store');});

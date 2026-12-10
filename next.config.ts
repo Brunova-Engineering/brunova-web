@@ -12,8 +12,9 @@ const securityHeaders = createSecurityHeaders({
 
 const nextConfig: NextConfig = {
   allowedDevOrigins: ["127.0.0.1"],
-  devIndicators: { position: "bottom-right" },
+  devIndicators: { position: "bottom-left" },
   output: "standalone",
+  distDir: process.env.NEXT_DIST_DIR || ".next",
   poweredByHeader: false,
   reactStrictMode: true,
   async headers() {

@@ -11,6 +11,13 @@ import {
 import Link from "next/link"
 import { EngineHeaderControl } from "@/components/layout/engine-header-control"
 import { SocialPostPreview, parsePostPresentation } from "./post-preview"
+import { ChannelDirection } from "./channel-direction"
+import { PublicationStage } from "./publication-stage"
+import { stageContext } from "./stage-context"
+import {
+  FloatingEditorial,
+  EditorialWidgetProvider,
+} from "./floating-editorial"
 import {
   CaptionEditor,
   composePublicationRevision,
@@ -28,7 +35,10 @@ import {
 } from "./review-actions"
 import { ManualEntry, ManualEntriesProvider } from "./manual-entry"
 import { RecoveryActions, UndoNotice } from "./recovery-actions"
-import { cancelPresenceManualRequest, type ManualCancellationSnapshot } from "@/lib/presence-manual-cancel"
+import {
+  cancelPresenceManualRequest,
+  type ManualCancellationSnapshot,
+} from "@/lib/presence-manual-cancel"
 import "./presence.css"
 import "./creative-workflow.css"
 
@@ -270,8 +280,8 @@ function publicationFailureMessage(errorCode: string | null, es: boolean) {
       : "Adjust the post text before scheduling it again."
   if (/BROWSER|MAC_/.test(code))
     return es
-      ? "Revisa que la Mac y Chrome de Brunova estén disponibles y la sesión siga abierta."
-      : "Check that the Mac and Brunova Chrome are available and signed in."
+      ? "Revisa que el equipo de trabajo y Chrome de Brunova estén disponibles y la sesión siga abierta."
+      : "Check that the worker computer and Brunova Chrome are available and signed in."
   if (/ACCOUNT|CREDENTIAL|CONNECTION|GRANT|TOKEN|AUTHORIZATION/.test(code))
     return es
       ? "Verifica la conexión y los permisos de publicación de la cuenta."
@@ -284,13 +294,18 @@ function publicationFailureMessage(errorCode: string | null, es: boolean) {
 export function PresencePageView({
   locale,
   session,
+  localPreview = false,
 }: {
   locale: Locale
   session: PortalSession
+  localPreview?: boolean
 }) {
   const es = locale === "es"
   const canManage = session.actor.capabilities.includes("MANAGE_PRESENCE")
   const [tab, setTab] = useState<
+    | "direction"
+    | "publishing"
+    | "verification"
     | "overview"
     | "ideas"
     | "drafts"
@@ -298,7 +313,11 @@ export function PresencePageView({
     | "community"
     | "ads"
     | "results"
-  >("overview")
+  >("direction")
+  useEffect(() => {
+    // Each phase is a new task: never inherit the deep scroll position of the previous one.
+    window.scrollTo({ top: 0, behavior: "instant" })
+  }, [tab])
   const [draftStatus, setDraftStatus] = useState("IN_REVIEW")
   const [approvalNotice, setApprovalNotice] = useState<
     "piece" | "copy" | "scheduled" | null
@@ -376,7 +395,15 @@ export function PresencePageView({
     new Map<string, { id: string; payload: Record<string, unknown> }>(),
   )
   const [busy, setBusy] = useState(false)
-  const [manualFeedback, setManualFeedback] = useState<"sent" | "cancelled" | "stopping" | "stopped" | "error" | "cancel-error" | null>(null)
+  const [manualFeedback, setManualFeedback] = useState<
+    | "sent"
+    | "cancelled"
+    | "stopping"
+    | "stopped"
+    | "error"
+    | "cancel-error"
+    | null
+  >(null)
   const [manualRequestLoading, setManualRequestLoading] = useState(false)
   const [manualCancelLoading, setManualCancelLoading] = useState(false)
   useEffect(() => {
@@ -447,6 +474,9 @@ export function PresencePageView({
     const request = ++loadingRequest.current
     setLoading(true)
     const pathsByTab = {
+      direction: ["ideas", "drafts", "assets", "channel_snapshots"],
+      publishing: ["drafts", "assets", "calendar"],
+      verification: ["drafts", "metric_snapshots"],
       overview: ["ideas", "drafts", "assets"],
       ideas: ["ideas"],
       drafts: ["ideas", "drafts", "assets", "calendar"],
@@ -742,8 +772,8 @@ export function PresencePageView({
           }
           const scheduleErrors: Record<string, [string, string]> = {
             MAC_PUBLISHER_UNAVAILABLE: [
-              "La Mac de publicación no está disponible. Mantén la Mac encendida y Chrome de Brunova conectado.",
-              "The publishing Mac is unavailable. Keep the Mac awake with Brunova Chrome connected.",
+              "El equipo de publicación no está disponible. Mantén el equipo de trabajo encendido y Chrome de Brunova conectado.",
+              "The publishing computer is unavailable. Keep the worker computer awake with Brunova Chrome connected.",
             ],
             ACCOUNT_NOT_CONNECTED: [
               "Falta conectar la cuenta oficial para publicar.",
@@ -934,7 +964,7 @@ export function PresencePageView({
                 : "general"
     const blockerHeading = es
       ? {
-          mac: "Mac de publicación desconectada",
+          mac: "Equipo de publicación desconectado",
           channel: "Canal no disponible",
           connection: "Conexión pendiente",
           media: "Revisa los archivos",
@@ -943,7 +973,7 @@ export function PresencePageView({
           general: "Programación no disponible",
         }[blockerKind]
       : {
-          mac: "Publishing Mac disconnected",
+          mac: "Publishing computer disconnected",
           channel: "Channel unavailable",
           connection: "Connection pending",
           media: "Review the media",
@@ -954,8 +984,8 @@ export function PresencePageView({
     const blockerCopy =
       blockerKind === "mac"
         ? es
-          ? "Mantén la Mac encendida y Chrome de Brunova conectado. Panky publicará desde esa sesión."
-          : "Keep the Mac awake with Brunova Chrome connected. Panky will publish from that session."
+          ? "Mantén el equipo de trabajo encendido y Chrome de Brunova conectado. Panky publicará desde esa sesión."
+          : "Keep the worker computer awake with Brunova Chrome connected. Panky will publish from that session."
         : blockerKind === "channel"
           ? es
             ? "TikTok no está disponible para publicación directa en esta herramienta interna."
@@ -1106,8 +1136,8 @@ export function PresencePageView({
                     <br />
                     <small>
                       {es
-                        ? "Publica Panky desde la Mac. Debe estar encendida y conectada."
-                        : "Panky publishes from the Mac. It must be awake and connected."}
+                        ? "Publica Panky desde el equipo de trabajo. Debe estar encendido y conectado."
+                        : "Panky publishes from the worker computer. It must be awake and connected."}
                     </small>
                   </>
                 )}
@@ -1277,22 +1307,14 @@ export function PresencePageView({
     )
   }
   const nav = [
-    ["overview", es ? "Para revisar" : "Review desk", null],
-    ["ideas", es ? "Inspiración" : "Inspiration", dashboard?.ideas],
-    ["drafts", es ? "Contenido" : "Content", dashboard?.activeAwaitingReview],
-    [
-      "production",
-      es ? "Archivos y fechas" : "Assets and dates",
-      (dashboard?.activeAssetsAwaitingReview ?? 0) +
-        (dashboard?.calendarProposals ?? 0),
-    ],
-    [
-      "community",
-      es ? "Conversaciones" : "Conversations",
-      dashboard?.interactions,
-    ],
-    ["ads", es ? "Ideas de anuncios" : "Ad ideas", dashboard?.adProposals],
-    ["results", es ? "Resultados" : "Results", null],
+    ["direction", "Rumbo", null],
+    ["ideas", "Investigación", dashboard?.ideas],
+    ["drafts", "Adaptación", dashboard?.activeAwaitingReview],
+    ["production", "Producción", dashboard?.activeAssetsAwaitingReview],
+    ["overview", "Revisión", dashboard?.activeAwaitingReview],
+    ["publishing", "Aprobación y publicación", null],
+    ["verification", "Verificación", dashboard?.published],
+    ["results", "Seguimiento", null],
   ] as const
   const visibleDrafts = drafts
     .filter(
@@ -1394,15 +1416,36 @@ export function PresencePageView({
   const manualRun = dashboard?.latestRuns.find(
     (r) => r.id === dashboard.manualRequest?.run_id,
   )
-  const manualRequestPending = dashboard?.manualRequest?.status === "PENDING" || dashboard?.manualRequest?.status === "CLAIMED"
-  const manualRunCancellable = dashboard?.manualRequest?.status === "STARTED" && manualRun?.status === "RUNNING" && manualRun.control_intent !== "CANCELLED"
-  const manualCancellationConfirmed = dashboard?.manualRequest?.status === "CANCELLED" || manualRun?.status === "CANCELLED"
-  const visibleManualFeedback = manualFeedback === "cancel-error" && manualCancellationConfirmed ? null : manualFeedback
-  const manualFeedbackError = visibleManualFeedback === "error" || visibleManualFeedback === "cancel-error" || dashboard?.manualRequest?.status === "EXPIRED"
-  const manualFeedbackSending = manualRequestLoading || manualCancelLoading || (visibleManualFeedback === "stopping" && !manualCancellationConfirmed)
+  const manualRequestPending =
+    dashboard?.manualRequest?.status === "PENDING" ||
+    dashboard?.manualRequest?.status === "CLAIMED"
+  const manualRunCancellable =
+    dashboard?.manualRequest?.status === "STARTED" &&
+    manualRun?.status === "RUNNING" &&
+    manualRun.control_intent !== "CANCELLED"
+  const manualCancellationConfirmed =
+    dashboard?.manualRequest?.status === "CANCELLED" ||
+    manualRun?.status === "CANCELLED"
+  const visibleManualFeedback =
+    manualFeedback === "cancel-error" && manualCancellationConfirmed
+      ? null
+      : manualFeedback
+  const manualFeedbackError =
+    visibleManualFeedback === "error" ||
+    visibleManualFeedback === "cancel-error" ||
+    dashboard?.manualRequest?.status === "EXPIRED"
+  const manualFeedbackSending =
+    manualRequestLoading ||
+    manualCancelLoading ||
+    (visibleManualFeedback === "stopping" && !manualCancellationConfirmed)
   async function cancelManual() {
     const request = dashboard?.manualRequest
-    if (!request || manualCancelLoading || (!manualRequestPending && !manualRunCancellable)) return
+    if (
+      !request ||
+      manualCancelLoading ||
+      (!manualRequestPending && !manualRunCancellable)
+    )
+      return
     setManualCancelLoading(true)
     setManualFeedback(null)
     try {
@@ -1410,14 +1453,27 @@ export function PresencePageView({
         requestId: request.id,
         requestStatus: request.status,
         send: async (path, payload) => {
-          const fingerprint = JSON.stringify([session.actor.email, path, payload])
-          const attempt = commands.current.get(fingerprint) ?? { id: id(), payload }
+          const fingerprint = JSON.stringify([
+            session.actor.email,
+            path,
+            payload,
+          ])
+          const attempt = commands.current.get(fingerprint) ?? {
+            id: id(),
+            payload,
+          }
           commands.current.set(fingerprint, attempt)
           try {
             const response = await fetch(`${endpoint}/${path}`, {
               method: "POST",
-              headers: { "content-type": "application/json", "x-csrf-token": session.csrfToken },
-              body: JSON.stringify({ commandId: attempt.id, ...attempt.payload }),
+              headers: {
+                "content-type": "application/json",
+                "x-csrf-token": session.csrfToken,
+              },
+              body: JSON.stringify({
+                commandId: attempt.id,
+                ...attempt.payload,
+              }),
             })
             if (response.ok) commands.current.delete(fingerprint)
             return response.ok
@@ -1427,19 +1483,25 @@ export function PresencePageView({
         },
         read: async () => {
           try {
-            const response = await fetch(`${endpoint}/dashboard`, { cache: "no-store" })
-            return response.ok ? (await response.json()) as ManualCancellationSnapshot : null
+            const response = await fetch(`${endpoint}/dashboard`, {
+              cache: "no-store",
+            })
+            return response.ok
+              ? ((await response.json()) as ManualCancellationSnapshot)
+              : null
           } catch {
             return null
           }
         },
       })
-      setManualFeedback({
-        "request-cancelled": "cancelled",
-        "stop-requested": "stopping",
-        "run-stopped": "stopped",
-        failed: "cancel-error",
-      }[result] as typeof manualFeedback)
+      setManualFeedback(
+        {
+          "request-cancelled": "cancelled",
+          "stop-requested": "stopping",
+          "run-stopped": "stopped",
+          failed: "cancel-error",
+        }[result] as typeof manualFeedback,
+      )
       await load()
     } finally {
       setManualCancelLoading(false)
@@ -1593,1785 +1655,1687 @@ export function PresencePageView({
   )
   const content = (
     <main className="presence" id="main-content" lang={locale}>
-      <EngineHeaderControl
-        engine="presence"
-        locale={locale}
-        label={es ? "Actividad del Engine" : "Engine activity"}
-        active={Boolean(
-          dashboard?.latestRuns.some((run) => run.status === "RUNNING"),
-        )}
-        status={
-          !dashboard
-            ? es
-              ? "Consultando…"
-              : "Checking…"
-            : dashboard.latestRuns.some((run) => run.status === "RUNNING")
+      <EditorialWidgetProvider>
+        <EngineHeaderControl
+          engine="presence"
+          locale={locale}
+          label={es ? "Actividad del Engine" : "Engine activity"}
+          active={Boolean(
+            dashboard?.latestRuns.some((run) => run.status === "RUNNING"),
+          )}
+          status={
+            !dashboard
               ? es
-                ? "En curso"
-                : "Running"
-              : dashboard.manualRequest?.status === "PENDING"
+                ? "Consultando…"
+                : "Checking…"
+              : dashboard.latestRuns.some((run) => run.status === "RUNNING")
                 ? es
-                  ? "Solicitud pendiente"
-                  : "Request pending"
-                : dashboard.manualRequest?.status === "CLAIMED"
+                  ? "En curso"
+                  : "Running"
+                : dashboard.manualRequest?.status === "PENDING"
                   ? es
-                    ? "Señal recibida"
-                    : "Signal received"
-                  : es
-                    ? "En espera"
-                    : "Standing by"
-        }
-      >
-        <p className="presence__eyebrow">
-          {es ? "VENTANA EN ESTA MAC" : "WINDOW ON THIS MAC"}
-        </p>
-        <h2>{es ? "19:00 a 21:00" : "7–9 PM"}</h2>
-        <p className="presence__muted">
-          {es
-            ? "Hora local de la Mac. Una solicitud manual entra en la misma ventana máxima de dos horas."
-            : "Mac local time. A manual request uses the same two-hour maximum."}
-        </p>
-        {canManage && !manualRequestPending && !manualRunCancellable && (
-          <button
-            disabled={
-              busy ||
-              dashboard?.manualRequest?.status === "PENDING" ||
-              dashboard?.manualRequest?.status === "CLAIMED" ||
-              dashboard?.latestRuns.some((r) => r.status === "RUNNING")
-            }
-            onClick={() => {
-              setManualFeedback(null)
-              setManualRequestLoading(true)
-              void post("manual_requests", {}).then((receipt) =>
-                setManualFeedback(receipt ? "sent" : "error"))
-                .finally(() => setManualRequestLoading(false))
-            }}
-          >
-            {es ? "Iniciar corrida manual" : "Start manual run"}
-          </button>
-        )}
-        {canManage && (manualRequestPending || manualRunCancellable) && (
-          <button className="engine-manual-cancel" type="button" disabled={manualCancelLoading || busy}
-            onClick={() => void cancelManual()}>
-            {manualCancelLoading
-              ? es ? "Cancelando…" : "Cancelling…"
-              : manualRequestPending
-                ? es ? "Cancelar solicitud" : "Cancel request"
-                : es ? "Cancelar corrida" : "Cancel run"}
-          </button>
-        )}
-        {dashboard?.manualRequest && (
-          <p role="status" className="presence__muted">
-            {es ? "Última solicitud a la Mac" : "Last request to Mac"}:{" "}
-            {manualRun && manualRun.status !== "RUNNING"
-              ? es
-                ? `corrida ${runStatusNames[manualRun.status] || manualRun.status.toLowerCase()}`
-                : `run ${manualRun.status.toLowerCase()}`
-              : (
-                  {
-                    PENDING: es ? "pendiente de recepción" : "waiting for Mac",
-                    CLAIMED: es ? "recibida" : "received",
-                    STARTED: es ? "inicio registrado" : "start recorded",
-                    CANCELLED: es ? "cancelada" : "cancelled",
-                    EXPIRED: es ? "caducada" : "expired",
-                  } as Record<string, string>
-                )[dashboard.manualRequest.status] ||
-                dashboard.manualRequest.status}
-          </p>
-        )}
-        {(manualRequestLoading || manualCancelLoading || visibleManualFeedback) && (
-          <div className="engine-manual-feedback"
-            data-state={manualFeedbackError ? "error" : manualFeedbackSending ? "sending" : "success"}
-            role={manualFeedbackError ? "alert" : "status"} aria-live="polite">
-            <span className="engine-manual-feedback__icon" aria-hidden="true">
-              {manualFeedbackError ? "!" : manualFeedbackSending ? "…" : "✓"}
-            </span>
-            <span>{visibleManualFeedback === "cancel-error"
-              ? es ? "No se pudo confirmar la cancelación. Actualizamos el estado; intenta de nuevo si sigue disponible." : "Could not confirm cancellation. Status was refreshed; retry if the action is still available."
-              : visibleManualFeedback === "error"
-              ? es ? "No se pudo confirmar la solicitud. Intenta de nuevo." : "Could not confirm the request. Try again."
-              : manualCancelLoading ? es ? "Enviando cancelación…" : "Sending cancellation…"
-              : manualRequestLoading ? es ? "Enviando solicitud a la Mac…" : "Sending request to the Mac…"
-              : visibleManualFeedback === "cancelled" || dashboard?.manualRequest?.status === "CANCELLED"
-                ? es ? "Solicitud cancelada; la Mac ya no la iniciará." : "Request cancelled; the Mac will not start it."
-              : visibleManualFeedback === "stopped" || manualRun?.status === "CANCELLED"
-                ? es ? "La Mac confirmó que la corrida se detuvo." : "The Mac confirmed that the run stopped."
-              : manualRun?.control_intent === "CANCELLED" || visibleManualFeedback === "stopping"
-                ? es ? "Detención solicitada. La Mac terminará la tarea en curso." : "Stop requested. The Mac will finish its current task."
-              : dashboard?.manualRequest?.status === "EXPIRED"
-                ? es ? "La solicitud caducó antes de iniciar." : "The request expired before starting."
-              : dashboard?.manualRequest?.status === "STARTED" || dashboard?.latestRuns.some((r) => r.status === "RUNNING")
-                ? es ? "El Engine registró el inicio de la corrida." : "The Engine recorded the start of the run."
-              : dashboard?.manualRequest?.status === "CLAIMED"
-                ? es ? "La Mac recibió la solicitud. Esperando el inicio del Engine." : "The Mac received the request. Waiting for the Engine to start."
-                : es ? "Solicitud enviada. Esperando a que la Mac la reciba." : "Request sent. Waiting for the Mac to receive it."}</span>
-          </div>
-        )}
-      </EngineHeaderControl>
-
-      <div className="presence__shell">
-        <div className="presence__masthead">
-          <div className="presence__top">
-            <Link href={es ? "/es/portal" : "/portal"}>← Portal Brunova</Link>
-            <span>{es ? "ESTUDIO CREATIVO" : "CREATIVE STUDIO"}</span>
-            <span>{session.actor.email}</span>
-          </div>
-          <section className="presence__hero">
-            <div>
-              <p className="presence__eyebrow">PRESENCE ENGINE</p>
-              <h1>
-                {es ? "Tu próxima buena publicación." : "Your next great post."}
-              </h1>
-              <p>
-                {es
-                  ? "Mira cómo se verá, decide si conecta con tu público y dale tu toque. Las ideas nacen de lo que hacemos en Brunova."
-                  : "See how it will look, decide if it connects with your audience, and add your touch. Ideas come from our work at Brunova."}
-              </p>
-              {canManage && (
-                <div className="presence__manual-launch">
-                  <button type="button" onClick={() => setTab("ideas")}>
-                    {es ? "Agregar mi idea" : "Add my idea"}
-                  </button>
-                  <button type="button" onClick={() => setTab("drafts")}>
-                    {es ? "Preparar publicación" : "Prepare a post"}
-                  </button>
-                </div>
-              )}
-            </div>
-            <div className="presence__hero-stat">
-              <strong>{dashboard?.activeAwaitingReview ?? "—"}</strong>
-              <span>
-                {es
-                  ? "piezas para darles tu visto bueno"
-                  : "pieces ready for your eye"}
-              </span>
-            </div>
-          </section>
-        </div>
-        <nav
-          className="presence__tabs"
-          aria-label={
-            es ? "Secciones de Presence Engine" : "Presence Engine sections"
+                    ? "Solicitud pendiente"
+                    : "Request pending"
+                  : dashboard.manualRequest?.status === "CLAIMED"
+                    ? es
+                      ? "Señal recibida"
+                      : "Signal received"
+                    : es
+                      ? "En espera"
+                      : "Standing by"
           }
         >
-          {nav.map(([key, label, count]) => (
+          <p className="presence__eyebrow">
+            {es ? "HORARIO AUTOMÁTICO" : "AUTOMATIC SCHEDULE"}
+          </p>
+          <h2>{es ? "19:00 a 21:00" : "7–9 PM"}</h2>
+          <p className="presence__muted">
+            {es
+              ? "Hora del equipo de trabajo. Cada ejecución tiene un máximo de dos horas."
+              : "Worker computer time. Each run lasts up to two hours."}
+          </p>
+          {canManage && !manualRequestPending && !manualRunCancellable && (
             <button
-              key={key}
-              type="button"
-              className={tab === key ? "active" : ""}
-              onClick={() => setTab(key)}
-            >
-              {label}
-              {count !== null && <span>{count ?? "—"}</span>}
-            </button>
-          ))}
-        </nav>
-        {approvalNotice && (
-          <section
-            className="presence__approval-next"
-            role="status"
-            aria-live="polite"
-          >
-            <div>
-              <strong>
-                {approvalNotice === "scheduled"
-                  ? (() => {
-                      const job = publicationJobs.find(
-                        (item) => item.draft_id === noticeDraftId,
-                      )
-                      if (!job)
-                        return es
-                          ? "La programación fue recibida; consultando el estado."
-                          : "Schedule request received; checking its status."
-                      const labels: Record<string, string> = es
-                        ? {
-                            SCHEDULED: "Publicación programada",
-                            PUBLISHING: "Publicación en curso",
-                            PUBLISHED: "Publicación confirmada",
-                            FAILED: "No se pudo publicar",
-                            VERIFYING: "Verificando el resultado",
-                            CANCELLED: "Programación cancelada",
-                          }
-                        : {
-                            SCHEDULED: "Post scheduled",
-                            PUBLISHING: "Publishing is in progress",
-                            PUBLISHED: "Publication confirmed",
-                            FAILED: "Publication failed",
-                            VERIFYING: "Checking the result",
-                            CANCELLED: "Schedule cancelled",
-                          }
-                      return (
-                        labels[job.status] ||
-                        (es
-                          ? "Estado de publicación actualizado"
-                          : "Publication status updated")
-                      )
-                    })()
-                  : approvalNotice === "piece"
-                    ? es
-                      ? "Pieza aprobada. Siguiente: publicarla."
-                      : "Piece approved. Next: publish it."
-                    : es
-                      ? "Texto aprobado. Revisa sus archivos antes de publicar."
-                      : "Copy approved. Review its media before publishing."}
-              </strong>
-              <p>
-                {approvalNotice === "scheduled"
-                  ? (() => {
-                      const job = publicationJobs.find(
-                        (item) => item.draft_id === noticeDraftId,
-                      )
-                      if (
-                        job &&
-                        job.status === "PUBLISHED" &&
-                        job.published_url
-                      )
-                        return (
-                          <>
-                            <span>
-                              {job.account_name || platformNames[job.platform]}{" "}
-                              ·{" "}
-                            </span>
-                            <a
-                              href={job.published_url}
-                              target="_blank"
-                              rel="noreferrer"
-                            >
-                              {job.published_url}
-                            </a>
-                          </>
-                        )
-                      if (!job)
-                        return es
-                          ? "La programación fue recibida; consultando el estado."
-                          : "Schedule request received; checking its status."
-                      const account =
-                        job.account_name ||
-                        platformNames[job.platform] ||
-                        job.platform
-                      const detail =
-                        job.status === "FAILED"
-                          ? publicationFailureMessage(job.error_code, es)
-                          : job.status === "VERIFYING"
-                            ? es
-                              ? "El resultado aún no se puede confirmar. No se volverá a enviar automáticamente."
-                              : "The result cannot be confirmed yet. It will not be resent automatically."
-                            : job.status === "SCHEDULED" && job.scheduled_for
-                              ? `${new Intl.DateTimeFormat(es ? "es-MX" : "en-US", { dateStyle: "full", timeStyle: "short", timeZone: job.timezone }).format(new Date(job.scheduled_for))} · ${es ? "hora de Ciudad de México" : "Mexico City time"}`
-                              : es
-                                ? "El estado se actualiza automáticamente."
-                                : "Status updates automatically."
-                      return `${account} · ${detail}`
-                    })()
-                  : es
-                    ? "La aprobación editorial anterior no programó una publicación automática. Revisa la pieza de nuevo para programarla."
-                    : "This earlier editorial approval did not schedule a post. Review the piece again to schedule it."}
-              </p>
-            </div>
-            <button
-              type="button"
+              disabled={
+                busy ||
+                dashboard?.manualRequest?.status === "PENDING" ||
+                dashboard?.manualRequest?.status === "CLAIMED" ||
+                dashboard?.latestRuns.some((r) => r.status === "RUNNING")
+              }
               onClick={() => {
-                setDraftStatus(
-                  noticeJob?.status === "PUBLISHED" ? "PUBLISHED" : "APPROVED",
-                )
-                setTab("drafts")
-                setApprovalNotice(null)
+                setManualFeedback(null)
+                setManualRequestLoading(true)
+                void post("manual_requests", {})
+                  .then((receipt) =>
+                    setManualFeedback(receipt ? "sent" : "error"),
+                  )
+                  .finally(() => setManualRequestLoading(false))
               }}
             >
-              {noticeJob?.status === "PUBLISHED"
-                ? es
-                  ? "Ver publicación real"
-                  : "View live post"
-                : es
-                  ? "Ver contenido"
-                  : "View content"}
+              {es ? "Solicitar inicio" : "Request a run"}
             </button>
+          )}
+          {canManage && (manualRequestPending || manualRunCancellable) && (
             <button
+              className="engine-manual-cancel"
               type="button"
-              className="presence__approval-dismiss"
-              aria-label={
-                es ? "Cerrar aviso de aprobación" : "Dismiss approval notice"
-              }
-              onClick={() => setApprovalNotice(null)}
+              disabled={manualCancelLoading || busy}
+              onClick={() => void cancelManual()}
             >
-              ×
-            </button>
-          </section>
-        )}
-        {!canManage && (
-          <p className="presence__muted" role="note">
-            {es
-              ? "Puedes revisar este espacio. Los cambios requieren permisos de edición."
-              : "You can review this workspace. Changes require editing permissions."}
-          </p>
-        )}
-        {loading && (
-          <p className="presence__muted" role="status" aria-live="polite">
-            {es ? "Cargando esta sección…" : "Loading this section…"}
-          </p>
-        )}
-        {!loading && loadedView !== viewKey && !error && (
-          <p className="presence__muted" role="status">
-            {es
-              ? "La sección aún no está actualizada."
-              : "This section has not been refreshed yet."}{" "}
-            <button type="button" onClick={refreshPresenceView}>
-              {es ? "Actualizar vista" : "Refresh view"}
-            </button>
-          </p>
-        )}
-        {undo && (
-          <UndoNotice
-            key={`${undo.kind}:${undo.id}:${undo.version}`}
-            locale={locale}
-            itemTitle={undo.title}
-            busy={busy}
-            onDismiss={() =>
-              setUndo((current) =>
-                current?.kind === undo.kind &&
-                current.id === undo.id &&
-                current.version === undo.version
-                  ? null
-                  : current,
-              )
-            }
-            onRestore={() =>
-              lifecycle(
-                undo.kind,
-                { id: undo.id, updated_at: undo.version },
-                "restore",
-                undo.title,
-              )
-            }
-          />
-        )}
-        {error && (
-          <div className="presence__error" role="alert">
-            {error}{" "}
-            <button onClick={refreshPresenceView}>
-              {reviewConflict
+              {manualCancelLoading
                 ? es
-                  ? "Actualizar vista"
-                  : "Refresh view"
-                : es
-                  ? "Reintentar"
-                  : "Retry"}
+                  ? "Cancelando…"
+                  : "Cancelling…"
+                : manualRequestPending
+                  ? es
+                    ? "Cancelar solicitud"
+                    : "Cancel request"
+                  : es
+                    ? "Cancelar corrida"
+                    : "Cancel run"}
             </button>
+          )}
+          {dashboard?.manualRequest && (
+            <p role="status" className="presence__muted">
+              {es ? "Última solicitud" : "Latest request"}:{" "}
+              {manualRun && manualRun.status !== "RUNNING"
+                ? es
+                  ? `corrida ${runStatusNames[manualRun.status] || manualRun.status.toLowerCase()}`
+                  : `run ${manualRun.status.toLowerCase()}`
+                : (
+                    {
+                      PENDING: es
+                        ? "pendiente de recepción"
+                        : "waiting for the worker computer",
+                      CLAIMED: es ? "recibida" : "received",
+                      STARTED: es ? "inicio registrado" : "start recorded",
+                      CANCELLED: es ? "cancelada" : "cancelled",
+                      EXPIRED: es ? "caducada" : "expired",
+                    } as Record<string, string>
+                  )[dashboard.manualRequest.status] ||
+                  dashboard.manualRequest.status}
+            </p>
+          )}
+          {(manualRequestLoading ||
+            manualCancelLoading ||
+            visibleManualFeedback) && (
+            <div
+              className="engine-manual-feedback"
+              data-state={
+                manualFeedbackError
+                  ? "error"
+                  : manualFeedbackSending
+                    ? "sending"
+                    : "success"
+              }
+              role={manualFeedbackError ? "alert" : "status"}
+              aria-live="polite"
+            >
+              <span className="engine-manual-feedback__icon" aria-hidden="true">
+                {manualFeedbackError ? "!" : manualFeedbackSending ? "…" : "✓"}
+              </span>
+              <span>
+                {visibleManualFeedback === "cancel-error"
+                  ? es
+                    ? "No se pudo confirmar la cancelación. Actualizamos el estado; intenta de nuevo si sigue disponible."
+                    : "Could not confirm cancellation. Status was refreshed; retry if the action is still available."
+                  : visibleManualFeedback === "error"
+                    ? es
+                      ? "No se pudo confirmar la solicitud. Intenta de nuevo."
+                      : "Could not confirm the request. Try again."
+                    : manualCancelLoading
+                      ? es
+                        ? "Enviando cancelación…"
+                        : "Sending cancellation…"
+                      : manualRequestLoading
+                        ? es
+                          ? "Enviando solicitud al equipo de trabajo…"
+                          : "Sending request to the worker computer…"
+                        : visibleManualFeedback === "cancelled" ||
+                            dashboard?.manualRequest?.status === "CANCELLED"
+                          ? es
+                            ? "Solicitud cancelada; el equipo de trabajo ya no la iniciará."
+                            : "Request cancelled; the worker computer will not start it."
+                          : visibleManualFeedback === "stopped" ||
+                              manualRun?.status === "CANCELLED"
+                            ? es
+                              ? "El equipo de trabajo confirmó que la corrida se detuvo."
+                              : "The worker computer confirmed that the run stopped."
+                            : manualRun?.control_intent === "CANCELLED" ||
+                                visibleManualFeedback === "stopping"
+                              ? es
+                                ? "Detención solicitada. El equipo de trabajo terminará la tarea en curso."
+                                : "Stop requested. The worker computer will finish its current task."
+                              : dashboard?.manualRequest?.status === "EXPIRED"
+                                ? es
+                                  ? "La solicitud caducó antes de iniciar."
+                                  : "The request expired before starting."
+                                : dashboard?.manualRequest?.status ===
+                                      "STARTED" ||
+                                    dashboard?.latestRuns.some(
+                                      (r) => r.status === "RUNNING",
+                                    )
+                                  ? es
+                                    ? "El Engine registró el inicio de la corrida."
+                                    : "The Engine recorded the start of the run."
+                                  : dashboard?.manualRequest?.status ===
+                                      "CLAIMED"
+                                    ? es
+                                      ? "El equipo de trabajo recibió la solicitud. Esperando el inicio del Engine."
+                                      : "The worker computer received the request. Waiting for the Engine to start."
+                                    : es
+                                      ? "Solicitud enviada. Esperando a que el equipo de trabajo la reciba."
+                                      : "Request sent. Waiting for the worker computer to receive it."}
+              </span>
+            </div>
+          )}
+        </EngineHeaderControl>
+
+        <div className="presence__shell">
+          <div className="presence__phase-slot">
+            <nav
+              className="presence__tabs presence__phase-nav"
+              aria-label="Etapas del proceso creativo"
+            >
+              {nav.map(([key, label, count], index) => (
+                <button
+                  key={key}
+                  type="button"
+                  className={
+                    tab === key ||
+                    (key === "results" && ["community", "ads"].includes(tab))
+                      ? "active"
+                      : ""
+                  }
+                  aria-current={tab === key ? "step" : undefined}
+                  onClick={(event) => {
+                    setTab(key)
+                    event.currentTarget.scrollIntoView({
+                      block: "nearest",
+                      inline: "nearest",
+                    })
+                  }}
+                >
+                  <b className="phase-number" aria-hidden="true">
+                    {index + 1}
+                  </b>
+                  <span className="phase-name">{label}</span>
+                  {count !== null && (count === undefined || count > 0) && (
+                    <small className="phase-count">{count ?? "—"}</small>
+                  )}
+                </button>
+              ))}
+            </nav>
           </div>
-        )}
-        {tab === "overview" && (
-          <div className="presence__grid" aria-busy={loading}>
-            {recommended ? (
-              <section
-                className="presence__panel presence__panel--full presence__review-desk"
-                aria-label={es ? "Tu siguiente revisión" : "Your next review"}
-              >
-                <div className="presence__review-heading">
-                  <div>
-                    <p className="presence__eyebrow">
-                      {es ? "EMPIEZA AQUÍ" : "START HERE"}
-                    </p>
-                    <h2>
-                      {recommendedIdea?.title ||
-                        (es ? "Tu siguiente pieza" : "Your next piece")}
-                    </h2>
+          {localPreview && (
+            <p className="presence__preview-note">
+              Vista local · Cambios sólo en este entorno
+            </p>
+          )}
+
+          <div className="presence__masthead">
+            <div className="presence__top">
+              <Link href={es ? "/es/portal" : "/portal"}>← Portal Brunova</Link>
+              <span>{es ? "ESTUDIO CREATIVO" : "CREATIVE STUDIO"}</span>
+              <span>{session.actor.email}</span>
+            </div>
+            <section className="presence__hero">
+              <div>
+                <p className="presence__eyebrow">PRESENCE ENGINE</p>
+                <h1>{stageContext[tab]![es ? "es" : "en"][0]}</h1>
+                <p>{stageContext[tab]![es ? "es" : "en"][1]}</p>
+                {canManage && tab === "direction" && (
+                  <div className="presence__manual-launch">
+                    <button type="button" onClick={() => setTab("ideas")}>
+                      {es ? "Agregar mi idea" : "Add my idea"}
+                    </button>
+                    <button type="button" onClick={() => setTab("drafts")}>
+                      {es ? "Preparar publicación" : "Prepare a post"}
+                    </button>
                   </div>
-                  <span className="presence__badge">
-                    {platformNames[recommended.platform]}
+                )}
+              </div>
+              {tab === "overview" && !!dashboard?.activeAwaitingReview && (
+                <div className="presence__hero-stat">
+                  <strong>{dashboard.activeAwaitingReview}</strong>
+                  <span>
+                    {es ? "publicaciones por revisar" : "posts to review"}
                   </span>
-                  {recommended.risk === "HIGH" && (
-                    <span className="presence__badge presence__attention">
-                      {es ? "Revisión especial" : "Special review"}
-                    </span>
-                  )}
-                  {!isActivePlatform(recommended.platform) && (
-                    <span className="presence__badge">
-                      {es ? "Red pausada" : "Channel paused"}
-                    </span>
-                  )}
                 </div>
-                <div className="presence__creative-layout">
-                  <a
-                    className="presence__piece-shortcut"
-                    href={`#review-main-${recommended.id}`}
-                  >
-                    {es ? "Revisar esta publicación" : "Review this post"}
-                  </a>
-                  <div className="presence__editable-preview">
-                    <SocialPostPreview
-                      locale={locale}
-                      expandCopy
-                      platform={recommended.platform}
-                      body={recommended.body}
-                      assets={previewAssets(recommendedAssets)}
-                      title={recommendedIdea?.title}
-                    />
-                    <CaptionEditor
-                      key={recommended.id}
-                      draft={recommended}
-                      locale={locale}
-                      csrfToken={session.csrfToken}
-                      canManage={canManage}
-                      disabled={busy || !isActivePlatform(recommended.platform)}
-                      onSaved={applyDraftRevision}
-                      onOpenChange={handleEditorOpen}
-                    />
-                  </div>
-                  <aside
-                    className="presence__creative-brief"
-                    id={`review-main-${recommended.id}`}
-                  >
-                    <h3>{es ? "Tu revisión" : "Your review"}</h3>
-                    {!isActivePlatform(recommended.platform) && (
-                      <p role="status" className="presence__muted">
-                        {es
-                          ? "Esta red está pausada. Tu texto se conserva; podrás guardarlo cuando vuelva a activarse."
-                          : "This channel is paused. Your text is preserved; you can save it when the channel is enabled again."}
-                      </p>
-                    )}
-                    {currentRecommendation?.manualPriority && (
-                      <p className="presence__badge presence__priority-badge">
-                        {es
-                          ? "Primero por tu prioridad"
-                          : "First by your priority"}
-                      </p>
-                    )}
-                    {canManage &&
-                      recommended.status === "IN_REVIEW" &&
-                      publicationDetails(recommended)}
-                    {canManage && isActivePlatform(recommended.platform) && (
-                      <ReviewForm
-                        storageKey={reviewKey("draft", recommended.id)}
-                        onEditingChange={handleFeedbackOpen}
-                        key={recommended.id}
-                        locale={locale}
-                        approveLabel={es ? "Aprobar pieza" : "Approve piece"}
-                        showApprove={false}
-                        busy={busy || editingDrafts.has(recommended.id)}
-                        onReview={(decision, note) =>
-                          post(`drafts/${recommended.id}/package-review`, {
-                            decision,
-                            note,
-                            expectedUpdatedAt: recommended.updated_at,
-                            assetIds: recommendedAssets
-                              .filter((asset) => asset.status === "IN_REVIEW")
-                              .map((asset) => asset.id),
-                          })
+              )}
+            </section>
+          </div>
+          {["results", "community", "ads"].includes(tab) && (
+            <nav
+              className="phase-subnav"
+              aria-label="Seguimiento del contenido"
+            >
+              <button
+                type="button"
+                aria-pressed={tab === "results"}
+                onClick={() => setTab("results")}
+              >
+                Resultados
+              </button>
+              <button
+                type="button"
+                aria-pressed={tab === "community"}
+                onClick={() => setTab("community")}
+              >
+                Conversaciones
+              </button>
+              <button
+                type="button"
+                aria-pressed={tab === "ads"}
+                onClick={() => setTab("ads")}
+              >
+                Ideas de anuncios
+              </button>
+            </nav>
+          )}
+          {approvalNotice && (
+            <section
+              className="presence__approval-next"
+              role="status"
+              aria-live="polite"
+            >
+              <div>
+                <strong>
+                  {approvalNotice === "scheduled"
+                    ? (() => {
+                        const job = publicationJobs.find(
+                          (item) => item.draft_id === noticeDraftId,
+                        )
+                        if (!job)
+                          return es
+                            ? "La programación fue recibida; consultando el estado."
+                            : "Schedule request received; checking its status."
+                        const labels: Record<string, string> = es
+                          ? {
+                              SCHEDULED: "Publicación programada",
+                              PUBLISHING: "Publicación en curso",
+                              PUBLISHED: "Publicación confirmada",
+                              FAILED: "No se pudo publicar",
+                              VERIFYING: "Verificando el resultado",
+                              CANCELLED: "Programación cancelada",
+                            }
+                          : {
+                              SCHEDULED: "Post scheduled",
+                              PUBLISHING: "Publishing is in progress",
+                              PUBLISHED: "Publication confirmed",
+                              FAILED: "Publication failed",
+                              VERIFYING: "Checking the result",
+                              CANCELLED: "Schedule cancelled",
+                            }
+                        return (
+                          labels[job.status] ||
+                          (es
+                            ? "Estado de publicación actualizado"
+                            : "Publication status updated")
+                        )
+                      })()
+                    : approvalNotice === "piece"
+                      ? es
+                        ? "Pieza aprobada. Siguiente: publicarla."
+                        : "Piece approved. Next: publish it."
+                      : es
+                        ? "Texto aprobado. Revisa sus archivos antes de publicar."
+                        : "Copy approved. Review its media before publishing."}
+                </strong>
+                <p>
+                  {approvalNotice === "scheduled"
+                    ? (() => {
+                        const job = publicationJobs.find(
+                          (item) => item.draft_id === noticeDraftId,
+                        )
+                        if (
+                          job &&
+                          job.status === "PUBLISHED" &&
+                          job.published_url
+                        )
+                          return (
+                            <>
+                              <span>
+                                {job.account_name ||
+                                  platformNames[job.platform]}{" "}
+                                ·{" "}
+                              </span>
+                              <a
+                                href={job.published_url}
+                                target="_blank"
+                                rel="noreferrer"
+                              >
+                                {job.published_url}
+                              </a>
+                            </>
+                          )
+                        if (!job)
+                          return es
+                            ? "La programación fue recibida; consultando el estado."
+                            : "Schedule request received; checking its status."
+                        const account =
+                          job.account_name ||
+                          platformNames[job.platform] ||
+                          job.platform
+                        const detail =
+                          job.status === "FAILED"
+                            ? publicationFailureMessage(job.error_code, es)
+                            : job.status === "VERIFYING"
+                              ? es
+                                ? "El resultado aún no se puede confirmar. No se volverá a enviar automáticamente."
+                                : "The result cannot be confirmed yet. It will not be resent automatically."
+                              : job.status === "SCHEDULED" && job.scheduled_for
+                                ? `${new Intl.DateTimeFormat(es ? "es-MX" : "en-US", { dateStyle: "full", timeStyle: "short", timeZone: job.timezone }).format(new Date(job.scheduled_for))} · ${es ? "hora de Ciudad de México" : "Mexico City time"}`
+                                : es
+                                  ? "El estado se actualiza automáticamente."
+                                  : "Status updates automatically."
+                        return `${account} · ${detail}`
+                      })()
+                    : es
+                      ? "La aprobación editorial anterior no programó una publicación automática. Revisa la pieza de nuevo para programarla."
+                      : "This earlier editorial approval did not schedule a post. Review the piece again to schedule it."}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  setDraftStatus(
+                    noticeJob?.status === "PUBLISHED"
+                      ? "PUBLISHED"
+                      : "APPROVED",
+                  )
+                  setTab("drafts")
+                  setApprovalNotice(null)
+                }}
+              >
+                {noticeJob?.status === "PUBLISHED"
+                  ? es
+                    ? "Ver publicación real"
+                    : "View live post"
+                  : es
+                    ? "Ver contenido"
+                    : "View content"}
+              </button>
+              <button
+                type="button"
+                className="presence__approval-dismiss"
+                aria-label={
+                  es ? "Cerrar aviso de aprobación" : "Dismiss approval notice"
+                }
+                onClick={() => setApprovalNotice(null)}
+              >
+                ×
+              </button>
+            </section>
+          )}
+          {!canManage && (
+            <p className="presence__muted" role="note">
+              {es
+                ? "Puedes revisar este espacio. Los cambios requieren permisos de edición."
+                : "You can review this workspace. Changes require editing permissions."}
+            </p>
+          )}
+          {loading && (
+            <p className="presence__muted" role="status" aria-live="polite">
+              {es ? "Cargando esta sección…" : "Loading this section…"}
+            </p>
+          )}
+          {!loading && loadedView !== viewKey && !error && (
+            <p className="presence__muted" role="status">
+              {es
+                ? "La sección aún no está actualizada."
+                : "This section has not been refreshed yet."}{" "}
+              <button type="button" onClick={refreshPresenceView}>
+                {es ? "Actualizar vista" : "Refresh view"}
+              </button>
+            </p>
+          )}
+          {undo && (
+            <UndoNotice
+              key={`${undo.kind}:${undo.id}:${undo.version}`}
+              locale={locale}
+              itemTitle={undo.title}
+              busy={busy}
+              onDismiss={() =>
+                setUndo((current) =>
+                  current?.kind === undo.kind &&
+                  current.id === undo.id &&
+                  current.version === undo.version
+                    ? null
+                    : current,
+                )
+              }
+              onRestore={() =>
+                lifecycle(
+                  undo.kind,
+                  { id: undo.id, updated_at: undo.version },
+                  "restore",
+                  undo.title,
+                )
+              }
+            />
+          )}
+          {error && (
+            <div className="presence__error" role="alert">
+              {error}{" "}
+              <button onClick={refreshPresenceView}>
+                {reviewConflict
+                  ? es
+                    ? "Actualizar vista"
+                    : "Refresh view"
+                  : es
+                    ? "Reintentar"
+                    : "Retry"}
+              </button>
+            </div>
+          )}
+          {(tab === "publishing" || tab === "verification") && !loading && (
+            <PublicationStage
+              verification={tab === "verification"}
+              activePlatforms={dashboard?.activePlatforms}
+              drafts={drafts}
+              onReview={() => setTab("overview")}
+            />
+          )}
+          {tab !== "direction" && dashboard && (
+            <FloatingEditorial
+              section={
+                nav.find((item) => item[0] === tab)?.[1] || "Seguimiento"
+              }
+              channel={
+                tab === "drafts" && draftChannel !== "ALL"
+                  ? platformNames[draftChannel] || "General"
+                  : tab === "overview" && recommended
+                    ? platformNames[recommended.platform] || "General"
+                    : "General"
+              }
+              context={{
+                brief: dashboard.workPlan.brief,
+                activeChannels: dashboard.activePlatforms,
+                pendingReview: dashboard.activeAwaitingReview,
+                published: dashboard.published,
+                currentView:
+                  nav.find((item) => item[0] === tab)?.[1] || "Seguimiento",
+                loading,
+                filters:
+                  tab === "drafts"
+                    ? {
+                        channel:
+                          platformNames[draftChannel] || "Todas las redes",
+                        status:
+                          draftStatus === "ALL"
+                            ? "Todas las etapas"
+                            : displayStatus(draftStatus, es),
+                      }
+                    : tab === "ideas"
+                      ? {
+                          status:
+                            ideaStatus === "ACTIVE"
+                              ? "Ideas activas"
+                              : "Descartadas",
                         }
-                      />
+                      : tab === "production"
+                        ? {
+                            status:
+                              assetStatus === "ALL"
+                                ? "Todos los estados"
+                                : displayStatus(assetStatus, es),
+                          }
+                        : {},
+                visibleItems:
+                  tab === "drafts"
+                    ? visibleDrafts.slice(0, 8).map((item) => ({
+                        id: item.id,
+                        channel: platformNames[item.platform],
+                        status: displayStatus(item.status, es),
+                        text: item.body.slice(0, 650),
+                      }))
+                    : tab === "ideas"
+                      ? visibleIdeas.slice(0, 8).map((item) => ({
+                          id: item.id,
+                          title: item.title,
+                          angle: item.angle.slice(0, 400),
+                          status: item.status,
+                        }))
+                      : tab === "overview" && recommended
+                        ? [
+                            {
+                              id: recommended.id,
+                              channel: platformNames[recommended.platform],
+                              status: displayStatus(recommended.status, es),
+                              text: recommended.body.slice(0, 1200),
+                            },
+                          ]
+                        : tab === "production"
+                          ? visibleAssets.slice(0, 8).map((item) => ({
+                              id: item.id,
+                              draftId: item.draft_id,
+                              kind: item.kind,
+                              status: item.status,
+                            }))
+                          : [],
+                visibleItemCount:
+                  tab === "drafts"
+                    ? visibleDrafts.length
+                    : tab === "ideas"
+                      ? visibleIdeas.length
+                      : tab === "production"
+                        ? visibleAssets.length
+                        : undefined,
+              }}
+            />
+          )}
+          {tab === "direction" &&
+            (dashboard ? (
+              <ChannelDirection
+                actor={session.actor.email}
+                plan={dashboard.workPlan}
+                drafts={drafts}
+                onReview={(channel, status) => {
+                  setDraftChannel(channel)
+                  setDraftStatus(status)
+                  setTab("drafts")
+                }}
+                onResearch={() => setTab("ideas")}
+                channelSnapshots={channelSnapshots}
+              />
+            ) : (
+              <p role="status">Cargando el rumbo de tus canales…</p>
+            ))}
+          {tab === "overview" && (
+            <div className="presence__grid" aria-busy={loading}>
+              {recommended ? (
+                <section
+                  className="presence__panel presence__panel--full presence__review-desk"
+                  aria-label={es ? "Tu siguiente revisión" : "Your next review"}
+                >
+                  <div className="presence__review-heading">
+                    <div>
+                      <p className="presence__eyebrow">
+                        {es ? "EMPIEZA AQUÍ" : "START HERE"}
+                      </p>
+                      <h2>
+                        {recommendedIdea?.title ||
+                          (es ? "Tu siguiente pieza" : "Your next piece")}
+                      </h2>
+                    </div>
+                    <span className="presence__badge">
+                      {platformNames[recommended.platform]}
+                    </span>
+                    {recommended.risk === "HIGH" && (
+                      <span className="presence__badge presence__attention">
+                        {es ? "Revisión especial" : "Special review"}
+                      </span>
                     )}
-                    {priorityControls("drafts", recommended)}
-                    <details className="presence__provenance">
-                      <summary>
-                        {es ? "Público y propósito" : "Audience and purpose"}
-                      </summary>
-                      <dl>
-                        <dt>{es ? "Para quién" : "For whom"}</dt>
-                        <dd>
-                          {recommendedIdea?.audience ||
-                            (es
-                              ? "Público pendiente de definir"
-                              : "Audience not defined yet")}
-                        </dd>
-                        <dt>{es ? "Qué ofrecemos" : "What we offer"}</dt>
-                        <dd>
-                          {recommendedIdea?.offer ||
-                            (es
-                              ? "Por confirmar para esta pieza"
-                              : "To be confirmed for this post")}
-                        </dd>
-                        <dt>
+                    {!isActivePlatform(recommended.platform) && (
+                      <span className="presence__badge">
+                        {es ? "Red pausada" : "Channel paused"}
+                      </span>
+                    )}
+                  </div>
+                  <div className="presence__creative-layout">
+                    <a
+                      className="presence__piece-shortcut"
+                      href={`#review-main-${recommended.id}`}
+                    >
+                      {es ? "Revisar esta publicación" : "Review this post"}
+                    </a>
+                    <div className="presence__editable-preview">
+                      <SocialPostPreview
+                        locale={locale}
+                        expandCopy
+                        platform={recommended.platform}
+                        body={recommended.body}
+                        assets={previewAssets(recommendedAssets)}
+                        title={recommendedIdea?.title}
+                      />
+                      <CaptionEditor
+                        key={recommended.id}
+                        draft={recommended}
+                        locale={locale}
+                        csrfToken={session.csrfToken}
+                        canManage={canManage}
+                        disabled={
+                          busy || !isActivePlatform(recommended.platform)
+                        }
+                        onSaved={applyDraftRevision}
+                        onOpenChange={handleEditorOpen}
+                      />
+                    </div>
+                    <aside
+                      className="presence__creative-brief"
+                      id={`review-main-${recommended.id}`}
+                    >
+                      <h3>{es ? "Tu revisión" : "Your review"}</h3>
+                      {!isActivePlatform(recommended.platform) && (
+                        <p role="status" className="presence__muted">
                           {es
-                            ? "Objetivo actual del estudio"
-                            : "Current studio objective"}
-                        </dt>
-                        <dd>
-                          {dashboard?.workPlan.brief?.objective ||
-                            (es ? "Por confirmar" : "To be confirmed")}
-                        </dd>
-                      </dl>
-                    </details>
-                    <p className="presence__muted">
-                      {es
-                        ? "Al aprobar, la pieza queda programada para la cuenta y hora indicadas."
-                        : "Approval schedules the reviewed post for the account and time shown."}
-                    </p>
-                    <details className="presence__provenance">
-                      <summary>
+                            ? "Esta red está pausada. Tu texto se conserva; podrás guardarlo cuando vuelva a activarse."
+                            : "This channel is paused. Your text is preserved; you can save it when the channel is enabled again."}
+                        </p>
+                      )}
+                      {currentRecommendation?.manualPriority && (
+                        <p className="presence__badge presence__priority-badge">
+                          {es
+                            ? "Primero por tu prioridad"
+                            : "First by your priority"}
+                        </p>
+                      )}
+                      {canManage &&
+                        recommended.status === "IN_REVIEW" &&
+                        publicationDetails(recommended)}
+                      {canManage && isActivePlatform(recommended.platform) && (
+                        <ReviewForm
+                          storageKey={reviewKey("draft", recommended.id)}
+                          onEditingChange={handleFeedbackOpen}
+                          key={recommended.id}
+                          locale={locale}
+                          approveLabel={es ? "Aprobar pieza" : "Approve piece"}
+                          showApprove={false}
+                          busy={busy || editingDrafts.has(recommended.id)}
+                          onReview={(decision, note) =>
+                            post(`drafts/${recommended.id}/package-review`, {
+                              decision,
+                              note,
+                              expectedUpdatedAt: recommended.updated_at,
+                              assetIds: recommendedAssets
+                                .filter((asset) => asset.status === "IN_REVIEW")
+                                .map((asset) => asset.id),
+                            })
+                          }
+                        />
+                      )}
+                      {priorityControls("drafts", recommended)}
+                      <details className="presence__provenance">
+                        <summary>
+                          {es ? "Público y propósito" : "Audience and purpose"}
+                        </summary>
+                        <dl>
+                          <dt>{es ? "Para quién" : "For whom"}</dt>
+                          <dd>
+                            {recommendedIdea?.audience ||
+                              (es
+                                ? "Público pendiente de definir"
+                                : "Audience not defined yet")}
+                          </dd>
+                          <dt>{es ? "Qué ofrecemos" : "What we offer"}</dt>
+                          <dd>
+                            {recommendedIdea?.offer ||
+                              (es
+                                ? "Por confirmar para esta pieza"
+                                : "To be confirmed for this post")}
+                          </dd>
+                          <dt>
+                            {es
+                              ? "Objetivo actual del estudio"
+                              : "Current studio objective"}
+                          </dt>
+                          <dd>
+                            {dashboard?.workPlan.brief?.objective ||
+                              (es ? "Por confirmar" : "To be confirmed")}
+                          </dd>
+                        </dl>
+                      </details>
+                      <p className="presence__muted">
                         {es
-                          ? "Origen, derechos y detalles"
-                          : "Origin, rights and details"}
+                          ? "Al aprobar, la pieza queda programada para la cuenta y hora indicadas."
+                          : "Approval schedules the reviewed post for the account and time shown."}
+                      </p>
+                      <details className="presence__provenance">
+                        <summary>
+                          {es
+                            ? "Origen, derechos y detalles"
+                            : "Origin, rights and details"}
+                        </summary>
+                        <p>
+                          {recommendedIdea?.plan_version ===
+                          dashboard?.workPlan.version
+                            ? es
+                              ? "Sigue la dirección creativa actual."
+                              : "Matches the current creative direction."
+                            : es
+                              ? "Viene de un plan anterior; comprueba que siga encajando."
+                              : "From an earlier plan; check the audience fit."}
+                        </p>
+                        {recommendedIdea?.next_action && (
+                          <p>
+                            {es
+                              ? "Indicación de preparación:"
+                              : "Production instruction:"}{" "}
+                            {recommendedIdea.next_action}
+                          </p>
+                        )}
+                        {recommendedIdea?.evidence && (
+                          <p>
+                            {recommendedIdea.origin === "JORGE"
+                              ? "Jorge"
+                              : "dev01 · HQ"}{" "}
+                            · {recommendedIdea.evidence}
+                          </p>
+                        )}
+                        {recommendedIdea?.source_url && (
+                          <a
+                            href={recommendedIdea.source_url}
+                            target="_blank"
+                            rel="noreferrer"
+                          >
+                            {es ? "Consultar fuente" : "View source"} ↗
+                          </a>
+                        )}
+                        {recommendedAssets.map((a) => (
+                          <p key={a.id}>
+                            {a.rights_basis} · {a.rights_note}
+                          </p>
+                        ))}
+                        {currentRecommendation &&
+                          currentRecommendation.linked > 0 && (
+                            <p>
+                              {currentRecommendation.linked}{" "}
+                              {es
+                                ? "conversaciones vinculadas;"
+                                : "linked conversations;"}{" "}
+                              {currentRecommendation.wins}{" "}
+                              {es
+                                ? "ventas confirmadas en piezas comparables."
+                                : "confirmed sales for comparable pieces."}
+                            </p>
+                          )}
+                      </details>
+                      {canManage && (
+                        <RecoveryActions
+                          description={
+                            es
+                              ? "Se descartarán el texto y sus archivos pendientes. Podrás recuperarlos desde Descartadas."
+                              : "The text and its pending assets will be discarded. You can restore them from Discarded."
+                          }
+                          key={`drafts:${recommended.id}:${recommended.updated_at}`}
+                          locale={locale}
+                          entityLabel={es ? "publicación" : "post"}
+                          itemTitle={recommendedIdea?.title || "Brunova"}
+                          busy={
+                            busy ||
+                            !isActivePlatform(recommended.platform) ||
+                            editingDrafts.has(recommended.id) ||
+                            feedbackEditing.has(
+                              reviewKey("draft", recommended.id),
+                            )
+                          }
+                          onDiscard={() =>
+                            lifecycle(
+                              "drafts",
+                              recommended,
+                              "discard",
+                              recommendedIdea?.title || "Brunova",
+                            )
+                          }
+                        />
+                      )}
+                    </aside>
+                  </div>
+                </section>
+              ) : (
+                canShowEmpty &&
+                dashboard && (
+                  <p>
+                    {es
+                      ? "Estás al día con la revisión de tus canales."
+                      : "Your channels have no pending reviews."}
+                  </p>
+                )
+              )}
+              <details className="presence__panel presence__panel--full">
+                <summary>
+                  <strong>
+                    {es ? "Público y oferta" : "Audience and offer"}
+                  </strong>{" "}
+                  · {es ? "Editar" : "Edit"}
+                </summary>
+                <p>{dashboard?.workPlan.brief?.audience}</p>
+                <PresenceWorkPlan
+                  locale={locale}
+                  plan={dashboard?.workPlan}
+                  canManage={canManage}
+                  csrf={session.csrfToken}
+                  onSaved={load}
+                  onEditingChange={setPlanEditing}
+                />
+              </details>
+              <section className="presence__panel presence__panel--full">
+                <p className="presence__eyebrow">
+                  {es ? "CANALES ACTIVOS" : "ACTIVE CHANNELS"}
+                </p>
+                <h2>{es ? "Canales de publicación" : "Publishing channels"}</h2>
+                <p className="presence__muted">
+                  {es
+                    ? "El equipo prepara contenido para los canales habilitados. Cada pieza necesita revisión antes de publicarse; un cero significa que todavía no hay comprobante registrado."
+                    : "The team prepares work for enabled channels. Every piece needs review before publication; zero means there is no recorded post receipt yet."}
+                </p>
+                <div className="presence__channels">
+                  {channelProgress.map((channel) => (
+                    <div className="presence__channel" key={channel.platform}>
+                      <strong>{channel.name}</strong>
+                      <span>
+                        {channel.review} {es ? "por revisar" : "to review"}
+                      </span>
+                      <span>
+                        {channel.approved} {es ? "aprobadas" : "approved"}
+                      </span>
+                      <span>
+                        {channel.published} {es ? "publicadas" : "published"}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              </section>
+              <section className="presence__panel">
+                <p className="presence__eyebrow">
+                  {es ? "RESULTADOS" : "RESULTS"}
+                </p>
+                <div className="presence__metric">
+                  <strong>{dashboard?.published ?? "—"}</strong>
+                  <span>
+                    {es ? "publicaciones registradas" : "recorded posts"}
+                  </span>
+                </div>
+                <div className="presence__metric">
+                  <strong>{dashboard?.explicitInterest ?? "—"}</strong>
+                  <span>
+                    {es
+                      ? "señales de interés explícito"
+                      : "explicit interest signals"}
+                  </span>
+                </div>
+              </section>
+              <details className="presence__panel presence__system-details">
+                <summary>
+                  {es ? "Actividad del equipo" : "Team activity"}
+                </summary>
+                <p className="presence__eyebrow">
+                  {es ? "VENTANAS RECIENTES" : "RECENT WINDOWS"}
+                </p>
+                <h2>{es ? "Qué hizo el Engine" : "What the Engine did"}</h2>
+                {dashboard?.latestRuns.length ? (
+                  dashboard.latestRuns.map((r) => (
+                    <details className="presence__run" key={r.id}>
+                      <summary>
+                        <strong>
+                          {r.status === "RUNNING"
+                            ? es
+                              ? "En curso"
+                              : "Running"
+                            : es
+                              ? runStatusNames[r.status] ||
+                                r.status.toLowerCase()
+                              : r.status.toLowerCase()}
+                        </strong>
+                        <span>
+                          {new Date(r.started_at).toLocaleString(locale)}
+                        </span>
                       </summary>
                       <p>
-                        {recommendedIdea?.plan_version ===
-                        dashboard?.workPlan.version
-                          ? es
-                            ? "Sigue la dirección creativa actual."
-                            : "Matches the current creative direction."
-                          : es
-                            ? "Viene de un plan anterior; comprueba que siga encajando."
-                            : "From an earlier plan; check the audience fit."}
+                        {r.summary ||
+                          (es
+                            ? "Todavía no hay un resumen registrado."
+                            : "No summary recorded yet.")}
                       </p>
-                      {recommendedIdea?.next_action && (
-                        <p>
+                    </details>
+                  ))
+                ) : canShowEmpty ? (
+                  <p className="presence__muted">
+                    {es
+                      ? "Aún no hay una ventana registrada."
+                      : "No recorded window yet."}
+                  </p>
+                ) : null}
+              </details>
+            </div>
+          )}
+          {tab === "ideas" && (
+            <div className="presence__grid" aria-busy={loading}>
+              {canManage && (
+                <ManualEntry
+                  id="presence-add-idea"
+                  title={es ? "Agregar mi idea" : "Add my idea"}
+                  description={
+                    es
+                      ? "Cuéntanos qué quieres comunicar. El equipo investigará cómo respaldarlo."
+                      : "Tell us what you want to communicate. The team will research the supporting evidence."
+                  }
+                  savedLabel={
+                    es
+                      ? "Idea guardada · por investigar"
+                      : "Idea saved · awaiting research"
+                  }
+                >
+                  <form
+                    onSubmit={(event) => {
+                      const data = formValues(event)
+                      void post("ideas/intake", {
+                        title: data.title,
+                        brief: data.brief,
+                        priority: data.priority,
+                        ...(String(data.sourceUrl).trim()
+                          ? { sourceUrl: data.sourceUrl }
+                          : {}),
+                        ...(String(data.sourceNote).trim()
+                          ? { sourceNote: data.sourceNote }
+                          : {}),
+                      })
+                    }}
+                  >
+                    <label>
+                      {es
+                        ? "¿De qué quieres hablar?"
+                        : "What do you want to talk about?"}
+                      <input
+                        name="title"
+                        required
+                        maxLength={160}
+                        placeholder={
+                          es
+                            ? "Por ejemplo: menos trabajo copiando datos"
+                            : "For example: less time copying data"
+                        }
+                      />
+                    </label>
+                    <label>
+                      {es ? "Cuéntanos la idea" : "Tell us your idea"}
+                      <textarea
+                        name="brief"
+                        required
+                        minLength={10}
+                        maxLength={1000}
+                        rows={4}
+                        placeholder={
+                          es
+                            ? "Una situación, algo que aprendiste o lo que te gustaría mostrar…"
+                            : "A situation, something you learned, or what you would like to show…"
+                        }
+                      />
+                    </label>
+                    <label>
+                      {es ? "Prioridad" : "Priority"}
+                      <select name="priority">
+                        <option value="NORMAL">
+                          {es ? "Normal" : "Normal"}
+                        </option>
+                        <option value="HIGH">
                           {es
-                            ? "Indicación de preparación:"
-                            : "Production instruction:"}{" "}
-                          {recommendedIdea.next_action}
-                        </p>
-                      )}
-                      {recommendedIdea?.evidence && (
+                            ? "Alta · preparar primero"
+                            : "High · prepare first"}
+                        </option>
+                      </select>
+                    </label>
+                    <details className="presence__provenance">
+                      <summary>
+                        {es
+                          ? "Tengo una fuente (opcional)"
+                          : "I have a source (optional)"}
+                      </summary>
+                      <label>
+                        {es ? "Enlace a la fuente" : "Source link"}
+                        <input
+                          name="sourceUrl"
+                          maxLength={1200}
+                          type="url"
+                          pattern="https://.*"
+                          placeholder="https://"
+                        />
+                      </label>
+                      <label>
+                        {es
+                          ? "¿Qué vale la pena mirar ahí?"
+                          : "What should we look at there?"}
+                        <textarea name="sourceNote" maxLength={1000} />
+                      </label>
+                    </details>
+                    <button disabled={busy}>
+                      {es ? "Guardar para investigar" : "Save for research"}
+                    </button>
+                  </form>
+                </ManualEntry>
+              )}
+
+              <section className="presence__panel presence__panel--full">
+                <p className="presence__eyebrow">
+                  {es ? "INSPIRACIÓN" : "INSPIRATION"}
+                </p>
+                <h2>
+                  {es
+                    ? "Ideas para la próxima publicación"
+                    : "Ideas for the next post"}
+                </h2>
+                <div
+                  className="presence__filters"
+                  role="group"
+                  aria-label={es ? "Estado de las ideas" : "Idea status"}
+                >
+                  <button
+                    type="button"
+                    aria-pressed={ideaStatus === "ACTIVE"}
+                    onClick={() => setIdeaStatus("ACTIVE")}
+                  >
+                    {es ? "Ideas activas" : "Active ideas"}
+                  </button>
+                  <button
+                    type="button"
+                    aria-pressed={ideaStatus === "ARCHIVED"}
+                    onClick={() => setIdeaStatus("ARCHIVED")}
+                  >
+                    {es ? "Descartadas" : "Discarded"}
+                  </button>
+                </div>
+                {visibleIdeas.map((idea) => (
+                  <article className="presence__row" key={idea.id}>
+                    <span className="presence__badge">{ideaLabel(idea)}</span>
+                    <h3>{idea.title}</h3>
+                    {idea.angle && (
+                      <p className="presence__idea-angle">
+                        {idea.angle.length > 240
+                          ? `${idea.angle.slice(0, 240)}…`
+                          : idea.angle}
+                      </p>
+                    )}
+                    {!["ARCHIVED", "DISCARDED"].includes(idea.status) &&
+                      priorityControls("ideas", idea)}
+                    <details className="presence__provenance">
+                      <summary>
+                        {es ? "Enfoque y fuentes" : "Angle and sources"}
+                      </summary>
+                      {idea.angle.length > 240 && <p>{idea.angle}</p>}
+                      {idea.audience && (
                         <p>
-                          {recommendedIdea.origin === "JORGE"
-                            ? "Jorge"
-                            : "dev01 · HQ"}{" "}
-                          · {recommendedIdea.evidence}
+                          <strong>{es ? "Para quién" : "For whom"}</strong>
+                          <br />
+                          {idea.audience}
                         </p>
                       )}
-                      {recommendedIdea?.source_url && (
+                      {idea.source_note && <p>{idea.source_note}</p>}
+                      {idea.evidence && <p>{idea.evidence}</p>}
+                      {idea.source_url && (
                         <a
-                          href={recommendedIdea.source_url}
+                          href={idea.source_url}
                           target="_blank"
                           rel="noreferrer"
                         >
-                          {es ? "Consultar fuente" : "View source"} ↗
+                          {es ? "Consultar fuente" : "View source"}
                         </a>
                       )}
-                      {recommendedAssets.map((a) => (
-                        <p key={a.id}>
-                          {a.rights_basis} · {a.rights_note}
-                        </p>
-                      ))}
-                      {currentRecommendation &&
-                        currentRecommendation.linked > 0 && (
-                          <p>
-                            {currentRecommendation.linked}{" "}
-                            {es
-                              ? "conversaciones vinculadas;"
-                              : "linked conversations;"}{" "}
-                            {currentRecommendation.wins}{" "}
-                            {es
-                              ? "ventas confirmadas en piezas comparables."
-                              : "confirmed sales for comparable pieces."}
-                          </p>
-                        )}
+                      <p>
+                        {new Date(idea.created_at).toLocaleDateString(locale)}
+                      </p>
                     </details>
                     {canManage && (
                       <RecoveryActions
                         description={
                           es
-                            ? "Se descartarán el texto y sus archivos pendientes. Podrás recuperarlos desde Descartadas."
-                            : "The text and its pending assets will be discarded. You can restore them from Discarded."
+                            ? "Esta idea saldrá de la cola. Sus publicaciones existentes se conservan."
+                            : "This idea will leave the queue. Its existing posts will be preserved."
                         }
-                        key={`drafts:${recommended.id}:${recommended.updated_at}`}
+                        key={`ideas:${idea.id}:${idea.updated_at}`}
                         locale={locale}
-                        entityLabel={es ? "publicación" : "post"}
-                        itemTitle={recommendedIdea?.title || "Brunova"}
-                        busy={
-                          busy ||
-                          !isActivePlatform(recommended.platform) ||
-                          editingDrafts.has(recommended.id) ||
-                          feedbackEditing.has(
-                            reviewKey("draft", recommended.id),
-                          )
-                        }
+                        entityLabel={es ? "idea" : "idea"}
+                        itemTitle={idea.title}
+                        busy={busy}
+                        discarded={["ARCHIVED", "DISCARDED"].includes(
+                          idea.status,
+                        )}
                         onDiscard={() =>
-                          lifecycle(
-                            "drafts",
-                            recommended,
-                            "discard",
-                            recommendedIdea?.title || "Brunova",
-                          )
+                          lifecycle("ideas", idea, "archive", idea.title)
+                        }
+                        onRestore={() =>
+                          lifecycle("ideas", idea, "restore", idea.title)
                         }
                       />
                     )}
-                  </aside>
-                </div>
-              </section>
-            ) : (
-              canShowEmpty &&
-              dashboard && (
-                <p>
-                  {es
-                    ? "Estás al día con la revisión de tus canales."
-                    : "Your channels have no pending reviews."}
-                </p>
-              )
-            )}
-            <details className="presence__panel presence__panel--full">
-              <summary>
-                <strong>
-                  {es ? "Público y oferta" : "Audience and offer"}
-                </strong>{" "}
-                · {es ? "Editar" : "Edit"}
-              </summary>
-              <p>{dashboard?.workPlan.brief?.audience}</p>
-              <PresenceWorkPlan
-                locale={locale}
-                plan={dashboard?.workPlan}
-                canManage={canManage}
-                csrf={session.csrfToken}
-                onSaved={load}
-                onEditingChange={setPlanEditing}
-              />
-            </details>
-            <section className="presence__panel presence__panel--full">
-              <p className="presence__eyebrow">
-                {es ? "CANALES ACTIVOS" : "ACTIVE CHANNELS"}
-              </p>
-              <h2>{es ? "Canales de publicación" : "Publishing channels"}</h2>
-              <p className="presence__muted">
-                {es
-                  ? "El equipo prepara contenido para los canales habilitados. Cada pieza necesita revisión antes de publicarse; un cero significa que todavía no hay comprobante registrado."
-                  : "The team prepares work for enabled channels. Every piece needs review before publication; zero means there is no recorded post receipt yet."}
-              </p>
-              <div className="presence__channels">
-                {channelProgress.map((channel) => (
-                  <div className="presence__channel" key={channel.platform}>
-                    <strong>{channel.name}</strong>
-                    <span>
-                      {channel.review} {es ? "por revisar" : "to review"}
-                    </span>
-                    <span>
-                      {channel.approved} {es ? "aprobadas" : "approved"}
-                    </span>
-                    <span>
-                      {channel.published} {es ? "publicadas" : "published"}
-                    </span>
-                  </div>
+                  </article>
                 ))}
-              </div>
-            </section>
-            <section className="presence__panel">
-              <p className="presence__eyebrow">
-                {es ? "RESULTADOS" : "RESULTS"}
-              </p>
-              <div className="presence__metric">
-                <strong>{dashboard?.published ?? "—"}</strong>
-                <span>
-                  {es ? "publicaciones registradas" : "recorded posts"}
-                </span>
-              </div>
-              <div className="presence__metric">
-                <strong>{dashboard?.explicitInterest ?? "—"}</strong>
-                <span>
-                  {es
-                    ? "señales de interés explícito"
-                    : "explicit interest signals"}
-                </span>
-              </div>
-            </section>
-            <details className="presence__panel presence__system-details">
-              <summary>{es ? "Actividad del equipo" : "Team activity"}</summary>
-              <p className="presence__eyebrow">
-                {es ? "VENTANAS RECIENTES" : "RECENT WINDOWS"}
-              </p>
-              <h2>{es ? "Qué hizo el Engine" : "What the Engine did"}</h2>
-              {dashboard?.latestRuns.length ? (
-                dashboard.latestRuns.map((r) => (
-                  <details className="presence__run" key={r.id}>
-                    <summary>
-                      <strong>
-                        {r.status === "RUNNING"
-                          ? es
-                            ? "En curso"
-                            : "Running"
-                          : es
-                            ? runStatusNames[r.status] || r.status.toLowerCase()
-                            : r.status.toLowerCase()}
-                      </strong>
-                      <span>
-                        {new Date(r.started_at).toLocaleString(locale)}
-                      </span>
-                    </summary>
-                    <p>
-                      {r.summary ||
-                        (es
-                          ? "Todavía no hay un resumen registrado."
-                          : "No summary recorded yet.")}
-                    </p>
-                  </details>
-                ))
-              ) : canShowEmpty ? (
-                <p className="presence__muted">
-                  {es
-                    ? "Aún no hay una ventana registrada."
-                    : "No recorded window yet."}
-                </p>
-              ) : null}
-            </details>
-          </div>
-        )}
-        {tab === "ideas" && (
-          <div className="presence__grid" aria-busy={loading}>
-            {canManage && (
-              <ManualEntry
-                id="presence-add-idea"
-                title={es ? "Agregar mi idea" : "Add my idea"}
-                description={
-                  es
-                    ? "Cuéntanos qué quieres comunicar. El equipo investigará cómo respaldarlo."
-                    : "Tell us what you want to communicate. The team will research the supporting evidence."
-                }
-                savedLabel={
-                  es
-                    ? "Idea guardada · por investigar"
-                    : "Idea saved · awaiting research"
-                }
-              >
-                <form
-                  onSubmit={(event) => {
-                    const data = formValues(event)
-                    void post("ideas/intake", {
-                      title: data.title,
-                      brief: data.brief,
-                      priority: data.priority,
-                      ...(String(data.sourceUrl).trim()
-                        ? { sourceUrl: data.sourceUrl }
-                        : {}),
-                      ...(String(data.sourceNote).trim()
-                        ? { sourceNote: data.sourceNote }
-                        : {}),
-                    })
-                  }}
-                >
-                  <label>
-                    {es
-                      ? "¿De qué quieres hablar?"
-                      : "What do you want to talk about?"}
-                    <input
-                      name="title"
-                      required
-                      maxLength={160}
-                      placeholder={
-                        es
-                          ? "Por ejemplo: menos trabajo copiando datos"
-                          : "For example: less time copying data"
-                      }
-                    />
-                  </label>
-                  <label>
-                    {es ? "Cuéntanos la idea" : "Tell us your idea"}
-                    <textarea
-                      name="brief"
-                      required
-                      minLength={10}
-                      maxLength={1000}
-                      rows={4}
-                      placeholder={
-                        es
-                          ? "Una situación, algo que aprendiste o lo que te gustaría mostrar…"
-                          : "A situation, something you learned, or what you would like to show…"
-                      }
-                    />
-                  </label>
-                  <label>
-                    {es ? "Prioridad" : "Priority"}
-                    <select name="priority">
-                      <option value="NORMAL">{es ? "Normal" : "Normal"}</option>
-                      <option value="HIGH">
-                        {es
-                          ? "Alta · preparar primero"
-                          : "High · prepare first"}
-                      </option>
-                    </select>
-                  </label>
-                  <details className="presence__provenance">
-                    <summary>
-                      {es
-                        ? "Tengo una fuente (opcional)"
-                        : "I have a source (optional)"}
-                    </summary>
-                    <label>
-                      {es ? "Enlace a la fuente" : "Source link"}
-                      <input
-                        name="sourceUrl"
-                        maxLength={1200}
-                        type="url"
-                        pattern="https://.*"
-                        placeholder="https://"
-                      />
-                    </label>
-                    <label>
-                      {es
-                        ? "¿Qué vale la pena mirar ahí?"
-                        : "What should we look at there?"}
-                      <textarea name="sourceNote" maxLength={1000} />
-                    </label>
-                  </details>
-                  <button disabled={busy}>
-                    {es ? "Guardar para investigar" : "Save for research"}
-                  </button>
-                </form>
-              </ManualEntry>
-            )}
-
-            <section className="presence__panel presence__panel--full">
-              <p className="presence__eyebrow">
-                {es ? "INSPIRACIÓN" : "INSPIRATION"}
-              </p>
-              <h2>
-                {es
-                  ? "Ideas para la próxima publicación"
-                  : "Ideas for the next post"}
-              </h2>
-              <div
-                className="presence__filters"
-                role="group"
-                aria-label={es ? "Estado de las ideas" : "Idea status"}
-              >
-                <button
-                  type="button"
-                  aria-pressed={ideaStatus === "ACTIVE"}
-                  onClick={() => setIdeaStatus("ACTIVE")}
-                >
-                  {es ? "Ideas activas" : "Active ideas"}
-                </button>
-                <button
-                  type="button"
-                  aria-pressed={ideaStatus === "ARCHIVED"}
-                  onClick={() => setIdeaStatus("ARCHIVED")}
-                >
-                  {es ? "Descartadas" : "Discarded"}
-                </button>
-              </div>
-              {visibleIdeas.map((idea) => (
-                <article className="presence__row" key={idea.id}>
-                  <span className="presence__badge">{ideaLabel(idea)}</span>
-                  <h3>{idea.title}</h3>
-                  {idea.angle && (
-                    <p className="presence__idea-angle">
-                      {idea.angle.length > 240
-                        ? `${idea.angle.slice(0, 240)}…`
-                        : idea.angle}
-                    </p>
-                  )}
-                  {!["ARCHIVED", "DISCARDED"].includes(idea.status) &&
-                    priorityControls("ideas", idea)}
-                  <details className="presence__provenance">
-                    <summary>
-                      {es ? "Enfoque y fuentes" : "Angle and sources"}
-                    </summary>
-                    {idea.angle.length > 240 && <p>{idea.angle}</p>}
-                    {idea.audience && (
-                      <p>
-                        <strong>{es ? "Para quién" : "For whom"}</strong>
-                        <br />
-                        {idea.audience}
-                      </p>
-                    )}
-                    {idea.source_note && <p>{idea.source_note}</p>}
-                    {idea.evidence && <p>{idea.evidence}</p>}
-                    {idea.source_url && (
-                      <a
-                        href={idea.source_url}
-                        target="_blank"
-                        rel="noreferrer"
-                      >
-                        {es ? "Consultar fuente" : "View source"}
-                      </a>
-                    )}
-                    <p>
-                      {new Date(idea.created_at).toLocaleDateString(locale)}
-                    </p>
-                  </details>
-                  {canManage && (
-                    <RecoveryActions
-                      description={
-                        es
-                          ? "Esta idea saldrá de la cola. Sus publicaciones existentes se conservan."
-                          : "This idea will leave the queue. Its existing posts will be preserved."
-                      }
-                      key={`ideas:${idea.id}:${idea.updated_at}`}
-                      locale={locale}
-                      entityLabel={es ? "idea" : "idea"}
-                      itemTitle={idea.title}
-                      busy={busy}
-                      discarded={["ARCHIVED", "DISCARDED"].includes(
-                        idea.status,
-                      )}
-                      onDiscard={() =>
-                        lifecycle("ideas", idea, "archive", idea.title)
-                      }
-                      onRestore={() =>
-                        lifecycle("ideas", idea, "restore", idea.title)
-                      }
-                    />
-                  )}
-                </article>
-              ))}
-              {pages.ideas.hasMore && (
-                <button
-                  type="button"
-                  disabled={busy || !pages.ideas.nextCursor}
-                  onClick={() => void loadMore("ideas")}
-                >
-                  {es ? "Cargar más ideas" : "Load more ideas"}
-                </button>
-              )}
-              {canShowEmpty && !visibleIdeas.length && (
-                <p className="presence__muted">
-                  {ideaStatus === "ARCHIVED"
-                    ? es
-                      ? "No hay ideas descartadas. Las que descartes aparecerán aquí para recuperarlas."
-                      : "No discarded ideas. Anything you discard will appear here for recovery."
-                    : es
-                      ? "Agrega una idea arriba; el equipo buscará cómo desarrollarla."
-                      : "Add an idea above; the team will research how to develop it."}
-                </p>
-              )}
-            </section>
-          </div>
-        )}
-        {tab === "drafts" && (
-          <div className="presence__grid" aria-busy={loading}>
-            {canManage && (
-              <ManualEntry
-                id="presence-add-draft"
-                title={es ? "Preparar publicación" : "Prepare a post"}
-                description={
-                  es
-                    ? "Elige una idea investigada y escribe el texto que quieres revisar."
-                    : "Choose a researched idea and write the copy you want to review."
-                }
-                savedLabel={es ? "Guardado" : "Saved"}
-              >
-                <form
-                  onSubmit={(event) => {
-                    const data = formValues(event)
-                    void post("drafts", {
-                      ...data,
-                      body: composePublicationRevision(
-                        { body: "", platform: String(data.platform) },
-                        String(data.body),
-                      ),
-                    })
-                  }}
-                >
-                  <label>
-                    {es ? "Idea" : "Idea"}
-                    <select name="ideaId" required>
-                      {qualifiedIdeas.map((i) => (
-                        <option key={i.id} value={i.id}>
-                          {i.title}
-                        </option>
-                      ))}
-                    </select>
-                  </label>
-                  <label>
-                    {es ? "Red" : "Channel"}
-                    <select name="platform" required>
-                      {draftPlatforms.map(([value, name]) => (
-                        <option key={value} value={value}>
-                          {name}
-                        </option>
-                      ))}
-                    </select>
-                  </label>
-                  <label>
-                    {es ? "Nivel de revisión" : "Review level"}
-                    <select name="risk">
-                      <option value="LOW">
-                        {es ? "Habitual" : "Standard"}
-                      </option>
-                      <option value="MEDIUM">
-                        {es ? "Con atención especial" : "Needs attention"}
-                      </option>
-                      <option value="HIGH">
-                        {es ? "Revisión especial" : "Special review"}
-                      </option>
-                    </select>
-                  </label>
-                  <label>
-                    {es ? "Texto de la publicación" : "Publication copy"}
-                    <textarea
-                      name="body"
-                      required
-                      minLength={20}
-                      maxLength={5978}
-                      rows={6}
-                      placeholder={
-                        es
-                          ? "Escribe lo que leerá tu público…"
-                          : "Write what your audience will read…"
-                      }
-                    />
-                  </label>
-                  <label>
-                    {es ? "Idea visual (opcional)" : "Visual idea (optional)"}
-                    <textarea
-                      name="visualBrief"
-                      maxLength={1000}
-                      placeholder={
-                        es
-                          ? "Opcional: qué imagen o video acompañaría este texto"
-                          : "Optional: the image or video that could accompany this copy"
-                      }
-                    />
-                  </label>
-                  <label>
-                    {es ? "Prioridad" : "Priority"}
-                    <select name="priority">
-                      <option value="NORMAL">Normal</option>
-                      <option value="HIGH">
-                        {es
-                          ? "Alta · preparar primero"
-                          : "High · prepare first"}
-                      </option>
-                    </select>
-                  </label>
-                  {canShowEmpty && !qualifiedIdeas.length && (
-                    <p className="presence__muted">
-                      {es
-                        ? "Aquí aparecerán las ideas con respaldo y enfoque actual. Las que digan Falta respaldo o Revisar enfoque necesitan preparación en Inspiración."
-                        : "Ideas with evidence and a current direction appear here. Evidence needed and Review the direction ideas need preparation in Inspiration."}
-                    </p>
-                  )}
-                  {canShowEmpty && !draftPlatforms.length && (
-                    <p className="presence__muted">
-                      {es
-                        ? "Elige una red activa en Público y oferta para preparar publicaciones."
-                        : "Choose an active channel in Audience and offer to prepare posts."}
-                    </p>
-                  )}
+                {pages.ideas.hasMore && (
                   <button
-                    disabled={
-                      busy || !qualifiedIdeas.length || !draftPlatforms.length
-                    }
-                  >
-                    {es ? "Enviar a revisión" : "Send for review"}
-                  </button>
-                </form>
-              </ManualEntry>
-            )}
-
-            <section className="presence__panel presence__panel--full">
-              <p className="presence__eyebrow">
-                {es ? "CONTENIDO" : "CONTENT"}
-              </p>
-              <h2>
-                {es
-                  ? "Una versión para cada medio"
-                  : "A version for each channel"}
-              </h2>
-              <div className="presence__filters">
-                <div
-                  role="group"
-                  aria-label={es ? "Estado de las piezas" : "Content status"}
-                >
-                  {[
-                    ["IN_REVIEW", es ? "Por revisar" : "To review"],
-                    ["APPROVED", es ? "Aprobadas" : "Approved"],
-                    ["PUBLISHED", es ? "Publicadas" : "Published"],
-                    [
-                      "CHANGES_REQUESTED",
-                      es ? "Cambios solicitados" : "Changes requested",
-                    ],
-                    ["DISCARDED", es ? "Descartadas" : "Discarded"],
-                    ["ALL", es ? "Todas las etapas" : "All stages"],
-                  ].map(([value, label]) => (
-                    <button
-                      type="button"
-                      key={value}
-                      aria-pressed={draftStatus === value}
-                      onClick={() => setDraftStatus(value!)}
-                    >
-                      {label}
-                    </button>
-                  ))}
-                </div>
-                <label>
-                  {es ? "Red" : "Channel"}
-                  <select
-                    value={draftChannel}
-                    onChange={(e) => setDraftChannel(e.target.value)}
-                  >
-                    <option value="ALL">
-                      {es ? "Todas las redes" : "All channels"}
-                    </option>
-                    {Object.entries(platformNames)
-                      .filter(([key]) =>
-                        dashboard?.activePlatforms.includes(key),
-                      )
-                      .map(([key, name]) => (
-                        <option value={key} key={key}>
-                          {name}
-                        </option>
-                      ))}
-                  </select>
-                </label>
-              </div>
-              {visibleDrafts.map((d) => (
-                <article className="presence__row" key={d.id}>
-                  <div className="presence__row-head">
-                    <span className="presence__badge">
-                      {platformNames[d.platform]}
-                    </span>
-                    <span className="presence__badge">
-                      {displayStatus(d.status, es)}
-                    </span>
-                    {d.risk === "HIGH" && (
-                      <span className="presence__badge presence__attention">
-                        {es ? "Revisión especial" : "Special review"}
-                      </span>
-                    )}
-                  </div>
-                  <h3>{draftTitle(d)}</h3>
-                  {!isActivePlatform(d.platform) && (
-                    <p role="status" className="presence__muted">
-                      {es
-                        ? "Red pausada. Tu texto se conserva; podrás guardarlo cuando vuelva a activarse."
-                        : "Channel paused. Your text is preserved; you can save it when the channel is enabled again."}
-                    </p>
-                  )}
-                  <div className="presence__piece-layout">
-                    <a
-                      className="presence__piece-shortcut"
-                      href={`#review-d-${d.id}`}
-                    >
-                      {es ? "Revisar publicación" : "Review post"}
-                    </a>
-                    <div className="presence__piece-material">
-                      <SocialPostPreview
-                        locale={locale}
-                        platform={d.platform}
-                        body={d.body}
-                        assets={previewAssets(
-                          assets.filter(
-                            (a) =>
-                              a.draft_id === d.id &&
-                              a.status !== "CHANGES_REQUESTED",
-                          ),
-                        )}
-                        title={
-                          ideas.find((idea) => idea.id === d.idea_id)?.title
-                        }
-                        publishedUrl={d.published_url || undefined}
-                      />
-                      <CaptionEditor
-                        draft={d}
-                        locale={locale}
-                        csrfToken={session.csrfToken}
-                        canManage={canManage}
-                        disabled={busy || !isActivePlatform(d.platform)}
-                        onSaved={applyDraftRevision}
-                        onOpenChange={handleEditorOpen}
-                      />
-                      <details className="presence__provenance">
-                        <summary>
-                          {es
-                            ? "Producción, archivos y revisión"
-                            : "Production, files and review"}
-                        </summary>
-                        {d.visual_brief && (
-                          <p>
-                            <strong>
-                              {es ? "Indicación visual" : "Visual direction"}
-                            </strong>
-                            <br />
-                            {d.visual_brief}
-                          </p>
-                        )}
-                        <p>
-                          {es ? "Nivel de revisión" : "Review level"}:{" "}
-                          {(
-                            {
-                              LOW: es ? "Habitual" : "Standard",
-                              MEDIUM: es
-                                ? "Requiere atención"
-                                : "Needs attention",
-                              HIGH: es ? "Revisión especial" : "Special review",
-                            } as Record<string, string>
-                          )[d.risk] || d.risk}
-                        </p>
-                        {assets
-                          .filter(
-                            (a) =>
-                              a.draft_id === d.id &&
-                              a.status !== "CHANGES_REQUESTED",
-                          )
-                          .map((a) => (
-                            <p key={a.id}>
-                              <a
-                                href={a.asset_url}
-                                target="_blank"
-                                rel="noreferrer"
-                              >
-                                {es
-                                  ? "Abrir archivo vinculado"
-                                  : "Open linked asset"}
-                              </a>
-                              {" · "}
-                              {(
-                                {
-                                  IMAGE: es ? "Imagen" : "Image",
-                                  VIDEO: "Video",
-                                  SCREEN_CAPTURE: es
-                                    ? "Captura"
-                                    : "Screen capture",
-                                } as Record<string, string>
-                              )[a.kind] || a.kind}
-                              {" · "}
-                              {displayStatus(a.status, es)}
-                            </p>
-                          ))}
-                        {d.review_note && (
-                          <p>
-                            <strong>
-                              {es ? "Última revisión" : "Latest review"}
-                            </strong>
-                            <br />
-                            {d.review_note}
-                          </p>
-                        )}
-                      </details>
-                    </div>
-                    <aside
-                      className="presence__piece-controls"
-                      id={`review-d-${d.id}`}
-                    >
-                      <h4>{es ? "Revisar publicación" : "Review post"}</h4>
-                      {canManage && <div>{publicationDetails(d)}</div>}
-                      {["IN_REVIEW", "CHANGES_REQUESTED"].includes(d.status) &&
-                        priorityControls("drafts", d)}
-                      {canManage &&
-                        isActivePlatform(d.platform) &&
-                        d.status === "IN_REVIEW" && (
-                          <ReviewForm
-                            storageKey={reviewKey("draft", d.id)}
-                            onEditingChange={handleFeedbackOpen}
-                            approveLabel={es ? "Aprobar texto" : "Approve copy"}
-                            showApprove={false}
-                            locale={locale}
-                            busy={busy || editingDrafts.has(d.id)}
-                            onReview={(decision, note) =>
-                              post(`drafts/${d.id}/package-review`, {
-                                decision,
-                                note,
-                                expectedUpdatedAt: d.updated_at,
-                                assetIds: assets
-                                  .filter(
-                                    (asset) =>
-                                      asset.draft_id === d.id &&
-                                      asset.status === "IN_REVIEW",
-                                  )
-                                  .map((asset) => asset.id),
-                              })
-                            }
-                          />
-                        )}
-                      {canManage &&
-                        [
-                          "IN_REVIEW",
-                          "CHANGES_REQUESTED",
-                          "DISCARDED",
-                        ].includes(d.status) && (
-                          <RecoveryActions
-                            description={
-                              es
-                                ? "Se descartarán el texto y sus archivos pendientes. Podrás recuperarlos desde Descartadas."
-                                : "The text and its pending assets will be discarded. You can restore them from Discarded."
-                            }
-                            key={`drafts:${d.id}:${d.updated_at}`}
-                            locale={locale}
-                            entityLabel={es ? "publicación" : "post"}
-                            itemTitle={draftTitle(d)}
-                            busy={
-                              busy ||
-                              !isActivePlatform(d.platform) ||
-                              editingDrafts.has(d.id) ||
-                              feedbackEditing.has(reviewKey("draft", d.id))
-                            }
-                            discarded={d.status === "DISCARDED"}
-                            onDiscard={() =>
-                              lifecycle("drafts", d, "discard", draftTitle(d))
-                            }
-                            onRestore={() =>
-                              lifecycle("drafts", d, "restore", draftTitle(d))
-                            }
-                          />
-                        )}
-                    </aside>
-                  </div>
-                </article>
-              ))}
-              {pages.drafts.hasMore && (
-                <button
-                  type="button"
-                  disabled={busy || !pages.drafts.nextCursor}
-                  onClick={() => void loadMore("drafts")}
-                >
-                  {es ? "Cargar más publicaciones" : "Load more posts"}
-                </button>
-              )}
-              {canShowEmpty && !visibleDrafts.length && (
-                <p className="presence__muted">
-                  {es
-                    ? "No hay piezas en este filtro. Puedes ver las otras etapas arriba."
-                    : "No pieces in this filter. Choose another stage above."}
-                </p>
-              )}
-            </section>
-          </div>
-        )}
-        {tab === "production" && (
-          <div className="presence__grid" aria-busy={loading}>
-            {canManage && (
-              <ManualEntry
-                id="presence-add-asset"
-                title={es ? "Agregar imagen o video" : "Add an image or video"}
-                description={
-                  es
-                    ? "Vincula un archivo a una publicación y cuéntanos de dónde viene."
-                    : "Link a file to a post and tell us where it comes from."
-                }
-                savedLabel={es ? "Guardado" : "Saved"}
-              >
-                <form onSubmit={(e) => void post("assets", formValues(e))}>
-                  <label>
-                    {es ? "Publicación" : "Post"}
-                    <select name="draftId" required>
-                      {editableParents.map((d) => (
-                        <option key={d.id} value={d.id}>
-                          {platformNames[d.platform]} · {draftTitle(d)}
-                        </option>
-                      ))}
-                    </select>
-                  </label>
-                  <label>
-                    {es ? "Tipo" : "Type"}
-                    <select name="kind">
-                      <option value="IMAGE">{es ? "Imagen" : "Image"}</option>
-                      <option value="VIDEO">Video</option>
-                      <option value="SCREEN_CAPTURE">
-                        {es ? "Captura" : "Screen capture"}
-                      </option>
-                    </select>
-                  </label>
-                  <label>
-                    {es ? "Enlace al archivo" : "Asset link"}
-                    <input
-                      name="assetUrl"
-                      type="url"
-                      pattern="https://.*"
-                      required
-                      maxLength={1200}
-                    />
-                  </label>
-                  <label>
-                    {es ? "Derechos" : "Rights"}
-                    <select name="rightsBasis">
-                      <option value="ORIGINAL">
-                        {es ? "Original" : "Original"}
-                      </option>
-                      <option value="LICENSED">
-                        {es ? "Con licencia" : "Licensed"}
-                      </option>
-                      <option value="PUBLIC_DOMAIN">
-                        {es ? "Dominio público" : "Public domain"}
-                      </option>
-                      <option value="PERMISSIONED">
-                        {es ? "Con permiso" : "Permitted"}
-                      </option>
-                    </select>
-                  </label>
-                  <label>
-                    {es ? "Origen y alcance de uso" : "Source and usage rights"}
-                    <textarea
-                      name="rightsNote"
-                      required
-                      minLength={10}
-                      maxLength={1000}
-                    />
-                  </label>
-                  <button disabled={busy || !editableParents.length}>
-                    {es ? "Enviar archivo a revisión" : "Send asset to review"}
-                  </button>
-                  {canShowEmpty && !editableParents.length && (
-                    <p className="presence__muted">{noActiveTargets}</p>
-                  )}
-                </form>
-              </ManualEntry>
-            )}
-            {canManage && (
-              <ManualEntry
-                id="presence-add-date"
-                title={es ? "Proponer una fecha" : "Propose a date"}
-                description={
-                  es
-                    ? "Elige la publicación y el momento en que tendría más sentido compartirla."
-                    : "Choose the post and a suitable moment to share it."
-                }
-                savedLabel={es ? "Guardado" : "Saved"}
-              >
-                <form
-                  onSubmit={(e) => {
-                    const data = formValues(e)
-                    void post("calendar", {
-                      ...data,
-                      proposedFor: new Date(
-                        String(data.proposedFor),
-                      ).toISOString(),
-                    })
-                  }}
-                >
-                  <label>
-                    {es ? "Publicación" : "Post"}
-                    <select name="draftId" required>
-                      {editableParents.map((d) => (
-                        <option key={d.id} value={d.id}>
-                          {platformNames[d.platform]} · {draftTitle(d)}
-                        </option>
-                      ))}
-                    </select>
-                  </label>
-                  <label>
-                    {es ? "Fecha y hora local" : "Local date and time"}
-                    <input name="proposedFor" type="datetime-local" required />
-                  </label>
-                  <label>
-                    {es ? "Por qué esa fecha" : "Why this date"}
-                    <textarea
-                      name="rationale"
-                      required
-                      minLength={10}
-                      maxLength={1000}
-                    />
-                  </label>
-                  <button disabled={busy || !editableParents.length}>
-                    {es ? "Guardar propuesta" : "Save proposal"}
-                  </button>
-                  {canShowEmpty && !editableParents.length && (
-                    <p className="presence__muted">{noActiveTargets}</p>
-                  )}
-                </form>
-              </ManualEntry>
-            )}
-
-            <section className="presence__panel presence__panel--full">
-              <p className="presence__eyebrow">
-                {es ? "DISEÑO Y PRODUCCIÓN" : "DESIGN AND PRODUCTION"}
-              </p>
-              <h2>{es ? "Imágenes y videos" : "Images and videos"}</h2>
-              <div
-                className="presence__filters"
-                role="group"
-                aria-label={es ? "Estado de los archivos" : "Asset status"}
-              >
-                {[
-                  ["IN_REVIEW", es ? "Por revisar" : "To review"],
-                  ["APPROVED", es ? "Aprobados" : "Approved"],
-                  ["ALL", es ? "Todas las etapas" : "All stages"],
-                ].map(([value, label]) => (
-                  <button
-                    key={value}
                     type="button"
-                    aria-pressed={assetStatus === value}
-                    onClick={() => setAssetStatus(value!)}
+                    disabled={busy || !pages.ideas.nextCursor}
+                    onClick={() => void loadMore("ideas")}
                   >
-                    {label}
+                    {es ? "Cargar más ideas" : "Load more ideas"}
                   </button>
-                ))}
-              </div>
-              {visibleAssets.map((a) => (
-                <article className="presence__row" key={a.id}>
-                  <div className="presence__row-head">
-                    <span className="presence__badge">
-                      {(
-                        {
-                          IMAGE: es ? "Imagen" : "Image",
-                          VIDEO: "Video",
-                          SCREEN_CAPTURE: es ? "Captura" : "Screen capture",
-                        } as Record<string, string>
-                      )[a.kind] || (es ? "Archivo" : "File")}
-                    </span>
-                    <span className="presence__badge">
-                      {displayStatus(a.status, es)}
-                    </span>
-                  </div>
-                  <h3>{draftTitle(a.draft_id)}</h3>
-                  <div className="presence__piece-layout">
-                    <a
-                      className="presence__piece-shortcut"
-                      href={`#review-a-${a.id}`}
-                    >
-                      {es ? "Revisar archivo" : "Review asset"}
-                    </a>
-                    <div className="presence__piece-material">
-                      <SocialPostPreview
-                        locale={locale}
-                        platform={
-                          drafts.find((d) => d.id === a.draft_id)?.platform ||
-                          "LINKEDIN"
-                        }
-                        body={
-                          drafts.find((d) => d.id === a.draft_id)?.body || ""
-                        }
-                        assets={previewAssets([a])}
-                      />
-                      <details className="presence__provenance">
-                        <summary>
-                          {es
-                            ? "Derechos y procedencia"
-                            : "Rights and provenance"}
-                        </summary>
-                        <p>{a.rights_note}</p>
-                        <small>{a.rights_basis}</small>
-                        {a.review_note && <p>{a.review_note}</p>}
-                      </details>
-                    </div>
-                    <aside
-                      className="presence__piece-controls"
-                      id={`review-a-${a.id}`}
-                    >
-                      <h4>{es ? "Revisar archivo" : "Review asset"}</h4>
-                      {a.status === "IN_REVIEW" &&
-                        !editableParentIds.has(a.draft_id) && (
-                          <p className="presence__muted">
-                            {es
-                              ? "La publicación ya no está en preparación. Este archivo es solo de consulta."
-                              : "The post is no longer being prepared. This asset is available for reference only."}
-                          </p>
-                        )}
-                      {canManage &&
-                        a.status === "IN_REVIEW" &&
-                        editableParentIds.has(a.draft_id) && (
-                          <ReviewForm
-                            storageKey={reviewKey("asset", a.id)}
-                            onEditingChange={handleFeedbackOpen}
-                            approveLabel={
-                              es ? "Aprobar archivo" : "Approve asset"
-                            }
-                            locale={locale}
-                            busy={busy}
-                            onReview={(decision, note) =>
-                              post(`assets/${a.id}/review`, {
-                                decision,
-                                note,
-                              })
-                            }
-                          />
-                        )}
-                    </aside>
-                  </div>
-                </article>
-              ))}
-              {canShowEmpty && !visibleAssets.length && (
-                <p className="presence__muted">
-                  {es
-                    ? "No hay archivos en este filtro."
-                    : "No assets in this filter."}
-                </p>
-              )}
-            </section>
-
-            <section className="presence__panel presence__panel--full">
-              <p className="presence__eyebrow">
-                {es ? "CALENDARIO EDITORIAL" : "EDITORIAL CALENDAR"}
-              </p>
-              <h2>{es ? "Fechas propuestas" : "Proposed dates"}</h2>
-              {calendar.map((c) => (
-                <article className="presence__row" key={c.id}>
-                  <span className="presence__badge">
-                    {displayStatus(c.status, es)}
-                  </span>
-                  {isPausedDraft(c.draft_id) && (
-                    <span className="presence__badge">
-                      {es ? "Red pausada" : "Channel paused"}
-                    </span>
-                  )}
-                  <h3>
-                    {draftTitle(c.draft_id)} ·{" "}
-                    {new Date(c.proposed_for).toLocaleString(locale)}
-                  </h3>
-                  <div className="presence__piece-layout">
-                    <a
-                      className="presence__piece-shortcut"
-                      href={`#review-c-${c.id}`}
-                    >
-                      {es ? "Revisar fecha" : "Review date"}
-                    </a>
-                    <div className="presence__piece-material">
-                      <SocialPostPreview
-                        locale={locale}
-                        platform={
-                          drafts.find((d) => d.id === c.draft_id)?.platform ||
-                          "LINKEDIN"
-                        }
-                        body={
-                          drafts.find((d) => d.id === c.draft_id)?.body || ""
-                        }
-                        assets={previewAssets(
-                          assets.filter(
-                            (a) =>
-                              a.draft_id === c.draft_id &&
-                              a.status !== "CHANGES_REQUESTED",
-                          ),
-                        )}
-                      />
-                      <details className="presence__provenance">
-                        <summary>
-                          {es
-                            ? "Por qué se propone esta fecha"
-                            : "Why this date is proposed"}
-                        </summary>
-                        <p>{c.rationale}</p>
-                        {c.review_note && <p>{c.review_note}</p>}
-                      </details>
-                    </div>
-                    <aside
-                      className="presence__piece-controls"
-                      id={`review-c-${c.id}`}
-                    >
-                      <h4>{es ? "Revisar fecha" : "Review date"}</h4>
-                      {c.status === "PROPOSED" &&
-                        !editableParentIds.has(c.draft_id) && (
-                          <p className="presence__muted">
-                            {isPausedDraft(c.draft_id)
-                              ? es
-                                ? "La red está pausada. Esta fecha es solo de consulta."
-                                : "The channel is paused. This date is available for reference only."
-                              : es
-                                ? "La publicación ya no está en preparación. Esta fecha es solo de consulta."
-                                : "The post is no longer being prepared. This date is available for reference only."}
-                          </p>
-                        )}
-                      {canManage &&
-                        c.status === "PROPOSED" &&
-                        editableParentIds.has(c.draft_id) && (
-                          <ReviewForm
-                            storageKey={reviewKey("date", c.id)}
-                            onEditingChange={handleFeedbackOpen}
-                            approveLabel={es ? "Aprobar fecha" : "Approve date"}
-                            locale={locale}
-                            busy={busy}
-                            onReview={(decision, note) =>
-                              post(`calendar/${c.id}/review`, {
-                                decision,
-                                note,
-                              })
-                            }
-                          />
-                        )}
-                    </aside>
-                  </div>
-                </article>
-              ))}
-              {canShowEmpty && !calendar.length && (
-                <p className="presence__muted">
-                  {es ? "No hay fechas propuestas." : "No proposed dates."}
-                </p>
-              )}
-            </section>
-          </div>
-        )}
-        {tab === "community" && (
-          <div className="presence__grid" aria-busy={loading}>
-            {canManage && (
-              <>
+                )}
+                {canShowEmpty && !visibleIdeas.length && (
+                  <p className="presence__muted">
+                    {ideaStatus === "ARCHIVED"
+                      ? es
+                        ? "No hay ideas descartadas. Las que descartes aparecerán aquí para recuperarlas."
+                        : "No discarded ideas. Anything you discard will appear here for recovery."
+                      : es
+                        ? "Agrega una idea arriba; el equipo buscará cómo desarrollarla."
+                        : "Add an idea above; the team will research how to develop it."}
+                  </p>
+                )}
+              </section>
+            </div>
+          )}
+          {tab === "drafts" && (
+            <div className="presence__grid" aria-busy={loading}>
+              {canManage && (
                 <ManualEntry
-                  id="presence-add-interaction"
-                  title={
-                    es ? "Registrar una conversación" : "Record a conversation"
-                  }
+                  id="presence-add-draft"
+                  title={es ? "Preparar publicación" : "Prepare a post"}
                   description={
                     es
-                      ? "Guarda qué pasó y el enlace para poder retomarlo."
-                      : "Save what happened and its link so you can follow up."
+                      ? "Elige una idea investigada y escribe el texto que quieres revisar."
+                      : "Choose a researched idea and write the copy you want to review."
                   }
-                  savedLabel={
-                    es ? "Conversación guardada" : "Conversation saved"
-                  }
+                  savedLabel={es ? "Guardado" : "Saved"}
                 >
                   <form
-                    onSubmit={(e) => {
-                      const data = formValues(e)
-                      void post("interactions", {
+                    onSubmit={(event) => {
+                      const data = formValues(event)
+                      void post("drafts", {
                         ...data,
-                        explicitInterest: data.explicitInterest === "on",
+                        body: composePublicationRevision(
+                          { body: "", platform: String(data.platform) },
+                          String(data.body),
+                        ),
                       })
                     }}
                   >
                     <label>
-                      {es ? "Red" : "Channel"}
-                      <select name="platform" required>
-                        {activeChannels.map(([v, n]) => (
-                          <option key={v} value={v}>
-                            {n}
+                      {es ? "Idea" : "Idea"}
+                      <select name="ideaId" required>
+                        {qualifiedIdeas.map((i) => (
+                          <option key={i.id} value={i.id}>
+                            {i.title}
                           </option>
                         ))}
                       </select>
                     </label>
                     <label>
-                      URL HTTPS
-                      <input
-                        name="externalUrl"
+                      {es ? "Red" : "Channel"}
+                      <select name="platform" required>
+                        {draftPlatforms.map(([value, name]) => (
+                          <option key={value} value={value}>
+                            {name}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                    <label>
+                      {es ? "Nivel de revisión" : "Review level"}
+                      <select name="risk">
+                        <option value="LOW">
+                          {es ? "Habitual" : "Standard"}
+                        </option>
+                        <option value="MEDIUM">
+                          {es ? "Con atención especial" : "Needs attention"}
+                        </option>
+                        <option value="HIGH">
+                          {es ? "Revisión especial" : "Special review"}
+                        </option>
+                      </select>
+                    </label>
+                    <label>
+                      {es ? "Texto de la publicación" : "Publication copy"}
+                      <textarea
+                        name="body"
                         required
+                        minLength={20}
+                        maxLength={5978}
+                        rows={6}
+                        placeholder={
+                          es
+                            ? "Escribe lo que leerá tu público…"
+                            : "Write what your audience will read…"
+                        }
+                      />
+                    </label>
+                    <label>
+                      {es ? "Idea visual (opcional)" : "Visual idea (optional)"}
+                      <textarea
+                        name="visualBrief"
+                        maxLength={1000}
+                        placeholder={
+                          es
+                            ? "Opcional: qué imagen o video acompañaría este texto"
+                            : "Optional: the image or video that could accompany this copy"
+                        }
+                      />
+                    </label>
+                    <label>
+                      {es ? "Prioridad" : "Priority"}
+                      <select name="priority">
+                        <option value="NORMAL">Normal</option>
+                        <option value="HIGH">
+                          {es
+                            ? "Alta · preparar primero"
+                            : "High · prepare first"}
+                        </option>
+                      </select>
+                    </label>
+                    {canShowEmpty && !qualifiedIdeas.length && (
+                      <p className="presence__muted">
+                        {es
+                          ? "Aquí aparecerán las ideas con respaldo y enfoque actual. Las que digan Falta respaldo o Revisar enfoque necesitan preparación en Inspiración."
+                          : "Ideas with evidence and a current direction appear here. Evidence needed and Review the direction ideas need preparation in Inspiration."}
+                      </p>
+                    )}
+                    {canShowEmpty && !draftPlatforms.length && (
+                      <p className="presence__muted">
+                        {es
+                          ? "Elige una red activa en Público y oferta para preparar publicaciones."
+                          : "Choose an active channel in Audience and offer to prepare posts."}
+                      </p>
+                    )}
+                    <button
+                      disabled={
+                        busy || !qualifiedIdeas.length || !draftPlatforms.length
+                      }
+                    >
+                      {es ? "Enviar a revisión" : "Send for review"}
+                    </button>
+                  </form>
+                </ManualEntry>
+              )}
+
+              <section className="presence__panel presence__panel--full">
+                <p className="presence__eyebrow">
+                  {es ? "CONTENIDO" : "CONTENT"}
+                </p>
+                <h2>
+                  {es
+                    ? "Una versión para cada medio"
+                    : "A version for each channel"}
+                </h2>
+                <div className="presence__filters">
+                  <div
+                    role="group"
+                    aria-label={es ? "Estado de las piezas" : "Content status"}
+                  >
+                    {[
+                      ["IN_REVIEW", es ? "Por revisar" : "To review"],
+                      ["APPROVED", es ? "Aprobadas" : "Approved"],
+                      ["PUBLISHED", es ? "Publicadas" : "Published"],
+                      [
+                        "CHANGES_REQUESTED",
+                        es ? "Cambios solicitados" : "Changes requested",
+                      ],
+                      ["DISCARDED", es ? "Descartadas" : "Discarded"],
+                      ["ALL", es ? "Todas las etapas" : "All stages"],
+                    ].map(([value, label]) => (
+                      <button
+                        type="button"
+                        key={value}
+                        aria-pressed={draftStatus === value}
+                        onClick={() => setDraftStatus(value!)}
+                      >
+                        {label}
+                      </button>
+                    ))}
+                  </div>
+                  <label>
+                    {es ? "Red" : "Channel"}
+                    <select
+                      value={draftChannel}
+                      onChange={(e) => setDraftChannel(e.target.value)}
+                    >
+                      <option value="ALL">
+                        {es ? "Todas las redes" : "All channels"}
+                      </option>
+                      {Object.entries(platformNames)
+                        .filter(([key]) =>
+                          dashboard?.activePlatforms.includes(key),
+                        )
+                        .map(([key, name]) => (
+                          <option value={key} key={key}>
+                            {name}
+                          </option>
+                        ))}
+                    </select>
+                  </label>
+                </div>
+                {visibleDrafts.map((d) => (
+                  <article className="presence__row" key={d.id}>
+                    <div className="presence__row-head">
+                      <span className="presence__badge">
+                        {platformNames[d.platform]}
+                      </span>
+                      <span className="presence__badge">
+                        {displayStatus(d.status, es)}
+                      </span>
+                      {d.risk === "HIGH" && (
+                        <span className="presence__badge presence__attention">
+                          {es ? "Revisión especial" : "Special review"}
+                        </span>
+                      )}
+                    </div>
+                    <h3>{draftTitle(d)}</h3>
+                    {!isActivePlatform(d.platform) && (
+                      <p role="status" className="presence__muted">
+                        {es
+                          ? "Red pausada. Tu texto se conserva; podrás guardarlo cuando vuelva a activarse."
+                          : "Channel paused. Your text is preserved; you can save it when the channel is enabled again."}
+                      </p>
+                    )}
+                    <div className="presence__piece-layout">
+                      <a
+                        className="presence__piece-shortcut"
+                        href={`#review-d-${d.id}`}
+                      >
+                        {es ? "Revisar publicación" : "Review post"}
+                      </a>
+                      <div className="presence__piece-material">
+                        <SocialPostPreview
+                          locale={locale}
+                          platform={d.platform}
+                          body={d.body}
+                          assets={previewAssets(
+                            assets.filter(
+                              (a) =>
+                                a.draft_id === d.id &&
+                                a.status !== "CHANGES_REQUESTED",
+                            ),
+                          )}
+                          title={
+                            ideas.find((idea) => idea.id === d.idea_id)?.title
+                          }
+                          publishedUrl={d.published_url || undefined}
+                        />
+                        <CaptionEditor
+                          draft={d}
+                          locale={locale}
+                          csrfToken={session.csrfToken}
+                          canManage={canManage}
+                          disabled={busy || !isActivePlatform(d.platform)}
+                          onSaved={applyDraftRevision}
+                          onOpenChange={handleEditorOpen}
+                        />
+                        <details className="presence__provenance">
+                          <summary>
+                            {es
+                              ? "Producción, archivos y revisión"
+                              : "Production, files and review"}
+                          </summary>
+                          {d.visual_brief && (
+                            <p>
+                              <strong>
+                                {es ? "Indicación visual" : "Visual direction"}
+                              </strong>
+                              <br />
+                              {d.visual_brief}
+                            </p>
+                          )}
+                          <p>
+                            {es ? "Nivel de revisión" : "Review level"}:{" "}
+                            {(
+                              {
+                                LOW: es ? "Habitual" : "Standard",
+                                MEDIUM: es
+                                  ? "Requiere atención"
+                                  : "Needs attention",
+                                HIGH: es
+                                  ? "Revisión especial"
+                                  : "Special review",
+                              } as Record<string, string>
+                            )[d.risk] || d.risk}
+                          </p>
+                          {assets
+                            .filter(
+                              (a) =>
+                                a.draft_id === d.id &&
+                                a.status !== "CHANGES_REQUESTED",
+                            )
+                            .map((a) => (
+                              <p key={a.id}>
+                                <a
+                                  href={a.asset_url}
+                                  target="_blank"
+                                  rel="noreferrer"
+                                >
+                                  {es
+                                    ? "Abrir archivo vinculado"
+                                    : "Open linked asset"}
+                                </a>
+                                {" · "}
+                                {(
+                                  {
+                                    IMAGE: es ? "Imagen" : "Image",
+                                    VIDEO: "Video",
+                                    SCREEN_CAPTURE: es
+                                      ? "Captura"
+                                      : "Screen capture",
+                                  } as Record<string, string>
+                                )[a.kind] || a.kind}
+                                {" · "}
+                                {displayStatus(a.status, es)}
+                              </p>
+                            ))}
+                          {d.review_note && (
+                            <p>
+                              <strong>
+                                {es ? "Última revisión" : "Latest review"}
+                              </strong>
+                              <br />
+                              {d.review_note}
+                            </p>
+                          )}
+                        </details>
+                      </div>
+                      <aside
+                        className="presence__piece-controls"
+                        id={`review-d-${d.id}`}
+                      >
+                        <h4>{es ? "Revisar publicación" : "Review post"}</h4>
+                        {canManage && <div>{publicationDetails(d)}</div>}
+                        {["IN_REVIEW", "CHANGES_REQUESTED"].includes(
+                          d.status,
+                        ) && priorityControls("drafts", d)}
+                        {canManage &&
+                          isActivePlatform(d.platform) &&
+                          d.status === "IN_REVIEW" && (
+                            <ReviewForm
+                              storageKey={reviewKey("draft", d.id)}
+                              onEditingChange={handleFeedbackOpen}
+                              approveLabel={
+                                es ? "Aprobar texto" : "Approve copy"
+                              }
+                              showApprove={false}
+                              locale={locale}
+                              busy={busy || editingDrafts.has(d.id)}
+                              onReview={(decision, note) =>
+                                post(`drafts/${d.id}/package-review`, {
+                                  decision,
+                                  note,
+                                  expectedUpdatedAt: d.updated_at,
+                                  assetIds: assets
+                                    .filter(
+                                      (asset) =>
+                                        asset.draft_id === d.id &&
+                                        asset.status === "IN_REVIEW",
+                                    )
+                                    .map((asset) => asset.id),
+                                })
+                              }
+                            />
+                          )}
+                        {canManage &&
+                          [
+                            "IN_REVIEW",
+                            "CHANGES_REQUESTED",
+                            "DISCARDED",
+                          ].includes(d.status) && (
+                            <RecoveryActions
+                              description={
+                                es
+                                  ? "Se descartarán el texto y sus archivos pendientes. Podrás recuperarlos desde Descartadas."
+                                  : "The text and its pending assets will be discarded. You can restore them from Discarded."
+                              }
+                              key={`drafts:${d.id}:${d.updated_at}`}
+                              locale={locale}
+                              entityLabel={es ? "publicación" : "post"}
+                              itemTitle={draftTitle(d)}
+                              busy={
+                                busy ||
+                                !isActivePlatform(d.platform) ||
+                                editingDrafts.has(d.id) ||
+                                feedbackEditing.has(reviewKey("draft", d.id))
+                              }
+                              discarded={d.status === "DISCARDED"}
+                              onDiscard={() =>
+                                lifecycle("drafts", d, "discard", draftTitle(d))
+                              }
+                              onRestore={() =>
+                                lifecycle("drafts", d, "restore", draftTitle(d))
+                              }
+                            />
+                          )}
+                      </aside>
+                    </div>
+                  </article>
+                ))}
+                {pages.drafts.hasMore && (
+                  <button
+                    type="button"
+                    disabled={busy || !pages.drafts.nextCursor}
+                    onClick={() => void loadMore("drafts")}
+                  >
+                    {es ? "Cargar más publicaciones" : "Load more posts"}
+                  </button>
+                )}
+                {canShowEmpty && !visibleDrafts.length && (
+                  <p className="presence__muted">
+                    {es
+                      ? "No hay piezas en este filtro. Puedes ver las otras etapas arriba."
+                      : "No pieces in this filter. Choose another stage above."}
+                  </p>
+                )}
+              </section>
+            </div>
+          )}
+          {tab === "production" && (
+            <div className="presence__grid" aria-busy={loading}>
+              {canManage && (
+                <ManualEntry
+                  id="presence-add-asset"
+                  title={
+                    es ? "Agregar imagen o video" : "Add an image or video"
+                  }
+                  description={
+                    es
+                      ? "Vincula un archivo a una publicación y cuéntanos de dónde viene."
+                      : "Link a file to a post and tell us where it comes from."
+                  }
+                  savedLabel={es ? "Guardado" : "Saved"}
+                >
+                  <form onSubmit={(e) => void post("assets", formValues(e))}>
+                    <label>
+                      {es ? "Publicación" : "Post"}
+                      <select name="draftId" required>
+                        {editableParents.map((d) => (
+                          <option key={d.id} value={d.id}>
+                            {platformNames[d.platform]} · {draftTitle(d)}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                    <label>
+                      {es ? "Tipo" : "Type"}
+                      <select name="kind">
+                        <option value="IMAGE">{es ? "Imagen" : "Image"}</option>
+                        <option value="VIDEO">Video</option>
+                        <option value="SCREEN_CAPTURE">
+                          {es ? "Captura" : "Screen capture"}
+                        </option>
+                      </select>
+                    </label>
+                    <label>
+                      {es ? "Enlace al archivo" : "Asset link"}
+                      <input
+                        name="assetUrl"
                         type="url"
                         pattern="https://.*"
+                        required
                         maxLength={1200}
                       />
                     </label>
                     <label>
-                      {es ? "Qué ocurrió" : "What happened"}
+                      {es ? "Derechos" : "Rights"}
+                      <select name="rightsBasis">
+                        <option value="ORIGINAL">
+                          {es ? "Original" : "Original"}
+                        </option>
+                        <option value="LICENSED">
+                          {es ? "Con licencia" : "Licensed"}
+                        </option>
+                        <option value="PUBLIC_DOMAIN">
+                          {es ? "Dominio público" : "Public domain"}
+                        </option>
+                        <option value="PERMISSIONED">
+                          {es ? "Con permiso" : "Permitted"}
+                        </option>
+                      </select>
+                    </label>
+                    <label>
+                      {es
+                        ? "Origen y alcance de uso"
+                        : "Source and usage rights"}
                       <textarea
-                        name="summary"
+                        name="rightsNote"
                         required
                         minLength={10}
-                        maxLength={2000}
+                        maxLength={1000}
                       />
                     </label>
-                    <label className="presence__check">
-                      <input type="checkbox" name="explicitInterest" />
+                    <button disabled={busy || !editableParents.length}>
                       {es
-                        ? "Expresó interés comercial explícito"
-                        : "Expressed explicit commercial interest"}
-                    </label>
-                    <button disabled={busy || !activeChannels.length}>
-                      {es ? "Registrar" : "Record"}
+                        ? "Enviar archivo a revisión"
+                        : "Send asset to review"}
                     </button>
-                    {canShowEmpty && !activeChannels.length && (
+                    {canShowEmpty && !editableParents.length && (
                       <p className="presence__muted">{noActiveTargets}</p>
                     )}
                   </form>
                 </ManualEntry>
+              )}
+              {canManage && (
                 <ManualEntry
-                  id="presence-add-reply"
-                  title={es ? "Escribir una respuesta" : "Write a reply"}
+                  id="presence-add-date"
+                  title={es ? "Proponer una fecha" : "Propose a date"}
                   description={
                     es
-                      ? "Prepara una respuesta para revisarla antes de enviarla."
-                      : "Prepare a reply for review before sending it."
+                      ? "Elige la publicación y el momento en que tendría más sentido compartirla."
+                      : "Choose the post and a suitable moment to share it."
                   }
-                  savedLabel={es ? "Respuesta guardada" : "Reply saved"}
+                  savedLabel={es ? "Guardado" : "Saved"}
                 >
                   <form
-                    onSubmit={(e) =>
-                      void post("response_suggestions", formValues(e))
-                    }
+                    onSubmit={(e) => {
+                      const data = formValues(e)
+                      void post("calendar", {
+                        ...data,
+                        proposedFor: new Date(
+                          String(data.proposedFor),
+                        ).toISOString(),
+                      })
+                    }}
                   >
                     <label>
-                      {es ? "Interacción" : "Interaction"}
-                      <select name="interactionId" required>
-                        {activeInteractions.map((x) => (
-                          <option key={x.id} value={x.id}>
-                            {platformNames[x.platform]} ·{" "}
-                            {x.summary.slice(0, 55)}
+                      {es ? "Publicación" : "Post"}
+                      <select name="draftId" required>
+                        {editableParents.map((d) => (
+                          <option key={d.id} value={d.id}>
+                            {platformNames[d.platform]} · {draftTitle(d)}
                           </option>
                         ))}
                       </select>
                     </label>
                     <label>
-                      {es ? "Respuesta" : "Response"}
-                      <textarea
-                        name="body"
+                      {es ? "Fecha y hora local" : "Local date and time"}
+                      <input
+                        name="proposedFor"
+                        type="datetime-local"
                         required
-                        minLength={10}
-                        maxLength={3000}
                       />
                     </label>
                     <label>
-                      {es ? "Por qué responder así" : "Why this response"}
+                      {es ? "Por qué esa fecha" : "Why this date"}
                       <textarea
                         name="rationale"
                         required
@@ -3379,625 +3343,975 @@ export function PresencePageView({
                         maxLength={1000}
                       />
                     </label>
-                    <button disabled={busy || !activeInteractions.length}>
-                      {es ? "Enviar a revisión" : "Send to review"}
+                    <button disabled={busy || !editableParents.length}>
+                      {es ? "Guardar propuesta" : "Save proposal"}
                     </button>
-                    {canShowEmpty && !activeInteractions.length && (
+                    {canShowEmpty && !editableParents.length && (
                       <p className="presence__muted">{noActiveTargets}</p>
                     )}
                   </form>
                 </ManualEntry>
-              </>
-            )}
+              )}
 
-            <section className="presence__panel presence__panel--full">
-              <p className="presence__eyebrow">
-                {es ? "CONVERSACIONES" : "CONVERSATIONS"}
-              </p>
-              <h2>
-                {es ? "Señales con procedencia" : "Signals with provenance"}
-              </h2>
-              {interactions.map((x) => (
-                <article className="presence__row" key={x.id}>
-                  <span className="presence__badge">
-                    {platformNames[x.platform]}
-                  </span>
-                  {!isActivePlatform(x.platform) && (
-                    <span className="presence__badge">
-                      {es ? "Red pausada" : "Channel paused"}
-                    </span>
-                  )}
-                  {x.explicit_interest === 1 && (
-                    <span className="presence__badge">
-                      {es ? "Interés explícito" : "Explicit interest"}
-                    </span>
-                  )}
-                  <p>{x.summary}</p>
-                  <a href={x.external_url} target="_blank" rel="noreferrer">
-                    {es ? "Ver origen" : "View source"} ↗
-                  </a>
-                  <h4>{es ? "Respuesta sugerida" : "Suggested response"}</h4>
-                  {responses
-                    .filter((r) => r.interaction_id === x.id)
-                    .map((r) => (
-                      <div key={r.id}>
-                        <span className="presence__badge">
-                          {displayStatus(r.status, es)}
-                        </span>
-                        <div className="presence__reply-preview">
-                          <span className="presence__eyebrow">
-                            {es
-                              ? "VISTA PREVIA DE RESPUESTA · NO ENVIADA"
-                              : "REPLY PREVIEW · NOT SENT"}
-                          </span>
-                          <strong>Brunova · {platformNames[x.platform]}</strong>
-                          <p className="presence__body">{r.body}</p>
-                        </div>
+              <section className="presence__panel presence__panel--full">
+                <p className="presence__eyebrow">
+                  {es ? "DISEÑO Y PRODUCCIÓN" : "DESIGN AND PRODUCTION"}
+                </p>
+                <h2>{es ? "Imágenes y videos" : "Images and videos"}</h2>
+                <div
+                  className="presence__filters"
+                  role="group"
+                  aria-label={es ? "Estado de los archivos" : "Asset status"}
+                >
+                  {[
+                    ["IN_REVIEW", es ? "Por revisar" : "To review"],
+                    ["APPROVED", es ? "Aprobados" : "Approved"],
+                    ["ALL", es ? "Todas las etapas" : "All stages"],
+                  ].map(([value, label]) => (
+                    <button
+                      key={value}
+                      type="button"
+                      aria-pressed={assetStatus === value}
+                      onClick={() => setAssetStatus(value!)}
+                    >
+                      {label}
+                    </button>
+                  ))}
+                </div>
+                {visibleAssets.map((a) => (
+                  <article className="presence__row" key={a.id}>
+                    <div className="presence__row-head">
+                      <span className="presence__badge">
+                        {(
+                          {
+                            IMAGE: es ? "Imagen" : "Image",
+                            VIDEO: "Video",
+                            SCREEN_CAPTURE: es ? "Captura" : "Screen capture",
+                          } as Record<string, string>
+                        )[a.kind] || (es ? "Archivo" : "File")}
+                      </span>
+                      <span className="presence__badge">
+                        {displayStatus(a.status, es)}
+                      </span>
+                    </div>
+                    <h3>{draftTitle(a.draft_id)}</h3>
+                    <div className="presence__piece-layout">
+                      <a
+                        className="presence__piece-shortcut"
+                        href={`#review-a-${a.id}`}
+                      >
+                        {es ? "Revisar archivo" : "Review asset"}
+                      </a>
+                      <div className="presence__piece-material">
+                        <SocialPostPreview
+                          locale={locale}
+                          platform={
+                            drafts.find((d) => d.id === a.draft_id)?.platform ||
+                            "LINKEDIN"
+                          }
+                          body={
+                            drafts.find((d) => d.id === a.draft_id)?.body || ""
+                          }
+                          assets={previewAssets([a])}
+                        />
                         <details className="presence__provenance">
                           <summary>
-                            {es ? "Por qué esta respuesta" : "Why this reply"}
+                            {es
+                              ? "Derechos y procedencia"
+                              : "Rights and provenance"}
                           </summary>
-                          <p>{r.rationale}</p>
+                          <p>{a.rights_note}</p>
+                          <small>{a.rights_basis}</small>
+                          {a.review_note && <p>{a.review_note}</p>}
                         </details>
+                      </div>
+                      <aside
+                        className="presence__piece-controls"
+                        id={`review-a-${a.id}`}
+                      >
+                        <h4>{es ? "Revisar archivo" : "Review asset"}</h4>
+                        {a.status === "IN_REVIEW" &&
+                          !editableParentIds.has(a.draft_id) && (
+                            <p className="presence__muted">
+                              {es
+                                ? "La publicación ya no está en preparación. Este archivo es solo de consulta."
+                                : "The post is no longer being prepared. This asset is available for reference only."}
+                            </p>
+                          )}
                         {canManage &&
-                          isActivePlatform(x.platform) &&
-                          r.status === "IN_REVIEW" && (
+                          a.status === "IN_REVIEW" &&
+                          editableParentIds.has(a.draft_id) && (
                             <ReviewForm
-                              storageKey={reviewKey("reply", r.id)}
+                              storageKey={reviewKey("asset", a.id)}
                               onEditingChange={handleFeedbackOpen}
                               approveLabel={
-                                es ? "Aprobar respuesta" : "Approve reply"
+                                es ? "Aprobar archivo" : "Approve asset"
                               }
                               locale={locale}
                               busy={busy}
                               onReview={(decision, note) =>
-                                post(`response_suggestions/${r.id}/review`, {
+                                post(`assets/${a.id}/review`, {
                                   decision,
                                   note,
                                 })
                               }
                             />
                           )}
-                      </div>
-                    ))}
-                </article>
-              ))}
-              {canShowEmpty && !interactions.length && (
-                <p className="presence__muted">
-                  {es
-                    ? "No hay interacciones registradas."
-                    : "No recorded interactions."}
-                </p>
-              )}
-            </section>
-          </div>
-        )}
-        {tab === "ads" && (
-          <div className="presence__grid" aria-busy={loading}>
-            {canManage && (
-              <ManualEntry
-                id="presence-add-ad"
-                title={
-                  es ? "Proponer una prueba de anuncio" : "Propose an ad test"
-                }
-                description={
-                  es
-                    ? "Parte de una publicación con resultados registrados. Aquí no se gasta dinero."
-                    : "Start from a post with recorded results. No money is spent here."
-                }
-                savedLabel={es ? "Guardado" : "Saved"}
-              >
-                <form
-                  onSubmit={(e) => {
-                    const data = formValues(e)
-                    void post("ad_proposals", {
-                      ...data,
-                      budgetCents: Math.round(Number(data.budget) * 100),
-                    })
-                  }}
-                >
-                  <label>
-                    {es ? "Publicación" : "Published post"}
-                    <select name="draftId" required>
-                      {adParents.map((d) => (
-                        <option value={d.id} key={d.id}>
-                          {platformNames[d.platform]} · {draftTitle(d)}
-                        </option>
-                      ))}
-                    </select>
-                  </label>
-                  <label>
-                    {es
-                      ? "¿Qué quieres comprobar?"
-                      : "What do you want to test?"}
-                    <textarea
-                      name="hypothesis"
-                      required
-                      minLength={20}
-                      maxLength={1000}
-                    />
-                  </label>
-                  <label>
-                    {es ? "Audiencia" : "Audience"}
-                    <input
-                      name="audience"
-                      required
-                      minLength={10}
-                      maxLength={500}
-                    />
-                  </label>
-                  <label>
-                    {es
-                      ? "Presupuesto máximo propuesto (MXN)"
-                      : "Proposed maximum budget (MXN)"}
-                    <input
-                      name="budget"
-                      type="number"
-                      min="1"
-                      max="10000"
-                      step="0.01"
-                      required
-                    />
-                  </label>
-                  <button disabled={busy || !adParents.length}>
-                    {es ? "Guardar propuesta" : "Save proposal"}
-                  </button>
-                  {canShowEmpty && !adParents.length && (
-                    <p className="presence__muted">{noActiveTargets}</p>
-                  )}
-                </form>
-              </ManualEntry>
-            )}
-
-            <section className="presence__panel presence__panel--full">
-              <p className="presence__eyebrow">
-                {es ? "AMPLIFICACIÓN" : "AMPLIFICATION"}
-              </p>
-              <h2>
-                {es
-                  ? "Pagar solo para aprender algo concreto"
-                  : "Spend to test a clear hypothesis"}
-              </h2>
-              <p className="presence__muted">
-                {es
-                  ? "Las propuestas no crean campañas ni gastan dinero. Solo entran publicaciones con URL registrada y métricas observadas."
-                  : "Proposals do not create campaigns or spend money. Only posts with a recorded URL and observed metrics qualify."}
-              </p>
-              {ads.map((a) => (
-                <article className="presence__row" key={a.id}>
-                  <span className="presence__badge">
-                    {displayStatus(a.status, es)}
-                  </span>
-                  <h3>{a.hypothesis}</h3>
-                  {drafts.find((d) => d.id === a.draft_id) && (
-                    <SocialPostPreview
-                      locale={locale}
-                      platform={
-                        drafts.find((d) => d.id === a.draft_id)!.platform
-                      }
-                      body={drafts.find((d) => d.id === a.draft_id)!.body}
-                      assets={previewAssets(
-                        assets.filter(
-                          (asset) =>
-                            asset.draft_id === a.draft_id &&
-                            asset.status === "APPROVED",
-                        ),
-                      )}
-                    />
-                  )}
-                  <p>{a.audience}</p>
-                  <p>
-                    <strong>
-                      {es ? "Máximo propuesto" : "Proposed maximum"}
-                    </strong>
-                    <br />
-                    {(a.budget_cents / 100).toLocaleString(locale, {
-                      style: "currency",
-                      currency: "MXN",
-                    })}
-                  </p>
-                </article>
-              ))}
-              {canShowEmpty && !ads.length && (
-                <p className="presence__muted">
-                  {es
-                    ? "Aún no hay pruebas propuestas."
-                    : "No proposed experiments yet."}
-                </p>
-              )}
-            </section>
-          </div>
-        )}
-        {tab === "results" &&
-          session.actor.capabilities.includes("VIEW_ACQUISITION") && (
-            <CommercialResults
-              session={session}
-              drafts={drafts}
-              interactions={interactions}
-              es={es}
-            />
-          )}
-        {tab === "results" && (
-          <div className="presence__grid" aria-busy={loading}>
-            {canManage && (
-              <ManualEntry
-                id="presence-add-baseline"
-                title={
-                  es
-                    ? "Actualizar cifras de una cuenta"
-                    : "Update account figures"
-                }
-                description={
-                  es
-                    ? "Registra los seguidores que ves en el panel oficial, con su enlace."
-                    : "Record the followers shown by the official dashboard, with its link."
-                }
-                savedLabel={es ? "Guardado" : "Saved"}
-              >
-                <form
-                  onSubmit={(e) => {
-                    const data = formValues(e)
-                    void post("channel_snapshots", {
-                      ...data,
-                      observedAt: new Date().toISOString(),
-                      followers: Number(data.followers),
-                      publishedPosts:
-                        data.publishedPosts === ""
-                          ? null
-                          : Number(data.publishedPosts),
-                    })
-                  }}
-                >
-                  <label>
-                    {es ? "Red" : "Channel"}
-                    <select name="platform" required>
-                      {activeChannels.map(([value, name]) => (
-                        <option key={value} value={value}>
-                          {name}
-                        </option>
-                      ))}
-                    </select>
-                  </label>
-                  <label>
-                    {es
-                      ? "Enlace de la cuenta o panel oficial"
-                      : "Official account or dashboard URL"}
-                    <input
-                      name="sourceUrl"
-                      type="url"
-                      pattern="https://.*"
-                      required
-                      maxLength={1200}
-                    />
-                  </label>
-                  <label>
-                    {es ? "Seguidores observados" : "Observed followers"}
-                    <input
-                      name="followers"
-                      type="number"
-                      min="0"
-                      step="1"
-                      required
-                    />
-                  </label>
-                  <label>
-                    {es
-                      ? "Publicaciones visibles (opcional)"
-                      : "Visible posts (optional)"}
-                    <input
-                      name="publishedPosts"
-                      type="number"
-                      min="0"
-                      step="1"
-                    />
-                  </label>
-                  <label>
-                    {es ? "Qué mostró el origen" : "What the source showed"}
-                    <textarea
-                      name="sourceNote"
-                      required
-                      minLength={10}
-                      maxLength={1000}
-                    />
-                  </label>
-                  <button disabled={busy || !activeChannels.length}>
-                    {es ? "Guardar observación" : "Save observation"}
-                  </button>
-                  {canShowEmpty && !activeChannels.length && (
-                    <p className="presence__muted">{noActiveTargets}</p>
-                  )}
-                </form>
-              </ManualEntry>
-            )}
-
-            <section className="presence__panel presence__panel--full">
-              <p className="presence__eyebrow">
-                {es ? "LÍNEA BASE POR RED" : "CHANNEL BASELINE"}
-              </p>
-              <h2>
-                {es
-                  ? "Lo observado antes de publicar"
-                  : "Observed before publication"}
-              </h2>
-              <p className="presence__muted">
-                {es
-                  ? "Seguidores y publicaciones visibles en las cuentas oficiales, con fecha y origen. Estas cifras no son resultados de las piezas preparadas."
-                  : "Followers and visible posts on official accounts, with time and source. These are not results of the prepared pieces."}
-              </p>
-              {(canShowEmpty || latestChannelSnapshots.length > 0) && (
-                <p className="presence__muted">
-                  {es
-                    ? `Cobertura: ${latestChannelSnapshots.length} de ${dashboard?.activePlatforms.length ?? 0} cuentas verificadas. “—” significa que falta una observación; es distinto de cero.`
-                    : `Coverage: ${latestChannelSnapshots.length} of ${dashboard?.activePlatforms.length ?? 0} verified accounts. “—” means no observation, which differs from zero.`}
-                </p>
-              )}
-              <div
-                className="presence__chart"
-                role="img"
-                aria-label={
-                  es
-                    ? "Seguidores observados por red"
-                    : "Observed followers by channel"
-                }
-              >
-                <h3>{es ? "Seguidores observados" : "Observed followers"}</h3>
-                {Object.entries(platformNames)
-                  .filter(([key]) => dashboard?.activePlatforms.includes(key))
-                  .map(([platform, name]) => {
-                    const snapshot = latestChannelSnapshots.find(
-                      (item) => item.platform === platform,
-                    )
-                    return (
-                      <div className="presence__chart-row" key={platform}>
-                        <span>{name}</span>
-                        <div className="presence__chart-track">
-                          <div
-                            style={{
-                              width: snapshot
-                                ? `${(snapshot.followers / largestFollowerCount) * 100}%`
-                                : "0%",
-                            }}
-                          />
-                        </div>
-                        <strong>
-                          {snapshot
-                            ? snapshot.followers.toLocaleString(locale)
-                            : "—"}
-                        </strong>
-                      </div>
-                    )
-                  })}
-              </div>
-              {latestChannelSnapshots.map((item) => {
-                const previous = priorChannelSnapshot(item)
-                const delta = previous
-                  ? item.followers - previous.followers
-                  : null
-                return (
-                  <article className="presence__row" key={item.id}>
-                    <h3>{platformNames[item.platform]}</h3>
-                    <p>
-                      {item.followers.toLocaleString(locale)}{" "}
-                      {es ? "seguidores" : "followers"}
-                      {item.published_posts === null
-                        ? ""
-                        : ` · ${item.published_posts.toLocaleString(locale)} ${es ? "publicaciones visibles" : "visible posts"}`}
-                    </p>
-                    {previous && (
-                      <p className="presence__muted">
-                        {es ? "Cambio de la cuenta" : "Account change"}:{" "}
-                        {delta! >= 0 ? "+" : ""}
-                        {delta!.toLocaleString(locale)}{" "}
-                        {es ? "seguidores desde" : "followers since"}{" "}
-                        {new Date(previous.observed_at).toLocaleDateString(
-                          locale,
-                        )}
-                        .{" "}
-                        {es
-                          ? "Sin atribución a una publicación."
-                          : "Not attributed to a post."}
-                      </p>
-                    )}
-                    <small>
-                      {new Date(item.observed_at).toLocaleString(locale)}
-                    </small>
-                    <details className="presence__provenance">
-                      <summary>
-                        {es ? "Fuente de esta cifra" : "Source of this figure"}
-                      </summary>
-                      <p>{item.source_note}</p>
-                      <a
-                        href={item.source_url}
-                        target="_blank"
-                        rel="noreferrer"
-                      >
-                        {es ? "Consultar fuente" : "View source"}
-                      </a>
-                    </details>
+                      </aside>
+                    </div>
                   </article>
-                )
-              })}
-              {canShowEmpty && !latestChannelSnapshots.length && (
+                ))}
+                {canShowEmpty && !visibleAssets.length && (
+                  <p className="presence__muted">
+                    {es
+                      ? "No hay archivos en este filtro."
+                      : "No assets in this filter."}
+                  </p>
+                )}
+              </section>
+
+              <section className="presence__panel presence__panel--full">
+                <p className="presence__eyebrow">
+                  {es ? "CALENDARIO EDITORIAL" : "EDITORIAL CALENDAR"}
+                </p>
+                <h2>{es ? "Fechas propuestas" : "Proposed dates"}</h2>
+                {calendar.map((c) => (
+                  <article className="presence__row" key={c.id}>
+                    <span className="presence__badge">
+                      {displayStatus(c.status, es)}
+                    </span>
+                    {isPausedDraft(c.draft_id) && (
+                      <span className="presence__badge">
+                        {es ? "Red pausada" : "Channel paused"}
+                      </span>
+                    )}
+                    <h3>
+                      {draftTitle(c.draft_id)} ·{" "}
+                      {new Date(c.proposed_for).toLocaleString(locale)}
+                    </h3>
+                    <div className="presence__piece-layout">
+                      <a
+                        className="presence__piece-shortcut"
+                        href={`#review-c-${c.id}`}
+                      >
+                        {es ? "Revisar fecha" : "Review date"}
+                      </a>
+                      <div className="presence__piece-material">
+                        <SocialPostPreview
+                          locale={locale}
+                          platform={
+                            drafts.find((d) => d.id === c.draft_id)?.platform ||
+                            "LINKEDIN"
+                          }
+                          body={
+                            drafts.find((d) => d.id === c.draft_id)?.body || ""
+                          }
+                          assets={previewAssets(
+                            assets.filter(
+                              (a) =>
+                                a.draft_id === c.draft_id &&
+                                a.status !== "CHANGES_REQUESTED",
+                            ),
+                          )}
+                        />
+                        <details className="presence__provenance">
+                          <summary>
+                            {es
+                              ? "Por qué se propone esta fecha"
+                              : "Why this date is proposed"}
+                          </summary>
+                          <p>{c.rationale}</p>
+                          {c.review_note && <p>{c.review_note}</p>}
+                        </details>
+                      </div>
+                      <aside
+                        className="presence__piece-controls"
+                        id={`review-c-${c.id}`}
+                      >
+                        <h4>{es ? "Revisar fecha" : "Review date"}</h4>
+                        {c.status === "PROPOSED" &&
+                          !editableParentIds.has(c.draft_id) && (
+                            <p className="presence__muted">
+                              {isPausedDraft(c.draft_id)
+                                ? es
+                                  ? "La red está pausada. Esta fecha es solo de consulta."
+                                  : "The channel is paused. This date is available for reference only."
+                                : es
+                                  ? "La publicación ya no está en preparación. Esta fecha es solo de consulta."
+                                  : "The post is no longer being prepared. This date is available for reference only."}
+                            </p>
+                          )}
+                        {canManage &&
+                          c.status === "PROPOSED" &&
+                          editableParentIds.has(c.draft_id) && (
+                            <ReviewForm
+                              storageKey={reviewKey("date", c.id)}
+                              onEditingChange={handleFeedbackOpen}
+                              approveLabel={
+                                es ? "Aprobar fecha" : "Approve date"
+                              }
+                              locale={locale}
+                              busy={busy}
+                              onReview={(decision, note) =>
+                                post(`calendar/${c.id}/review`, {
+                                  decision,
+                                  note,
+                                })
+                              }
+                            />
+                          )}
+                      </aside>
+                    </div>
+                  </article>
+                ))}
+                {canShowEmpty && !calendar.length && (
+                  <p className="presence__muted">
+                    {es ? "No hay fechas propuestas." : "No proposed dates."}
+                  </p>
+                )}
+              </section>
+            </div>
+          )}
+          {tab === "community" && (
+            <div className="presence__grid" aria-busy={loading}>
+              {canManage && (
+                <>
+                  <ManualEntry
+                    id="presence-add-interaction"
+                    title={
+                      es
+                        ? "Registrar una conversación"
+                        : "Record a conversation"
+                    }
+                    description={
+                      es
+                        ? "Guarda qué pasó y el enlace para poder retomarlo."
+                        : "Save what happened and its link so you can follow up."
+                    }
+                    savedLabel={
+                      es ? "Conversación guardada" : "Conversation saved"
+                    }
+                  >
+                    <form
+                      onSubmit={(e) => {
+                        const data = formValues(e)
+                        void post("interactions", {
+                          ...data,
+                          explicitInterest: data.explicitInterest === "on",
+                        })
+                      }}
+                    >
+                      <label>
+                        {es ? "Red" : "Channel"}
+                        <select name="platform" required>
+                          {activeChannels.map(([v, n]) => (
+                            <option key={v} value={v}>
+                              {n}
+                            </option>
+                          ))}
+                        </select>
+                      </label>
+                      <label>
+                        URL HTTPS
+                        <input
+                          name="externalUrl"
+                          required
+                          type="url"
+                          pattern="https://.*"
+                          maxLength={1200}
+                        />
+                      </label>
+                      <label>
+                        {es ? "Qué ocurrió" : "What happened"}
+                        <textarea
+                          name="summary"
+                          required
+                          minLength={10}
+                          maxLength={2000}
+                        />
+                      </label>
+                      <label className="presence__check">
+                        <input type="checkbox" name="explicitInterest" />
+                        {es
+                          ? "Expresó interés comercial explícito"
+                          : "Expressed explicit commercial interest"}
+                      </label>
+                      <button disabled={busy || !activeChannels.length}>
+                        {es ? "Registrar" : "Record"}
+                      </button>
+                      {canShowEmpty && !activeChannels.length && (
+                        <p className="presence__muted">{noActiveTargets}</p>
+                      )}
+                    </form>
+                  </ManualEntry>
+                  <ManualEntry
+                    id="presence-add-reply"
+                    title={es ? "Escribir una respuesta" : "Write a reply"}
+                    description={
+                      es
+                        ? "Prepara una respuesta para revisarla antes de enviarla."
+                        : "Prepare a reply for review before sending it."
+                    }
+                    savedLabel={es ? "Respuesta guardada" : "Reply saved"}
+                  >
+                    <form
+                      onSubmit={(e) =>
+                        void post("response_suggestions", formValues(e))
+                      }
+                    >
+                      <label>
+                        {es ? "Interacción" : "Interaction"}
+                        <select name="interactionId" required>
+                          {activeInteractions.map((x) => (
+                            <option key={x.id} value={x.id}>
+                              {platformNames[x.platform]} ·{" "}
+                              {x.summary.slice(0, 55)}
+                            </option>
+                          ))}
+                        </select>
+                      </label>
+                      <label>
+                        {es ? "Respuesta" : "Response"}
+                        <textarea
+                          name="body"
+                          required
+                          minLength={10}
+                          maxLength={3000}
+                        />
+                      </label>
+                      <label>
+                        {es ? "Por qué responder así" : "Why this response"}
+                        <textarea
+                          name="rationale"
+                          required
+                          minLength={10}
+                          maxLength={1000}
+                        />
+                      </label>
+                      <button disabled={busy || !activeInteractions.length}>
+                        {es ? "Enviar a revisión" : "Send to review"}
+                      </button>
+                      {canShowEmpty && !activeInteractions.length && (
+                        <p className="presence__muted">{noActiveTargets}</p>
+                      )}
+                    </form>
+                  </ManualEntry>
+                </>
+              )}
+
+              <section className="presence__panel presence__panel--full">
+                <p className="presence__eyebrow">
+                  {es ? "CONVERSACIONES" : "CONVERSATIONS"}
+                </p>
+                <h2>
+                  {es ? "Señales con procedencia" : "Signals with provenance"}
+                </h2>
+                {interactions.map((x) => (
+                  <article className="presence__row" key={x.id}>
+                    <span className="presence__badge">
+                      {platformNames[x.platform]}
+                    </span>
+                    {!isActivePlatform(x.platform) && (
+                      <span className="presence__badge">
+                        {es ? "Red pausada" : "Channel paused"}
+                      </span>
+                    )}
+                    {x.explicit_interest === 1 && (
+                      <span className="presence__badge">
+                        {es ? "Interés explícito" : "Explicit interest"}
+                      </span>
+                    )}
+                    <p>{x.summary}</p>
+                    <a href={x.external_url} target="_blank" rel="noreferrer">
+                      {es ? "Ver origen" : "View source"} ↗
+                    </a>
+                    <h4>{es ? "Respuesta sugerida" : "Suggested response"}</h4>
+                    {responses
+                      .filter((r) => r.interaction_id === x.id)
+                      .map((r) => (
+                        <div key={r.id}>
+                          <span className="presence__badge">
+                            {displayStatus(r.status, es)}
+                          </span>
+                          <div className="presence__reply-preview">
+                            <span className="presence__eyebrow">
+                              {es
+                                ? "VISTA PREVIA DE RESPUESTA · NO ENVIADA"
+                                : "REPLY PREVIEW · NOT SENT"}
+                            </span>
+                            <strong>
+                              Brunova · {platformNames[x.platform]}
+                            </strong>
+                            <p className="presence__body">{r.body}</p>
+                          </div>
+                          <details className="presence__provenance">
+                            <summary>
+                              {es ? "Por qué esta respuesta" : "Why this reply"}
+                            </summary>
+                            <p>{r.rationale}</p>
+                          </details>
+                          {canManage &&
+                            isActivePlatform(x.platform) &&
+                            r.status === "IN_REVIEW" && (
+                              <ReviewForm
+                                storageKey={reviewKey("reply", r.id)}
+                                onEditingChange={handleFeedbackOpen}
+                                approveLabel={
+                                  es ? "Aprobar respuesta" : "Approve reply"
+                                }
+                                locale={locale}
+                                busy={busy}
+                                onReview={(decision, note) =>
+                                  post(`response_suggestions/${r.id}/review`, {
+                                    decision,
+                                    note,
+                                  })
+                                }
+                              />
+                            )}
+                        </div>
+                      ))}
+                  </article>
+                ))}
+                {canShowEmpty && !interactions.length && (
+                  <p className="presence__muted">
+                    {es
+                      ? "No hay interacciones registradas."
+                      : "No recorded interactions."}
+                  </p>
+                )}
+              </section>
+            </div>
+          )}
+          {tab === "ads" && (
+            <div className="presence__grid" aria-busy={loading}>
+              {canManage && (
+                <ManualEntry
+                  id="presence-add-ad"
+                  title={
+                    es ? "Proponer una prueba de anuncio" : "Propose an ad test"
+                  }
+                  description={
+                    es
+                      ? "Parte de una publicación con resultados registrados. Aquí no se gasta dinero."
+                      : "Start from a post with recorded results. No money is spent here."
+                  }
+                  savedLabel={es ? "Guardado" : "Saved"}
+                >
+                  <form
+                    onSubmit={(e) => {
+                      const data = formValues(e)
+                      void post("ad_proposals", {
+                        ...data,
+                        budgetCents: Math.round(Number(data.budget) * 100),
+                      })
+                    }}
+                  >
+                    <label>
+                      {es ? "Publicación" : "Published post"}
+                      <select name="draftId" required>
+                        {adParents.map((d) => (
+                          <option value={d.id} key={d.id}>
+                            {platformNames[d.platform]} · {draftTitle(d)}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                    <label>
+                      {es
+                        ? "¿Qué quieres comprobar?"
+                        : "What do you want to test?"}
+                      <textarea
+                        name="hypothesis"
+                        required
+                        minLength={20}
+                        maxLength={1000}
+                      />
+                    </label>
+                    <label>
+                      {es ? "Audiencia" : "Audience"}
+                      <input
+                        name="audience"
+                        required
+                        minLength={10}
+                        maxLength={500}
+                      />
+                    </label>
+                    <label>
+                      {es
+                        ? "Presupuesto máximo propuesto (MXN)"
+                        : "Proposed maximum budget (MXN)"}
+                      <input
+                        name="budget"
+                        type="number"
+                        min="1"
+                        max="10000"
+                        step="0.01"
+                        required
+                      />
+                    </label>
+                    <button disabled={busy || !adParents.length}>
+                      {es ? "Guardar propuesta" : "Save proposal"}
+                    </button>
+                    {canShowEmpty && !adParents.length && (
+                      <p className="presence__muted">{noActiveTargets}</p>
+                    )}
+                  </form>
+                </ManualEntry>
+              )}
+
+              <section className="presence__panel presence__panel--full">
+                <p className="presence__eyebrow">
+                  {es ? "AMPLIFICACIÓN" : "AMPLIFICATION"}
+                </p>
+                <h2>
+                  {es
+                    ? "Pagar solo para aprender algo concreto"
+                    : "Spend to test a clear hypothesis"}
+                </h2>
                 <p className="presence__muted">
                   {es
-                    ? "Aún no hay cifras de cuenta verificadas."
-                    : "No verified account counts yet."}
+                    ? "Las propuestas no crean campañas ni gastan dinero. Solo entran publicaciones con URL registrada y métricas observadas."
+                    : "Proposals do not create campaigns or spend money. Only posts with a recorded URL and observed metrics qualify."}
                 </p>
-              )}
-            </section>
-          </div>
-        )}
-        {tab === "results" && (
-          <div className="presence__grid" aria-busy={loading}>
-            {canManage && (
-              <ManualEntry
-                id="presence-add-metrics"
-                title={
-                  es
-                    ? "Agregar resultados de una publicación"
-                    : "Add post results"
-                }
-                description={
-                  es
-                    ? "Copia las cifras del panel de la red. Conservamos su fuente y fecha."
-                    : "Copy figures from the platform dashboard. Their source and date are preserved."
-                }
-                savedLabel={es ? "Guardado" : "Saved"}
-              >
-                <form
-                  onSubmit={(e) => {
-                    const data = formValues(e)
-                    void post("metric_snapshots", {
-                      ...data,
-                      observedAt: new Date().toISOString(),
-                      impressions: Number(data.impressions),
-                      views: Number(data.views),
-                      comments: Number(data.comments),
-                      shares: Number(data.shares),
-                      saves: Number(data.saves),
-                      clicks: Number(data.clicks),
-                    })
-                  }}
+                {ads.map((a) => (
+                  <article className="presence__row" key={a.id}>
+                    <span className="presence__badge">
+                      {displayStatus(a.status, es)}
+                    </span>
+                    <h3>{a.hypothesis}</h3>
+                    {drafts.find((d) => d.id === a.draft_id) && (
+                      <SocialPostPreview
+                        locale={locale}
+                        platform={
+                          drafts.find((d) => d.id === a.draft_id)!.platform
+                        }
+                        body={drafts.find((d) => d.id === a.draft_id)!.body}
+                        assets={previewAssets(
+                          assets.filter(
+                            (asset) =>
+                              asset.draft_id === a.draft_id &&
+                              asset.status === "APPROVED",
+                          ),
+                        )}
+                      />
+                    )}
+                    <p>{a.audience}</p>
+                    <p>
+                      <strong>
+                        {es ? "Máximo propuesto" : "Proposed maximum"}
+                      </strong>
+                      <br />
+                      {(a.budget_cents / 100).toLocaleString(locale, {
+                        style: "currency",
+                        currency: "MXN",
+                      })}
+                    </p>
+                  </article>
+                ))}
+                {canShowEmpty && !ads.length && (
+                  <p className="presence__muted">
+                    {es
+                      ? "Aún no hay pruebas propuestas."
+                      : "No proposed experiments yet."}
+                  </p>
+                )}
+              </section>
+            </div>
+          )}
+          {tab === "results" &&
+            session.actor.capabilities.includes("VIEW_ACQUISITION") && (
+              <CommercialResults
+                session={session}
+                drafts={drafts}
+                interactions={interactions}
+                es={es}
+              />
+            )}
+          {tab === "results" && (
+            <div className="presence__grid" aria-busy={loading}>
+              {canManage && (
+                <ManualEntry
+                  id="presence-add-baseline"
+                  title={
+                    es
+                      ? "Actualizar cifras de una cuenta"
+                      : "Update account figures"
+                  }
+                  description={
+                    es
+                      ? "Registra los seguidores que ves en el panel oficial, con su enlace."
+                      : "Record the followers shown by the official dashboard, with its link."
+                  }
+                  savedLabel={es ? "Guardado" : "Saved"}
                 >
-                  <label>
-                    {es ? "Publicación" : "Published post"}
-                    <select name="draftId" required>
-                      {publishedParents.map((d) => (
-                        <option key={d.id} value={d.id}>
-                          {platformNames[d.platform]} · {draftTitle(d)}
-                        </option>
-                      ))}
-                    </select>
-                  </label>
-                  <label>
-                    {es ? "Enlace de origen" : "Source link"}
-                    <input
-                      name="sourceUrl"
-                      type="url"
-                      pattern="https://.*"
-                      required
-                      maxLength={1200}
-                    />
-                  </label>
-                  {(
-                    [
-                      "impressions",
-                      "views",
-                      "comments",
-                      "shares",
-                      "saves",
-                      "clicks",
-                    ] as const
-                  ).map((field) => (
-                    <label key={field}>
-                      {
-                        (
-                          {
-                            impressions: es ? "Impresiones" : "Impressions",
-                            views: es ? "Reproducciones" : "Views",
-                            comments: es ? "Comentarios" : "Comments",
-                            shares: es ? "Compartidos" : "Shares",
-                            saves: es ? "Guardados" : "Saves",
-                            clicks: es ? "Clics" : "Clicks",
-                          } as Record<string, string>
-                        )[field]
-                      }
+                  <form
+                    onSubmit={(e) => {
+                      const data = formValues(e)
+                      void post("channel_snapshots", {
+                        ...data,
+                        observedAt: new Date().toISOString(),
+                        followers: Number(data.followers),
+                        publishedPosts:
+                          data.publishedPosts === ""
+                            ? null
+                            : Number(data.publishedPosts),
+                      })
+                    }}
+                  >
+                    <label>
+                      {es ? "Red" : "Channel"}
+                      <select name="platform" required>
+                        {activeChannels.map(([value, name]) => (
+                          <option key={value} value={value}>
+                            {name}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                    <label>
+                      {es
+                        ? "Enlace de la cuenta o panel oficial"
+                        : "Official account or dashboard URL"}
                       <input
-                        name={field}
+                        name="sourceUrl"
+                        type="url"
+                        pattern="https://.*"
+                        required
+                        maxLength={1200}
+                      />
+                    </label>
+                    <label>
+                      {es ? "Seguidores observados" : "Observed followers"}
+                      <input
+                        name="followers"
                         type="number"
                         min="0"
                         step="1"
                         required
                       />
                     </label>
-                  ))}
-                  <button disabled={busy || !publishedParents.length}>
-                    {es ? "Guardar medición" : "Save metrics"}
-                  </button>
-                  {canShowEmpty && !publishedParents.length && (
-                    <p className="presence__muted">{noActiveTargets}</p>
-                  )}
-                </form>
-              </ManualEntry>
-            )}
+                    <label>
+                      {es
+                        ? "Publicaciones visibles (opcional)"
+                        : "Visible posts (optional)"}
+                      <input
+                        name="publishedPosts"
+                        type="number"
+                        min="0"
+                        step="1"
+                      />
+                    </label>
+                    <label>
+                      {es ? "Qué mostró el origen" : "What the source showed"}
+                      <textarea
+                        name="sourceNote"
+                        required
+                        minLength={10}
+                        maxLength={1000}
+                      />
+                    </label>
+                    <button disabled={busy || !activeChannels.length}>
+                      {es ? "Guardar observación" : "Save observation"}
+                    </button>
+                    {canShowEmpty && !activeChannels.length && (
+                      <p className="presence__muted">{noActiveTargets}</p>
+                    )}
+                  </form>
+                </ManualEntry>
+              )}
 
-            <section className="presence__panel presence__panel--full">
-              <p className="presence__eyebrow">
-                {es ? "MEDICIÓN" : "MEASUREMENT"}
-              </p>
-              <h2>{es ? "Resultados observados" : "Observed results"}</h2>
-              <p className="presence__muted">
-                {es
-                  ? "Cada cifra debe venir de una publicación real y tener fecha y enlace de origen. No se estiman métricas ausentes."
-                  : "Every count needs a real post, observation time and source link. Missing metrics are never estimated."}
-              </p>
-              {latestMetricByDraft.length > 0 && (
+              <section className="presence__panel presence__panel--full">
+                <p className="presence__eyebrow">
+                  {es ? "LÍNEA BASE POR RED" : "CHANNEL BASELINE"}
+                </p>
+                <h2>
+                  {es
+                    ? "Lo observado antes de publicar"
+                    : "Observed before publication"}
+                </h2>
+                <p className="presence__muted">
+                  {es
+                    ? "Seguidores y publicaciones visibles en las cuentas oficiales, con fecha y origen. Estas cifras no son resultados de las piezas preparadas."
+                    : "Followers and visible posts on official accounts, with time and source. These are not results of the prepared pieces."}
+                </p>
+                {(canShowEmpty || latestChannelSnapshots.length > 0) && (
+                  <p className="presence__muted">
+                    {es
+                      ? `Cobertura: ${latestChannelSnapshots.length} de ${dashboard?.activePlatforms.length ?? 0} cuentas verificadas. “—” significa que falta una observación; es distinto de cero.`
+                      : `Coverage: ${latestChannelSnapshots.length} of ${dashboard?.activePlatforms.length ?? 0} verified accounts. “—” means no observation, which differs from zero.`}
+                  </p>
+                )}
                 <div
                   className="presence__chart"
                   role="img"
                   aria-label={
                     es
-                      ? "Impresiones de la última medición por publicación"
-                      : "Latest impressions by post"
+                      ? "Seguidores observados por red"
+                      : "Observed followers by channel"
                   }
                 >
-                  <h3>
-                    {es
-                      ? "Última medición por publicación"
-                      : "Latest measurement by post"}
-                  </h3>
-                  {latestMetricByDraft.map((m) => (
-                    <div className="presence__chart-row" key={m.draft_id}>
-                      <span>{draftTitle(m.draft_id)}</span>
-                      <div className="presence__chart-track">
-                        <div
-                          style={{
-                            width: `${m.impressions > 0 ? Math.max(2, (m.impressions / largestImpressions) * 100) : 0}%`,
-                          }}
-                        />
-                      </div>
-                      <strong>{m.impressions.toLocaleString(locale)}</strong>
-                    </div>
-                  ))}
+                  <h3>{es ? "Seguidores observados" : "Observed followers"}</h3>
+                  {Object.entries(platformNames)
+                    .filter(([key]) => dashboard?.activePlatforms.includes(key))
+                    .map(([platform, name]) => {
+                      const snapshot = latestChannelSnapshots.find(
+                        (item) => item.platform === platform,
+                      )
+                      return (
+                        <div className="presence__chart-row" key={platform}>
+                          <span>{name}</span>
+                          <div className="presence__chart-track">
+                            <div
+                              style={{
+                                width: snapshot
+                                  ? `${(snapshot.followers / largestFollowerCount) * 100}%`
+                                  : "0%",
+                              }}
+                            />
+                          </div>
+                          <strong>
+                            {snapshot
+                              ? snapshot.followers.toLocaleString(locale)
+                              : "—"}
+                          </strong>
+                        </div>
+                      )
+                    })}
                 </div>
+                {latestChannelSnapshots.map((item) => {
+                  const previous = priorChannelSnapshot(item)
+                  const delta = previous
+                    ? item.followers - previous.followers
+                    : null
+                  return (
+                    <article className="presence__row" key={item.id}>
+                      <h3>{platformNames[item.platform]}</h3>
+                      <p>
+                        {item.followers.toLocaleString(locale)}{" "}
+                        {es ? "seguidores" : "followers"}
+                        {item.published_posts === null
+                          ? ""
+                          : ` · ${item.published_posts.toLocaleString(locale)} ${es ? "publicaciones visibles" : "visible posts"}`}
+                      </p>
+                      {previous && (
+                        <p className="presence__muted">
+                          {es ? "Cambio de la cuenta" : "Account change"}:{" "}
+                          {delta! >= 0 ? "+" : ""}
+                          {delta!.toLocaleString(locale)}{" "}
+                          {es ? "seguidores desde" : "followers since"}{" "}
+                          {new Date(previous.observed_at).toLocaleDateString(
+                            locale,
+                          )}
+                          .{" "}
+                          {es
+                            ? "Sin atribución a una publicación."
+                            : "Not attributed to a post."}
+                        </p>
+                      )}
+                      <small>
+                        {new Date(item.observed_at).toLocaleString(locale)}
+                      </small>
+                      <details className="presence__provenance">
+                        <summary>
+                          {es
+                            ? "Fuente de esta cifra"
+                            : "Source of this figure"}
+                        </summary>
+                        <p>{item.source_note}</p>
+                        <a
+                          href={item.source_url}
+                          target="_blank"
+                          rel="noreferrer"
+                        >
+                          {es ? "Consultar fuente" : "View source"}
+                        </a>
+                      </details>
+                    </article>
+                  )
+                })}
+                {canShowEmpty && !latestChannelSnapshots.length && (
+                  <p className="presence__muted">
+                    {es
+                      ? "Aún no hay cifras de cuenta verificadas."
+                      : "No verified account counts yet."}
+                  </p>
+                )}
+              </section>
+            </div>
+          )}
+          {tab === "results" && (
+            <div className="presence__grid" aria-busy={loading}>
+              {canManage && (
+                <ManualEntry
+                  id="presence-add-metrics"
+                  title={
+                    es
+                      ? "Agregar resultados de una publicación"
+                      : "Add post results"
+                  }
+                  description={
+                    es
+                      ? "Copia las cifras del panel de la red. Conservamos su fuente y fecha."
+                      : "Copy figures from the platform dashboard. Their source and date are preserved."
+                  }
+                  savedLabel={es ? "Guardado" : "Saved"}
+                >
+                  <form
+                    onSubmit={(e) => {
+                      const data = formValues(e)
+                      void post("metric_snapshots", {
+                        ...data,
+                        observedAt: new Date().toISOString(),
+                        impressions: Number(data.impressions),
+                        views: Number(data.views),
+                        comments: Number(data.comments),
+                        shares: Number(data.shares),
+                        saves: Number(data.saves),
+                        clicks: Number(data.clicks),
+                      })
+                    }}
+                  >
+                    <label>
+                      {es ? "Publicación" : "Published post"}
+                      <select name="draftId" required>
+                        {publishedParents.map((d) => (
+                          <option key={d.id} value={d.id}>
+                            {platformNames[d.platform]} · {draftTitle(d)}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                    <label>
+                      {es ? "Enlace de origen" : "Source link"}
+                      <input
+                        name="sourceUrl"
+                        type="url"
+                        pattern="https://.*"
+                        required
+                        maxLength={1200}
+                      />
+                    </label>
+                    {(
+                      [
+                        "impressions",
+                        "views",
+                        "comments",
+                        "shares",
+                        "saves",
+                        "clicks",
+                      ] as const
+                    ).map((field) => (
+                      <label key={field}>
+                        {
+                          (
+                            {
+                              impressions: es ? "Impresiones" : "Impressions",
+                              views: es ? "Reproducciones" : "Views",
+                              comments: es ? "Comentarios" : "Comments",
+                              shares: es ? "Compartidos" : "Shares",
+                              saves: es ? "Guardados" : "Saves",
+                              clicks: es ? "Clics" : "Clicks",
+                            } as Record<string, string>
+                          )[field]
+                        }
+                        <input
+                          name={field}
+                          type="number"
+                          min="0"
+                          step="1"
+                          required
+                        />
+                      </label>
+                    ))}
+                    <button disabled={busy || !publishedParents.length}>
+                      {es ? "Guardar medición" : "Save metrics"}
+                    </button>
+                    {canShowEmpty && !publishedParents.length && (
+                      <p className="presence__muted">{noActiveTargets}</p>
+                    )}
+                  </form>
+                </ManualEntry>
               )}
-              {metrics.map((m) => (
-                <article className="presence__row" key={m.id}>
-                  <h3>{draftTitle(m.draft_id)}</h3>
-                  <p>
-                    {m.impressions.toLocaleString(locale)}{" "}
-                    {es ? "impresiones" : "impressions"} ·{" "}
-                    {m.views.toLocaleString(locale)} {es ? "vistas" : "views"} ·{" "}
-                    {m.comments.toLocaleString(locale)}{" "}
-                    {es ? "comentarios" : "comments"}
-                  </p>
-                  <p>
-                    {m.shares.toLocaleString(locale)}{" "}
-                    {es ? "compartidos" : "shares"} ·{" "}
-                    {m.saves.toLocaleString(locale)}{" "}
-                    {es ? "guardados" : "saves"} ·{" "}
-                    {m.clicks.toLocaleString(locale)} clics
-                  </p>
-                  <small>
-                    {new Date(m.observed_at).toLocaleString(locale)}
-                  </small>{" "}
-                  ·{" "}
-                  <a href={m.source_url} target="_blank" rel="noreferrer">
-                    {es ? "Ver origen" : "View source"} ↗
-                  </a>
-                </article>
-              ))}
-              {canShowEmpty && !metrics.length && (
+
+              <section className="presence__panel presence__panel--full">
+                <p className="presence__eyebrow">
+                  {es ? "MEDICIÓN" : "MEASUREMENT"}
+                </p>
+                <h2>{es ? "Resultados observados" : "Observed results"}</h2>
                 <p className="presence__muted">
                   {es
-                    ? "Aún no hay métricas verificadas."
-                    : "No verified metrics yet."}
+                    ? "Cada cifra debe venir de una publicación real y tener fecha y enlace de origen. No se estiman métricas ausentes."
+                    : "Every count needs a real post, observation time and source link. Missing metrics are never estimated."}
                 </p>
-              )}
-            </section>
-          </div>
-        )}
-      </div>
+                {latestMetricByDraft.length > 0 && (
+                  <div
+                    className="presence__chart"
+                    role="img"
+                    aria-label={
+                      es
+                        ? "Impresiones de la última medición por publicación"
+                        : "Latest impressions by post"
+                    }
+                  >
+                    <h3>
+                      {es
+                        ? "Última medición por publicación"
+                        : "Latest measurement by post"}
+                    </h3>
+                    {latestMetricByDraft.map((m) => (
+                      <div className="presence__chart-row" key={m.draft_id}>
+                        <span>{draftTitle(m.draft_id)}</span>
+                        <div className="presence__chart-track">
+                          <div
+                            style={{
+                              width: `${m.impressions > 0 ? Math.max(2, (m.impressions / largestImpressions) * 100) : 0}%`,
+                            }}
+                          />
+                        </div>
+                        <strong>{m.impressions.toLocaleString(locale)}</strong>
+                      </div>
+                    ))}
+                  </div>
+                )}
+                {metrics.map((m) => (
+                  <article className="presence__row" key={m.id}>
+                    <h3>{draftTitle(m.draft_id)}</h3>
+                    <p>
+                      {m.impressions.toLocaleString(locale)}{" "}
+                      {es ? "impresiones" : "impressions"} ·{" "}
+                      {m.views.toLocaleString(locale)} {es ? "vistas" : "views"}{" "}
+                      · {m.comments.toLocaleString(locale)}{" "}
+                      {es ? "comentarios" : "comments"}
+                    </p>
+                    <p>
+                      {m.shares.toLocaleString(locale)}{" "}
+                      {es ? "compartidos" : "shares"} ·{" "}
+                      {m.saves.toLocaleString(locale)}{" "}
+                      {es ? "guardados" : "saves"} ·{" "}
+                      {m.clicks.toLocaleString(locale)} clics
+                    </p>
+                    <small>
+                      {new Date(m.observed_at).toLocaleString(locale)}
+                    </small>{" "}
+                    ·{" "}
+                    <a href={m.source_url} target="_blank" rel="noreferrer">
+                      {es ? "Ver origen" : "View source"} ↗
+                    </a>
+                  </article>
+                ))}
+                {canShowEmpty && !metrics.length && (
+                  <p className="presence__muted">
+                    {es
+                      ? "Aún no hay métricas verificadas."
+                      : "No verified metrics yet."}
+                  </p>
+                )}
+              </section>
+            </div>
+          )}
+        </div>
+      </EditorialWidgetProvider>
     </main>
   )
   return (

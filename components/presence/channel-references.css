@@ -1,0 +1,511 @@
+.direction .channel-references {
+  min-width: 0;
+  padding: 24px;
+  border: 1px solid var(--direction-border);
+  border-radius: 24px;
+  background: var(--direction-surface);
+  color: var(--direction-text);
+}
+.channel-references__heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+.channel-references__heading h3 {
+  margin: 10px 0 0;
+  font-size: 23px;
+  line-height: 1.25;
+}
+.channel-references__intro,
+.channel-references__availability {
+  color: var(--direction-secondary, #afc3bc);
+  line-height: 1.5;
+}
+.channel-references__intro {
+  margin: 14px 0 20px;
+  font-size: 14px;
+}
+.presence .direction .channel-references button {
+  font: inherit;
+  cursor: pointer;
+  border: 1px solid var(--direction-border);
+  color: var(--direction-text);
+  background: transparent;
+  border-radius: 12px;
+  min-height: 40px;
+  padding: 8px 12px;
+}
+.presence .direction .channel-references button:disabled {
+  cursor: default;
+  opacity: 0.45;
+}
+.presence .direction .channel-references button:not(:disabled):hover {
+  background: color-mix(in srgb, var(--direction-text) 7%, transparent);
+  border-color: #9dc9b5;
+}
+.presence
+  .direction
+  .channel-references
+  :is(button, input, textarea, a, summary):focus-visible {
+  outline: 2px solid #a6d7bf;
+  outline-offset: 4px;
+}
+.presence .direction .channel-references .channel-references__add {
+  border-radius: 999px;
+  flex: 0 0 auto;
+  padding: 9px 13px;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1;
+}
+.presence .direction .channel-references .channel-references__empty {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 10px;
+  width: 100%;
+  border-style: dashed;
+  border-radius: 18px;
+  padding: 22px 18px;
+  text-align: left;
+}
+.channel-references__empty > span:first-child {
+  font-size: 28px;
+  color: #a5cfb7;
+}
+.channel-references__empty > span:last-child {
+  font-size: 14px;
+  line-height: 1.5;
+}
+.channel-references__navigation {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 12px;
+  font-size: 13px;
+}
+.channel-references__navigation > div {
+  display: flex;
+  gap: 8px;
+}
+.presence .direction .channel-references__navigation button {
+  width: 38px;
+  padding: 4px;
+}
+.channel-references__preview {
+  width: 100%;
+  min-width: 0;
+  border: 1px solid var(--direction-border);
+  background: color-mix(in srgb, var(--direction-surface) 85%, #000);
+  border-radius: 18px;
+  overflow: hidden;
+}
+.channel-references__preview iframe {
+  display: block;
+  border: 0;
+  width: 100%;
+  min-height: 200px;
+  background: #fff;
+}
+.channel-references__link-preview {
+  min-height: 170px;
+  padding: 24px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 12px;
+  overflow-wrap: anywhere;
+}
+.channel-references__link-preview > span:first-child {
+  font-size: 30px;
+}
+.channel-references__link-preview > span:last-child {
+  font-size: 13px;
+  line-height: 1.5;
+}
+.channel-references__original {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  color: var(--direction-text);
+  padding: 14px 0 10px;
+  text-decoration: none;
+  font-weight: 600;
+}
+.channel-references__original:hover {
+  text-decoration: underline;
+}
+.channel-references__availability {
+  display: block;
+  font-size: 11px;
+}
+.channel-references__tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 14px;
+}
+.channel-references__tags span {
+  border-radius: 20px;
+  background: color-mix(in srgb, #9ec7b1 15%, transparent);
+  padding: 5px 10px;
+  font-size: 12px;
+}
+.channel-references__note {
+  line-height: 1.6;
+  font-size: 14px;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+.channel-references__manage {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  margin-top: 16px;
+  padding-top: 16px;
+  border-top: 1px solid var(--direction-border);
+}
+.presence .direction .channel-references__manage button {
+  border: 0;
+  padding: 4px 0;
+  min-height: 36px;
+  font-size: 13px;
+}
+.channel-references__form {
+  margin-top: 20px;
+  padding-top: 20px;
+  border-top: 1px solid var(--direction-border);
+}
+.channel-references__form label {
+  display: block;
+  margin: 0 0 8px;
+  font-size: 13px;
+  font-weight: 600;
+}
+.presence .direction .channel-references__form :is(input, textarea) {
+  width: 100%;
+  min-width: 0;
+  font: inherit;
+  font-size: 15px;
+  border: 1px solid var(--direction-border);
+  border-radius: 12px;
+  color: var(--direction-text);
+  background: color-mix(in srgb, var(--direction-surface) 85%, #000);
+  padding: 12px;
+}
+.channel-references__form input {
+  min-height: 46px;
+}
+.channel-references__form textarea {
+  resize: vertical;
+}
+.channel-references__form details {
+  margin-top: 16px;
+}
+.channel-references__form summary {
+  cursor: pointer;
+  font-size: 13px;
+  padding: 4px 0;
+}
+.channel-references__choices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 16px 0;
+}
+.presence .direction .channel-references__choices button {
+  border-radius: 20px;
+  font-size: 12px;
+  padding: 7px 10px;
+  min-height: 36px;
+}
+.presence .direction .channel-references__choices button[aria-pressed="true"] {
+  background: #b6d6c0;
+  color: #15352c;
+  border-color: #b6d6c0;
+}
+.channel-references__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  justify-content: flex-end;
+  margin-top: 16px;
+}
+.presence .direction .channel-references__actions button[type="submit"] {
+  background: #b6d6c0;
+  color: #15352c;
+  border-color: #b6d6c0;
+  font-weight: 600;
+}
+.channel-references__error {
+  color: #efb5a9;
+  font-size: 13px;
+  line-height: 1.5;
+}
+.channel-references__notice {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  font-size: 13px;
+  margin-top: 14px;
+  line-height: 1.5;
+}
+@media (max-width: 760px) {
+  .direction .channel-references {
+    padding: 20px;
+    border-radius: 20px;
+  }
+}
+
+.channel-references__new {
+  margin-top: 22px;
+  padding-top: 20px;
+  border-top: 1px solid var(--direction-border);
+}
+.presence .direction .channel-references .channel-references__add {
+  width: 100%;
+  border-radius: 12px;
+  min-height: 44px;
+}
+.presence .direction .channel-references .channel-references__manage button {
+  border: 1px solid var(--direction-border);
+  padding: 10px 12px;
+  min-height: 44px;
+}
+.presence .direction .channel-references .channel-references__delete {
+  color: #efac9e;
+  border-color: #ad7469;
+}
+.channel-references__manage {
+  flex-wrap: wrap;
+}
+.presence .direction .channel-references .channel-references__playback {
+  margin-top: 12px;
+  width: 100%;
+  font-size: 12px;
+}
+
+/* The add action belongs to the collection, before the selected reference. */
+.channel-references__new {
+  margin: 0 0 20px;
+  padding: 0;
+  border: 0;
+}
+.presence .direction .channel-references .channel-references__add {
+  background: #b9d5bf;
+  color: #10251f;
+  border-color: #b9d5bf;
+  font-size: 14px;
+  font-weight: 650;
+  min-height: 46px;
+}
+.presence
+  .direction
+  .channel-references
+  .channel-references__add:not(:disabled):hover {
+  background: #cee5d3;
+  color: #10251f;
+  border-color: #cee5d3;
+}
+.channel-references__empty-copy {
+  color: var(--direction-secondary);
+  font-size: 13px;
+  line-height: 1.65;
+}
+.channel-references__form {
+  margin-bottom: 22px;
+}
+
+.channel-references__owned-player video {
+  display: block;
+  width: 100%;
+  height: auto;
+  object-fit: contain;
+  background: #070c0b;
+}
+.channel-references__player-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
+  padding: 12px;
+  font-size: 12px;
+  color: var(--direction-text);
+}
+.presence
+  .direction
+  .channel-references
+  .channel-references__player-heading
+  button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  padding: 7px 10px;
+  font-size: 12px;
+  min-height: 40px;
+}
+
+.channel-references__annotations {
+  margin-top: 20px;
+  padding: 18px;
+  border: 1px solid var(--direction-border);
+  border-radius: 14px;
+  background: color-mix(in srgb, var(--direction-text) 3%, transparent);
+}
+.channel-references__attribution {
+  margin: 0 0 20px;
+  font-size: 12px;
+  color: var(--direction-secondary);
+}
+.channel-references__attribution strong {
+  color: var(--direction-text);
+  font-weight: 600;
+}
+.channel-references__annotation + .channel-references__annotation {
+  margin-top: 22px;
+}
+.channel-references__annotation h4 {
+  font-size: 12px;
+  line-height: 1.5;
+  font-weight: 600;
+  margin: 0 0 10px;
+  color: var(--direction-secondary);
+}
+.channel-references__annotation .channel-references__tags {
+  margin-top: 0;
+}
+.channel-references__annotation .channel-references__note {
+  margin: 0;
+  border-left: 2px solid #9bc8b0;
+  padding-left: 12px;
+  font-size: 14px;
+  font-style: normal;
+}
+
+/* Only the collection heading sticks; media and annotations stay in the page flow. */
+.channel-references__sticky-heading {
+  position: sticky;
+  top: calc(var(--site-header-height, 80px) + 96px);
+  z-index: 200;
+  margin: -24px -24px 20px;
+  padding: 24px;
+  border-radius: 23px 23px 16px 16px;
+  background: var(--direction-surface);
+  border-bottom: 1px solid var(--direction-border);
+  box-shadow: 0 8px 18px #00000012;
+}
+.channel-references__sticky-heading .channel-references__new {
+  margin-bottom: 0;
+}
+@media (max-width: 760px) {
+  .channel-references__sticky-heading {
+    margin: -20px -20px 18px;
+    padding: 20px;
+  }
+  .channel-references__sticky-heading .channel-references__intro {
+    margin: 10px 0 16px;
+    font-size: 13px;
+  }
+}
+
+.channel-references__body {
+  display: flow-root;
+}
+/* Empty channels need the strategy's height as the sticky boundary, rather than
+   the height of a short empty card. Only the header sticks; the next step stays in flow. */
+.direction__sidebar:has(.channel-references--empty) {
+  position: static;
+  align-self: stretch;
+  align-content: stretch;
+  grid-template-rows: minmax(min-content, 1fr) auto;
+}
+.direction .channel-references--empty {
+  border: 0;
+  padding: 0;
+  background: transparent;
+}
+.channel-references--empty .channel-references__sticky-heading {
+  position: sticky;
+  top: calc(var(--site-header-height, 80px) + 96px);
+  margin: 0 0 20px;
+  border: 1px solid var(--direction-border);
+  border-radius: 24px;
+}
+.channel-references--empty .channel-references__body {
+  padding: 20px;
+  border: 1px solid var(--direction-border);
+  border-radius: 18px;
+  background: var(--direction-surface);
+}
+
+/* The sticky occlusion belongs to the page, not to the card. */
+.channel-references__sticky-heading,
+.channel-references--empty .channel-references__sticky-heading {
+  padding: 10px 0 14px;
+  border: 0;
+  border-radius: 0;
+  background: var(--color-background);
+  box-shadow: none;
+}
+.channel-references__heading-card {
+  padding: 24px;
+  border-radius: 28px;
+  background: var(--direction-surface);
+}
+.channel-references__sticky-heading::before {
+  content: "";
+  position: absolute;
+  inset: -20px 0 auto;
+  height: 20px;
+  background: var(--color-background);
+  pointer-events: none;
+}
+.channel-references__sticky-heading::after {
+  content: "";
+  position: absolute;
+  inset: auto 0 -28px;
+  height: 28px;
+  background: linear-gradient(to bottom, var(--color-background), transparent);
+  pointer-events: none;
+  opacity: 0;
+}
+.channel-references__sticky-heading[data-covering="true"]::after {
+  opacity: 1;
+}
+.channel-references__preview {
+  border: 0;
+}
+@media (max-width: 760px) {
+  .channel-references__heading-card {
+    padding: 20px;
+    border-radius: 24px;
+  }
+}
+/* Separate the floating heading from the scrolling card: no tall outer frame
+   can remain visible above the sticky surface. The exposed area is the page. */
+.direction .channel-references {
+  padding: 0;
+  border: 0;
+  background: transparent;
+}
+.channel-references__sticky-heading,
+.channel-references--empty .channel-references__sticky-heading {
+  margin: 0;
+  padding: 0 0 14px;
+}
+.channel-references__body {
+  padding: 24px;
+  border: 0;
+  border-radius: 24px;
+  background: var(--direction-surface);
+}
+@media (max-width: 760px) {
+  .channel-references__body {
+    padding: 20px;
+  }
+}

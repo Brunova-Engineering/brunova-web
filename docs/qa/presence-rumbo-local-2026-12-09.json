@@ -1,0 +1,95 @@
+{
+  "checkedAt": "2026-12-09",
+  "target": "localhost:3000",
+  "unitAndRedisTests": 63,
+  "unitAndRedisPassed": true,
+  "typecheckPassed": true,
+  "lintPassed": true,
+  "productionBuildPassed": true,
+  "browserChecks": {
+    "BrioLabel": "Brío · IA Brunova",
+    "distinctCornersFromNext": true,
+    "mobileChatHeaderAndComposerVisible": true,
+    "widthsWithoutHorizontalOverflow": [
+      320,
+      390,
+      768,
+      1280
+    ],
+    "channelsWithFifteenPrefilledFields": [
+      "LinkedIn",
+      "Instagram",
+      "TikTok",
+      "Facebook"
+    ],
+    "pencilIcons": 0,
+    "priorityVisibleRadios": true,
+    "languageRegionVisibleRadios": true,
+    "guidedFields": 8,
+    "nextStage": "Investigación",
+    "prioritySavedAndUndoVerified": true,
+    "saveDisabledUntilActualChange": true,
+    "cancelRestoresPriorValue": true,
+    "customOptionFormAlignedDesktopAndMobile": true,
+    "publicationCountsExplainRegisteredContent": true,
+    "contentShortcutFiltersSelectedChannel": true,
+    "reviewShortcutOnlyLinkedInCount": 3,
+    "changesShortcutOnlyLinkedInCount": 1,
+    "zeroStatusShortcutsHidden": true,
+    "counterLinksWrapWithoutMobileOverflow": true,
+    "channelCardsDescribeStrategyNotPendingPosts": true,
+    "BrioIconAndLabelCentersAlignedDesktopAndMobile": true,
+    "actualMouseHoverVerified": true,
+    "hoverPadding": "15px 14px",
+    "reducedMotionRespected": true,
+    "BrioStaysOpenAcrossEightPhases": true,
+    "BrioStaysOpenAcrossChannels": true,
+    "singlePersistentDialog": true,
+    "currentFilteredViewRecognizedByRealModel": {
+      "section": "Adaptación",
+      "channel": "LinkedIn",
+      "status": "Cambios solicitados",
+      "count": 1
+    },
+    "mobilePhaseNavigationAvailableWhileOpen": true,
+    "privateDraftsRestoredBySectionAndChannel": true,
+    "phaseNavigationSingleInFlowStickyBar": true,
+    "phaseNavigationBeforeHero": true,
+    "headerLayoutIdenticalChatOpenClosed": {
+      "desktop1280": true,
+      "mobile390": true
+    },
+    "localPreviewBannerNoFullWidthGreenStrip": true,
+    "headerNavigationScrollTest": {
+      "scrollY": 900,
+      "headerBottom": 80,
+      "navigationTop": 80,
+      "BrioOpen": true
+    },
+    "BrioSoftScrollEdges": true,
+    "BrioOnlyOneConversationScrollArea": true,
+    "memoryHelpDoesNotShrinkConversation": true,
+    "memoryHelpHasNoNestedScroll": true,
+    "EscapeClosesHelpWithoutClosingBrio": true,
+    "mobilePanelEqualMarginsPixels": 16,
+    "mobilePanelFitsAtWidths": [
+      320,
+      390
+    ],
+    "compactComposerWithoutResizeGrip": true
+  },
+  "openaiRealResponse": {
+    "model": "gpt-5-mini",
+    "mode": "improve",
+    "field": "pain",
+    "status": 200,
+    "autoApplied": false
+  },
+  "productionRuntimeChecks": {
+    "localPreviewFlagCannotBypassLogin": true,
+    "assistantWithoutSession": 401,
+    "memoryWithoutSession": 401
+  },
+  "vpsDeployment": "not performed; requires Jorge's explicit instruction",
+  "memoryVerification": "real local Redis, independent clients; production shared sessions not deployed"
+}

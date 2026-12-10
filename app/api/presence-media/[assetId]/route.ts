@@ -1,23 +1,20 @@
 import { readPortalSession } from "@/lib/portal-session"
-import { mediaFailure, readPresenceMedia } from "@/lib/presence-media"
-
+import { localEditorialPreview } from "@/lib/editorial-access"
+import { readPresenceMedia } from "@/lib/presence-media"
 export const runtime = "nodejs"
 export const dynamic = "force-dynamic"
-
-type MediaContext = { params: Promise<{ assetId: string }> }
-
 async function serve(
   request: Request,
-  context: MediaContext,
-): Promise<Response> {
-  const { session, unavailable } = await readPortalSession()
-  if (unavailable) return mediaFailure(503, "session_unavailable")
-  if (!session) return mediaFailure(401, "authentication_required")
-  if (!session.actor.capabilities.includes("VIEW_PRESENCE"))
-    return mediaFailure(403, "presence_access_required")
-  const { assetId } = await context.params
-  return readPresenceMedia(request, assetId)
+  ctx: { params: Promise<{ assetId: string }> },
+) {
+  if (!localEditorialPreview()) {
+    const state = await readPortalSession()
+    if (state.unavailable) return new Response(null, { status: 503 })
+    if (!state.session) return new Response(null, { status: 401 })
+    if (!state.session.actor.capabilities.includes("VIEW_PRESENCE"))
+      return new Response(null, { status: 403 })
+  }
+  return readPresenceMedia(request, (await ctx.params).assetId)
 }
-
 export const GET = serve
 export const HEAD = serve

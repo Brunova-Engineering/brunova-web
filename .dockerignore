@@ -16,3 +16,7 @@ artifacts
 docs/BRUNOVA_HANDOFF_PRIVATE.md
 docs/BRUNOVA_WEBSITE_V1_BUILD_SPECIFICATION.md
 public/sketches
+
+# Private local review snapshot; never part of the deployable image.
+local-preview-data.json
+.next-production-check

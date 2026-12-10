@@ -82,7 +82,7 @@ it("restores a claimed signal as pending without claiming the Engine started", a
   vi.spyOn(api, "discovery").mockResolvedValue({routineOperatingSessions: []} as unknown as DiscoveryTruth)
   vi.spyOn(api, "manualRoutineStartStatus").mockResolvedValue({status:"CLAIMED", signalId:"signal-one"})
   render(<ExecutiveSystemStatus locale="es" health={null} csrf="test-csrf" canManage onAttention={() => {}} />)
-  expect(await screen.findByRole("button", {name:"Señal recibida por Mac"})).toBeDisabled()
+  expect(await screen.findByRole("button", {name:"Señal recibida por el equipo de trabajo"})).toBeDisabled()
   expect(screen.getByText(/el Engine aún no confirma una sesión activa/i)).toBeVisible()
 })
 

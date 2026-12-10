@@ -1,0 +1,12 @@
+$kind: http-request
+name: Reject multiple video ranges
+order: 10000
+method: GET
+url: "{{baseUrl}}/api/presence-assistant/reference-preview/media?referenceId={{instagramReferenceId}}"
+headers:
+  Range: bytes=0-1,5-7
+scripts:
+  - type: afterResponse
+    language: text/javascript
+    code: |-
+      pm.test('invalid range rejected before reaching the provider',()=>{pm.response.to.have.status(416);pm.expect(pm.response.json().code).to.eql('INVALID_RANGE');});

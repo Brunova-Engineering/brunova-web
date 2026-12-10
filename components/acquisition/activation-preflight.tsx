@@ -7,7 +7,7 @@ const labels: Record<string, [string, string]> = {
   POLICY: ["Política aprobada", "Approved policy"],
   DATABASE: ["Base de datos", "Database"],
   MIGRATIONS: ["Versión del sistema", "System version"],
-  MAC_LISTENER: ["Disponibilidad del Mac", "Mac availability"],
+  MAC_LISTENER: ["Disponibilidad del equipo de trabajo", "Worker computer availability"],
   MAC_WORKER: ["Última ejecución", "Last execution"],
   SCHEDULER: ["Horario automático", "Automatic schedule"],
   SIGNALS: ["Avisos de trabajo", "Work signals"],

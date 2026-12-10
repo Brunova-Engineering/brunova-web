@@ -129,7 +129,7 @@ export function WorkHealthSummary({
           </strong>
         </div>
         <div>
-          <span>Mac listener</span>
+          <span>Work listener</span>
           <strong>
             {listener
               ? listener.current
@@ -207,8 +207,8 @@ export function WorkHealthSummary({
         })}
         <p>
           {es
-            ? "El preflight del Mac compara estas observaciones con el reloj de PostgreSQL y exige menos de 12 horas. La disponibilidad del servicio no sustituye evidencia vigente de cada workflow."
-            : "The Mac preflight checks these observations against PostgreSQL time and requires less than 12 hours. Service reachability does not replace fresh workflow evidence."}
+            ? "El preflight del equipo de trabajo compara estas observaciones con el reloj de PostgreSQL y exige menos de 12 horas. La disponibilidad del servicio no sustituye evidencia vigente de cada workflow."
+            : "The worker computer preflight checks these observations against PostgreSQL time and requires less than 12 hours. Service reachability does not replace fresh workflow evidence."}
         </p>
         <p>
           {es ? "Última sesión" : "Latest session"}: {latest?.local_date ?? "—"}{" "}

@@ -1,0 +1,36 @@
+{
+  "checkedAt": "2026-12-09T19:49:40.756Z",
+  "target": "http://localhost:3000",
+  "results": [
+    {
+      "name": "Configuration returns readiness without credentials",
+      "status": 200,
+      "expected": 200,
+      "passed": true
+    },
+    {
+      "name": "Cross-origin requests are rejected before OpenAI",
+      "status": 403,
+      "expected": 403,
+      "passed": true
+    },
+    {
+      "name": "Missing origin is rejected before OpenAI",
+      "status": 403,
+      "expected": 403,
+      "passed": true
+    },
+    {
+      "name": "Invalid role is rejected before OpenAI",
+      "status": 400,
+      "expected": 400,
+      "passed": true
+    },
+    {
+      "name": "Oversized input is rejected before OpenAI",
+      "status": 413,
+      "expected": 413,
+      "passed": true
+    }
+  ]
+}
