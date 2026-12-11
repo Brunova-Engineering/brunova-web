@@ -17,6 +17,7 @@ export function PortalPageView({
 }) {
   const es = locale === "es"
   const acquisition = session?.actor.capabilities.includes("VIEW_ACQUISITION")
+  const chamba = session?.actor.capabilities.includes("VIEW_CHAMBASCOUT")
   const brunia = session?.actor.capabilities.includes("VIEW_BRUNIA")
   const presence = session?.actor.capabilities.includes("VIEW_PRESENCE")
   return (
@@ -69,7 +70,7 @@ export function PortalPageView({
                 {es ? "Continuar con Google" : "Continue with Google"}
               </a>
             </>
-          ) : acquisition || presence || brunia ? (
+          ) : acquisition || presence || brunia || chamba ? (
             <div
               className="portal-app-links"
               aria-label={
@@ -113,6 +114,26 @@ export function PortalPageView({
                   </span>
                   <span className="portal-app-card__action">
                     {es ? "Abrir Presence Engine" : "Open Presence Engine"} →
+                  </span>
+                </Link>
+              )}
+              {chamba && (
+                <Link
+                  className="portal-app-card"
+                  aria-label="ChambaScout"
+                  href={localizedPath(locale, "/portal/chambascout")}
+                >
+                  <span className="portal-app-card__icon" aria-hidden="true">
+                    ↗
+                  </span>
+                  <strong>ChambaScout</strong>
+                  <span>
+                    {es
+                      ? "Supervisa vacantes, candidaturas y corridas del producto."
+                      : "Monitor jobs, applications and product runs."}
+                  </span>
+                  <span className="portal-app-card__action">
+                    {es ? "Abrir ChambaScout" : "Open ChambaScout"} →
                   </span>
                 </Link>
               )}
