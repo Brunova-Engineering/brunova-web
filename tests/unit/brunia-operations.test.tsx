@@ -39,6 +39,8 @@ const snapshot = {
     image_month: 10,
     credit_month: 1000,
     credit_day: 250,
+    trial_days: 15,
+    inactive_archive_days: 90,
   },
   usage: { day: 2500, month: 2500, inflight: 0, minute: 0 },
   accounts: [
@@ -67,6 +69,160 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 describe("Brunia operations", () => {
+  it("filters accounts with the summary pills and combines them with search", async () => {
+    const trial = snapshot.accounts[0]!
+    const courtesy = { ...trial, id: "22222222-2222-4222-8222-222222222222", email: "ana@example.test", entitlement: "complimentary", expires_at: null }
+    const free = { ...trial, id: "33333333-3333-4333-8333-333333333333", email: "mara@example.test", entitlement: "free", expires_at: null }
+    vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify({ ...snapshot, accounts: [trial, courtesy, free] }))))
+    render(<BruniaPanel session={session} />)
+    await screen.findByText("Usuarios registrados")
+    fireEvent.click(screen.getByRole("button", { name: "Usuarios" }))
+    const rows = () => within(screen.getByRole("region", { name: "Usuarios de la aplicación" })).getAllByRole("row")
+    expect(rows()).toHaveLength(4)
+    fireEvent.click(screen.getByRole("button", { name: "1 En prueba" }))
+    expect(screen.getByRole("button", { name: "1 En prueba" })).toHaveAttribute("aria-pressed", "true")
+    expect(rows()).toHaveLength(2)
+    expect(screen.queryByRole("button", { name: "1 Con cortesía" })).toBeNull()
+    fireEvent.mouseEnter(document.querySelector(".brunia-ops__user-summary")!)
+    expect(screen.getByRole("button", { name: "1 Con cortesía" })).toBeVisible()
+    fireEvent.mouseLeave(document.querySelector(".brunia-ops__user-summary")!)
+    expect(screen.queryByRole("button", { name: "1 Con cortesía" })).toBeNull()
+    fireEvent.change(screen.getByRole("searchbox"), { target: { value: "ana" } })
+    expect(rows()).toHaveLength(1)
+    expect(screen.getByText(/No hay cuentas que coincidan/)).toBeVisible()
+    fireEvent.click(screen.getByRole("button", { name: "Mostrar 2 filtros no seleccionados" }))
+    fireEvent.click(screen.getByRole("button", { name: "1 Con cortesía" }))
+    expect(rows()).toHaveLength(2)
+    expect(screen.getByText("ana@example.test")).toBeVisible()
+    expect(screen.getByRole("button", { name: "0 En prueba" })).toHaveAttribute("aria-pressed", "true")
+    expect(screen.queryByLabelText("1 Todas")).toBeNull()
+    fireEvent.click(screen.getByRole("button", { name: "Mostrar 1 filtros no seleccionados" }))
+    fireEvent.click(screen.getByRole("button", { name: "0 Gratis" }))
+    expect(screen.getByLabelText("1 Todas")).toBeVisible()
+    expect(rows()).toHaveLength(2)
+  })
+  it("creates filters only for the access states present in the loaded list", async () => {
+    const base = snapshot.accounts[0]!
+    const items = [
+      base,
+      { ...base, id: "22222222-2222-4222-8222-222222222222", email: "apple@example.test", entitlement: "apple" },
+      { ...base, id: "33333333-3333-4333-8333-333333333333", email: "ended@example.test", expires_at: "2026-01-01T00:00:00Z" },
+      { ...base, id: "44444444-4444-4444-8444-444444444444", email: "suspended@example.test", suspended_at: "2026-12-10T00:00:00Z" },
+    ]
+    vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify({ ...snapshot, accounts: items }))))
+    render(<BruniaPanel session={session} />)
+    await screen.findByText("Usuarios registrados")
+    fireEvent.click(screen.getByRole("button", { name: "Usuarios" }))
+    expect(screen.getByRole("button", { name: "1 Apple" })).toBeVisible()
+    expect(screen.getByRole("button", { name: "1 Prueba terminada" })).toBeVisible()
+    expect(screen.getByRole("button", { name: "1 Plus suspendido" })).toBeVisible()
+    expect(screen.queryByRole("button", { name: /Con cortesía/ })).toBeNull()
+  })
+  it("does not offer Plus suspension to a free account", async () => {
+    const free = { ...snapshot.accounts[0]!, entitlement: "free", expires_at: null }
+    vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify({ ...snapshot, accounts: [free] }))))
+    render(<BruniaPanel session={session} />)
+    await screen.findByText("Usuarios registrados")
+    fireEvent.click(screen.getByRole("button", { name: "Usuarios" }))
+    fireEvent.click(screen.getByRole("button", { name: /Ver cuenta/ }))
+    expect(screen.getByRole("row", { name: /test@invalid.test/ })).toHaveAttribute("aria-selected", "false")
+    const dialog = screen.getByRole("dialog")
+    expect(within(dialog).getByRole("button", { name: "Activar Plus de cortesía" })).toBeVisible()
+    expect(within(dialog).queryByRole("button", { name: "Suspender acceso Plus" })).toBeNull()
+  })
+  it("selects all matching users, clears the selection and hides inactive cooldowns", async () => {
+    const another = { ...snapshot.accounts[0]!, id: "22222222-2222-4222-8222-222222222222", email: "other@invalid.test" }
+    const outside = { ...snapshot.accounts[0]!, id: "33333333-3333-4333-8333-333333333333", email: "outside@example.test" }
+    vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify({ ...snapshot, accounts: [...snapshot.accounts, another, outside] }))))
+    render(<BruniaPanel session={session} />)
+    await screen.findByText("Usuarios registrados")
+    fireEvent.click(screen.getByRole("button", { name: "Usuarios" }))
+    fireEvent.change(screen.getByRole("searchbox"), { target: { value: "invalid.test" } })
+    fireEvent.click(screen.getByRole("button", { name: "Seleccionar todos" }))
+    expect(screen.getByText("2 usuarios seleccionados")).toBeVisible()
+    expect(screen.getByRole("row", { name: /test@invalid.test/ })).toHaveAttribute("aria-selected", "true")
+    expect(screen.getByRole("row", { name: /other@invalid.test/ })).toHaveAttribute("aria-selected", "true")
+    expect(screen.queryByText("Sin espera activa")).toBeNull()
+    fireEvent.click(screen.getByRole("button", { name: "Deseleccionar todos" }))
+    expect(screen.queryByText("0 usuarios seleccionados")).toBeNull()
+    expect(screen.getByRole("row", { name: /test@invalid.test/ })).toHaveAttribute("aria-selected", "false")
+  })
+  it("resets IA usage only for checked users after reviewing the exact selection", async () => {
+    const second = { ...snapshot.accounts[0]!, id: "22222222-2222-4222-8222-222222222222", email: "second@invalid.test" }
+    const fetch = vi.fn(async (_url: string, init?: RequestInit) => new Response(JSON.stringify(init?.method === "POST" ? { ok: true } : { ...snapshot, accounts: [...snapshot.accounts, second] })))
+    vi.stubGlobal("fetch", fetch)
+    render(<BruniaPanel session={session} />)
+    await screen.findByText("Usuarios registrados")
+    fireEvent.click(screen.getByRole("button", { name: "Usuarios" }))
+    fireEvent.click(screen.getByRole("row", { name: /test@invalid.test/ }))
+    fireEvent.keyDown(screen.getByRole("row", { name: /second@invalid.test/ }), { key: "Enter" })
+    fireEvent.click(screen.getByText("Gestionar selección"))
+    const menu = document.querySelector<HTMLDetailsElement>(".brunia-ops__bulk-menu")!
+    expect(menu.open).toBe(true)
+    fireEvent.pointerDown(document.body)
+    expect(menu.open).toBe(false)
+    fireEvent.click(screen.getByText("Gestionar selección"))
+    fireEvent.click(screen.getByRole("button", { name: /Restablecer uso de IA 2/ }))
+    expect(menu.open).toBe(false)
+    const dialog = screen.getByRole("dialog")
+    expect(within(dialog).getByText("test@invalid.test")).toBeVisible()
+    expect(within(dialog).getByText("second@invalid.test")).toBeVisible()
+    expect(within(dialog).getByText(/gasto real, las solicitudes anteriores/)).toBeVisible()
+    fireEvent.change(within(dialog).getByRole("textbox"), { target: { value: "Reposición autorizada" } })
+    fireEvent.click(within(dialog).getByRole("button", { name: "Confirmar cambio" }))
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull())
+    const body = JSON.parse(String(fetch.mock.calls.find(([, init]) => init?.method === "POST")?.[1]?.body))
+    expect(body).toEqual({ action: "reset_usage", accountIDs: [snapshot.accounts[0]!.id, second.id], reason: "Reposición autorizada" })
+    expect(screen.getByText(/Cupo de IA restablecido para 2 cuenta/)).toBeVisible()
+  })
+  it("offers only eligible accounts for a bulk courtesy and keeps the excluded account unchanged", async () => {
+    const trial = snapshot.accounts[0]!
+    const free = { ...trial, id: "22222222-2222-4222-8222-222222222222", email: "free@invalid.test", entitlement: "free", expires_at: null }
+    const fetch = vi.fn(async (_url: string, init?: RequestInit) => new Response(JSON.stringify(init?.method === "POST" ? { ok: true } : { ...snapshot, accounts: [trial, free] })))
+    vi.stubGlobal("fetch", fetch)
+    render(<BruniaPanel session={session} />)
+    await screen.findByText("Usuarios registrados")
+    fireEvent.click(screen.getByRole("button", { name: "Usuarios" }))
+    fireEvent.click(screen.getByRole("button", { name: "Seleccionar todos" }))
+    fireEvent.click(screen.getByText("Gestionar selección"))
+    fireEvent.click(screen.getByRole("button", { name: "Plus de cortesía 1" }))
+    const dialog = screen.getByRole("dialog")
+    expect(within(dialog).getByText("1 sin cambios porque no cumplen las condiciones de esta acción.")).toBeVisible()
+    expect(within(dialog).getByText("free@invalid.test")).toBeVisible()
+    expect(within(dialog).queryByText("test@invalid.test")).toBeNull()
+    fireEvent.change(within(dialog).getByRole("textbox", { name: "Motivo" }), { target: { value: "Cortesía aprobada" } })
+    fireEvent.click(within(dialog).getByRole("button", { name: "Activar Plus" }))
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull())
+    const posts = fetch.mock.calls.filter(([, init]) => init?.method === "POST")
+    expect(posts).toHaveLength(1)
+    expect(JSON.parse(String(posts[0]?.[1]?.body))).toMatchObject({ action: "grant_complimentary", accountID: free.id, reason: "Cortesía aprobada", expiresAt: null })
+  })
+  it("resets AI usage from the account detail and moves archived accounts back to active", async () => {
+    const archived = { ...snapshot.accounts[0]!, id: "22222222-2222-4222-8222-222222222222", email: "old@invalid.test", visibility_mode: "archived", archive_source: "manual", last_activity_at: "2026-08-01T00:00:00Z" }
+    const fetch = vi.fn(async (_url: string, init?: RequestInit) => new Response(JSON.stringify(init?.method === "POST" ? { ok: true } : { ...snapshot, archivedAccounts: [archived], archivedCount: 1 })))
+    vi.stubGlobal("fetch", fetch)
+    render(<BruniaPanel session={session} />)
+    await screen.findByText("Usuarios registrados")
+    fireEvent.click(screen.getByRole("button", { name: "Usuarios" }))
+    fireEvent.click(screen.getByRole("button", { name: "Archivadas 1" }))
+    expect(screen.getByRole("row", { name: /old@invalid.test/ })).toBeVisible()
+    fireEvent.click(screen.getByRole("button", { name: "Ver cuenta de old@invalid.test" }))
+    fireEvent.click(screen.getByRole("button", { name: "Restablecer uso de IA" }))
+    let dialog = screen.getByRole("dialog")
+    expect(within(dialog).getByText("old@invalid.test")).toBeVisible()
+    fireEvent.change(within(dialog).getByRole("textbox", { name: "Motivo" }), { target: { value: "Reposición autorizada" } })
+    fireEvent.click(within(dialog).getByRole("button", { name: "Confirmar cambio" }))
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull())
+    fireEvent.click(screen.getByRole("button", { name: "Ver cuenta de old@invalid.test" }))
+    fireEvent.click(screen.getByRole("button", { name: "Mover a activas" }))
+    dialog = screen.getByRole("dialog")
+    fireEvent.change(within(dialog).getByRole("textbox", { name: "Motivo" }), { target: { value: "Reactivación manual" } })
+    fireEvent.click(within(dialog).getByRole("button", { name: "Confirmar cambio" }))
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull())
+    const posts = fetch.mock.calls.filter(([, init]) => init?.method === "POST").map(([, init]) => JSON.parse(String(init?.body)))
+    expect(posts[0]).toMatchObject({ action: "reset_usage", accountIDs: [archived.id] })
+    expect(posts[1]).toMatchObject({ action: "show_account", accountID: archived.id })
+  })
   it("suspends Plus with a visible reason and restores only access, without claiming Apple cancellation", async () => {
     let suspended = false
     const fetch = vi.fn(async (_url: string, init?: RequestInit) => {
@@ -89,8 +245,9 @@ describe("Brunia operations", () => {
     render(<BruniaPanel session={session} />)
     await screen.findByText("Usuarios registrados")
     fireEvent.click(screen.getByRole("button", { name: "Usuarios" }))
+    fireEvent.click(screen.getByRole("button", { name: /Ver cuenta/ }))
     fireEvent.click(
-      screen.getByRole("button", { name: "Suspender acceso Plus" }),
+      within(screen.getByRole("dialog")).getByRole("button", { name: "Suspender acceso Plus" }),
     )
     const dialog = screen.getByRole("dialog")
     expect(within(dialog).getByText(/Esto no cancela/)).toBeVisible()
@@ -101,6 +258,7 @@ describe("Brunia operations", () => {
       within(dialog).getByRole("button", { name: "Confirmar cambio" }),
     )
     await screen.findByText("Gratis · Plus suspendido")
+    fireEvent.click(screen.getByRole("button", { name: /Ver cuenta/ }))
     expect(
       fetch.mock.calls.some(
         ([, init]) =>
@@ -109,12 +267,14 @@ describe("Brunia operations", () => {
       ),
     ).toBe(true)
     fireEvent.click(
-      screen.getByRole("button", { name: "Revisar y restaurar acceso" }),
+      within(screen.getByRole("dialog")).getByRole("button", { name: "Revisar y restaurar acceso" }),
     )
     fireEvent.change(screen.getByRole("textbox"), {
       target: { value: "Revisión completada" },
     })
     fireEvent.click(screen.getByRole("button", { name: "Confirmar cambio" }))
+    await waitFor(() => expect(screen.queryByText("Gratis · Plus suspendido")).toBeNull())
+    fireEvent.click(screen.getByRole("button", { name: /Ver cuenta/ }))
     await screen.findByRole("button", { name: "Suspender acceso Plus" })
   })
   it("shows actual metadata, filters accounts and keeps missing activity honest", async () => {
@@ -125,14 +285,15 @@ describe("Brunia operations", () => {
     render(<BruniaPanel session={session} />)
     await screen.findByText("Usuarios registrados")
     fireEvent.click(screen.getByRole("button", { name: "Usuarios" }))
-    expect(screen.getByText("test@invalid.test")).toBeVisible()
-    expect(screen.getByText(/Sincronización:/)).toHaveTextContent(
+    fireEvent.click(screen.getByRole("button", { name: /Ver cuenta/ }))
+    expect(within(screen.getByRole("dialog")).getByText("test@invalid.test")).toBeVisible()
+    expect(within(screen.getByRole("dialog")).getByText("Última sincronización").nextElementSibling).toHaveTextContent(
       "Sin actividad registrada",
     )
     fireEvent.change(screen.getByRole("searchbox"), {
       target: { value: "missing" },
     })
-    expect(screen.getByText("No hay cuentas que coincidan.")).toBeVisible()
+    expect(screen.getByText(/No hay cuentas que coincidan/)).toBeVisible()
     fireEvent.click(
       screen.getByRole("button", { name: "Alertas y trazabilidad" }),
     )
@@ -255,6 +416,7 @@ it("sends edited limits with the original policy version and an audit reason", a
     }),
     { target: { value: "45" } },
   )
+  fireEvent.change(within(dialog).getByRole("spinbutton", { name: "Duración de la prueba · días" }), { target: { value: "21" } })
   fireEvent.change(within(dialog).getByRole("textbox", { name: "Motivo" }), {
     target: { value: "Ajuste autorizado" },
   })
@@ -269,8 +431,51 @@ it("sends edited limits with the original policy version and an audit reason", a
     action: "policy",
     expectedVersion: 1,
     reason: "Ajuste autorizado",
-    values: { day_micro: 12000000, cooldown_first: 45 },
+    values: { day_micro: 12000000, cooldown_first: 45, trial_days: 21 },
   })
+})
+
+it("grants courtesy with an explicit end date or no end date", async () => {
+  const fetch = vi.fn(async (_url: string, init?: RequestInit) => new Response(JSON.stringify(init?.method === "POST" ? { ok: true } : snapshot)))
+  vi.stubGlobal("fetch", fetch)
+  render(<BruniaPanel session={session} />)
+  await screen.findByText("Usuarios registrados")
+  fireEvent.click(screen.getByRole("button", { name: "Usuarios" }))
+  fireEvent.click(screen.getByRole("button", { name: /Ver cuenta/ }))
+  fireEvent.click(screen.getByRole("button", { name: "Activar Plus de cortesía" }))
+  const dialog = screen.getByRole("dialog")
+  fireEvent.click(within(dialog).getByRole("radio", { name: /Elegir último día/ }))
+  fireEvent.change(within(dialog).getByLabelText("Último día de acceso"), { target: { value: "2027-01-31" } })
+  fireEvent.change(within(dialog).getByRole("textbox", { name: "Motivo" }), { target: { value: "Cortesía autorizada" } })
+  fireEvent.click(within(dialog).getByRole("button", { name: "Activar Plus" }))
+  await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull())
+  const body = JSON.parse(String(fetch.mock.calls.find(([, init]) => init?.method === "POST")?.[1]?.body))
+  expect(body).toMatchObject({ action: "grant_complimentary", accountID: snapshot.accounts[0]!.id, reason: "Cortesía autorizada" })
+  expect(new Date(body.expiresAt).getTime()).toBeGreaterThan(new Date("2027-01-31T00:00:00Z").getTime())
+})
+
+it("shows the current courtesy and requires a different duration before saving", async () => {
+  const existing = { ...snapshot.accounts[0]!, entitlement: "complimentary", expires_at: null }
+  const fetch = vi.fn(async (_url: string, init?: RequestInit) => new Response(JSON.stringify(init?.method === "POST" ? { ok: true } : { ...snapshot, accounts: [existing] })))
+  vi.stubGlobal("fetch", fetch)
+  render(<BruniaPanel session={session} />)
+  await screen.findByText("Usuarios registrados")
+  fireEvent.click(screen.getByRole("button", { name: "Usuarios" }))
+  fireEvent.click(screen.getByRole("button", { name: /Ver cuenta/ }))
+  fireEvent.click(screen.getByRole("button", { name: "Cambiar duración de cortesía" }))
+  const dialog = screen.getByRole("dialog")
+  expect(within(dialog).getByText("Acceso actual: sin fecha de fin")).toBeVisible()
+  const save = within(dialog).getByRole("button", { name: "Guardar duración" })
+  fireEvent.change(within(dialog).getByRole("textbox", { name: "Motivo" }), { target: { value: "Ajuste de vigencia" } })
+  expect(save).toBeDisabled()
+  fireEvent.click(within(dialog).getByRole("radio", { name: /Elegir último día/ }))
+  fireEvent.change(within(dialog).getByLabelText("Último día de acceso"), { target: { value: "2027-01-31" } })
+  expect(save).toBeEnabled()
+  fireEvent.click(save)
+  await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull())
+  const body = JSON.parse(String(fetch.mock.calls.find(([, init]) => init?.method === "POST")?.[1]?.body))
+  expect(body).toMatchObject({ action: "grant_complimentary", accountID: existing.id, reason: "Ajuste de vigencia" })
+  expect(body.expiresAt).not.toBeNull()
 })
 
 it("opens long settings at the close control without focusing a keyboard field and restores the opener", async () => {
