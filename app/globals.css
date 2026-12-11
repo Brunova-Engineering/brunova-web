@@ -261,3 +261,65 @@ select {
     transform: none !important;
   }
 }
+
+/* Recovery pages use the same centered frame as the rest of the site. */
+.system-state--not-found {
+  width: 100%;
+  max-width: none;
+  min-height: calc(100svh - 84px);
+  padding: clamp(32px, 6vw, 80px) var(--page-gutter);
+  justify-items: center;
+}
+.system-state__card {
+  width: min(100%, 42rem);
+  padding: clamp(24px, 5vw, 56px);
+  border: 1px solid var(--color-border);
+  border-radius: 24px;
+  background: var(--color-surface);
+}
+.system-state__card .system-state__code {
+  margin: 0 0 24px;
+  font-size: 12px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+.system-state__card h1 {
+  font-size: clamp(28px, 4vw, 40px);
+  line-height: 1.15;
+  text-wrap: balance;
+}
+.system-state__card .system-state__description {
+  margin-top: 20px;
+  max-width: 44ch;
+  font-size: 16px;
+  line-height: 1.65;
+}
+.system-state__actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-top: 32px;
+}
+.system-state__actions a {
+  display: inline-flex;
+  gap: 8px;
+  margin: 0;
+  padding: 12px 20px;
+  border-radius: 10px;
+  white-space: normal;
+}
+.system-state__actions a.system-state__secondary {
+  background: transparent;
+  color: var(--color-foreground);
+  border-color: var(--color-border);
+}
+@media (max-width: 30rem) {
+  .system-state__actions {
+    align-items: stretch;
+    flex-direction: column;
+  }
+  .system-state__actions a {
+    justify-content: center;
+  }
+}
