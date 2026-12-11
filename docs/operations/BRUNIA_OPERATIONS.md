@@ -12,8 +12,10 @@ on the Docker bridge (`deploy/nginx-brunia-ops-bridge.conf`). The listener is
 limited to `/internal/ai/admin`, bound to the bridge address, and still requires
 both Store keys. The web `.env` sets `BRUNIA_STORE_URL` to
 `http://host.docker.internal:18083`; Compose resolves that name to the host
-gateway. Recheck Docker's gateway and subnet before reinstalling this Nginx
-file if the Compose network is recreated.
+gateway (currently `172.17.0.1`, while the Compose bridge is `172.18.0.1`).
+The listener binds both private addresses and allows requests only from the
+Compose subnet. Recheck Docker's gateway and subnet before reinstalling this
+Nginx file if the Compose network is recreated.
 
 Before a release, back up `brunia_ai_accounts`, `brunia_ai_policy`, and
 `brunia_ai_events`; apply Store migrations in one transaction, then update and
