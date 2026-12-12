@@ -618,12 +618,11 @@ export function BruniaPanel({ session }: { session: PortalSession }) {
                 )}
               </section>
               <section className="brunia-ops__card">
-                <h2>Preparación de suscripciones</h2>
+                <h2>Suscripciones de Apple</h2>
                 <p>
-                  {data.appleConfigured
-                    ? "Conexión de Apple configurada. La verificación real se consulta en el servidor."
-                    : "Las credenciales de App Store aún no están configuradas. No se autorizan compras por una bandera del dispositivo. Los accesos de prueba se conceden de forma explícita en el servidor."}
+                  La prueba gratuita de 14 días y los precios de los planes mensual y anual se configuran en App Store Connect. Apple presenta los términos antes de confirmar la suscripción y realiza el cobro al terminar la prueba, salvo que la cancelen antes.
                 </p>
+                <p>La app y el servidor de Brunia verifican cada compra con Apple. Este panel no determina si una compra está disponible.</p>
               </section>
             </>
           )}
