@@ -20,6 +20,10 @@ const sections = [
     "La lectura de texto de fotos y PDF para completar formularios se realiza en el dispositivo. Revisa los datos sugeridos antes de guardar un registro. El documento puede formar parte de tu expediente sincronizado si decides adjuntarlo.",
   ],
   [
+    "Fotos y archivos de tus mascotas",
+    "Las fotos de perfil y portada, y los archivos que decides adjuntar a un cuidado, se guardan en tu dispositivo. Si conectas tu cuenta, Brunia los sincroniza y almacena en servicios privados en la nube para que puedas recuperarlos en otros dispositivos y compartir el expediente con los guardianes a quienes des acceso. Cada adjunto queda ligado a su cuidado: mostramos el cuidado y su fecha, no el nombre original del archivo. Puedes quitar adjuntos desde Almacenamiento y cambiar las fotos desde el perfil de la mascota. Los adjuntos retirados dejan de aparecer en el expediente y se eliminan del almacenamiento activo; puedes restaurarlos durante siete días si conservas el cuidado y tienes espacio disponible. Las copias de seguridad protegidas pueden conservar datos hasta que roten. Al eliminar tu cuenta, se eliminan los archivos de las mascotas que no transfieras a otro guardián. Los datos de las mascotas transferidas permanecen con el nuevo responsable.",
+  ],
+  [
     "Protección de consumo y diagnóstico",
     "Registramos identificadores de cuenta, función utilizada, fecha, resultado técnico, un identificador aleatorio de instalación para distinguir dispositivos de sesiones, versión reportada de la app, última sincronización, duración, tokens o caracteres procesados y coste estimado. Estos datos permiten proteger el servicio frente al abuso, evitar gasto duplicado y diagnosticar fallos. El panel operativo no muestra conversaciones, documentos ni audio; su acceso está restringido a operadores autorizados. Los metadatos operativos se conservan hasta 90 días.",
   ],
@@ -42,7 +46,7 @@ export default function Page() {
       <header className="privacy-intro">
         <Container className="privacy-intro__inner">
           <div>
-            <p>Brunia · Brunova · Actualizado el 1 de diciembre de 2026</p>
+            <p>Brunia · Brunova · Actualizado el 12 de diciembre de 2026</p>
             <h1>Privacidad y uso de IA</h1>
           </div>
           <p>

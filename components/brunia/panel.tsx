@@ -1040,8 +1040,16 @@ export function BruniaPanel({ session }: { session: PortalSession }) {
                     y esperas para nuevas solicitudes; no borras el consumo ni
                     generas cargos extra.
                   </p>
+                  <fieldset className="brunia-ops__policy-group">
+                    <legend>Acceso Plus</legend>
+                    <p><strong>Prueba gratuita de Apple: 14 días</strong></p>
+                    <small>
+                      Disponible para nuevos suscriptores elegibles de los planes mensual y anual.
+                      El plazo se configura en App Store Connect y se muestra aquí solo como referencia.
+                      Al terminar la prueba, Apple cobra el precio del plan elegido si no se cancela antes.
+                    </small>
+                  </fieldset>
                   {[
-                    "Acceso Plus",
                     "Lista de cuentas",
                     "Presupuesto global",
                     "Límites por cuenta",
@@ -1172,14 +1180,6 @@ function Meter({
 }
 
 const policyFields = [
-  {
-    key: "trial_days",
-    label: "Duración de la prueba · días",
-    group: "Acceso Plus",
-    min: 1,
-    max: 30,
-    hint: "Se aplica a pruebas nuevas. La app mostrará este valor al actualizar Mi plan.",
-  },
   {
     key: "inactive_archive_days",
     label: "Archivar tras días sin actividad",
