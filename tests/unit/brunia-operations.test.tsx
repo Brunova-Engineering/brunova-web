@@ -416,7 +416,8 @@ it("sends edited limits with the original policy version and an audit reason", a
     }),
     { target: { value: "45" } },
   )
-  fireEvent.change(within(dialog).getByRole("spinbutton", { name: "Duración de la prueba · días" }), { target: { value: "21" } })
+  expect(within(dialog).getByText("Prueba gratuita de Apple: 14 días")).toBeVisible()
+  expect(within(dialog).queryByRole("spinbutton", { name: "Duración de la prueba · días" })).toBeNull()
   fireEvent.change(within(dialog).getByRole("textbox", { name: "Motivo" }), {
     target: { value: "Ajuste autorizado" },
   })
@@ -431,8 +432,9 @@ it("sends edited limits with the original policy version and an audit reason", a
     action: "policy",
     expectedVersion: 1,
     reason: "Ajuste autorizado",
-    values: { day_micro: 12000000, cooldown_first: 45, trial_days: 21 },
+    values: { day_micro: 12000000, cooldown_first: 45 },
   })
+  expect(JSON.parse(String(mutation?.body)).values).not.toHaveProperty("trial_days")
 })
 
 it("grants courtesy with an explicit end date or no end date", async () => {
