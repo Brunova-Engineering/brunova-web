@@ -69,6 +69,35 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 describe("Brunia operations", () => {
+  it("shows the Apple signed plan, offer, renewal and verification in the account view", async () => {
+    const account = {
+      ...snapshot.accounts[0]!,
+      entitlement: "apple",
+      email: "apple@example.test",
+      expires_at: "2026-12-13T11:32:55Z",
+      apple_product_id: "mx.brunova.brunia.plus.annual",
+      apple_next_product_id: "mx.brunova.brunia.plus.annual",
+      apple_offer_discount_type: null,
+      apple_subscription_status: 1,
+      apple_verification_source: "subscription_status",
+      apple_auto_renew: true,
+      apple_renewal_at: "2026-12-13T11:32:55Z",
+      apple_environment: "Sandbox",
+      apple_checked_at: "2026-12-12T23:00:00Z",
+    }
+    vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify({ ...snapshot, accounts: [account] }))))
+    render(<BruniaPanel session={session} />)
+    await screen.findByText("Usuarios registrados")
+    fireEvent.click(screen.getByRole("button", { name: "Usuarios" }))
+    expect(screen.getByText("Apple · Anual")).toBeVisible()
+    expect(screen.getByText(/Renueva el/)).toBeVisible()
+    fireEvent.click(screen.getByRole("button", { name: /Ver cuenta/ }))
+    const dialog = screen.getByRole("dialog")
+    expect(within(dialog).getByText("Plan actual")).toBeVisible()
+    expect(within(dialog).getByText("Período regular · sin prueba gratis en esta transacción")).toBeVisible()
+    expect(within(dialog).getByText("Automática")).toBeVisible()
+    expect(within(dialog).getByText(/Estado activo confirmado por Apple/)).toBeVisible()
+  })
   it("filters accounts with the summary pills and combines them with search", async () => {
     const trial = snapshot.accounts[0]!
     const courtesy = { ...trial, id: "22222222-2222-4222-8222-222222222222", email: "ana@example.test", entitlement: "complimentary", expires_at: null }
