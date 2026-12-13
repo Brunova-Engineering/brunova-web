@@ -13,6 +13,15 @@ type Account = {
   expires_at: string | null
   trial_claimed_at?: string | null
   trial_expires_at?: string | null
+  apple_environment?: string | null
+  apple_checked_at?: string | null
+  apple_product_id?: string | null
+  apple_next_product_id?: string | null
+  apple_offer_discount_type?: string | null
+  apple_subscription_status?: number | null
+  apple_verification_source?: string | null
+  apple_auto_renew?: boolean | null
+  apple_renewal_at?: string | null
   cooldown_until: string | null
   created_at: string
   last_seen_at: string | null
@@ -107,6 +116,27 @@ const when = (s: string | null) =>
         timeStyle: "short",
       })
     : "Sin actividad registrada"
+const applePlan = (id?: string | null) =>
+  id?.endsWith(".annual") ? "Anual" : id?.endsWith(".monthly") ? "Mensual" : "Plan por verificar"
+const applePhase = (account: Account) =>
+  account.apple_offer_discount_type === "FREE_TRIAL"
+    ? "Prueba gratis de Apple"
+    : account.apple_product_id ? "Período regular · sin prueba gratis en esta transacción" : "Oferta por verificar"
+const appleVerification = (account: Account) =>
+  account.apple_verification_source === "subscription_status" && [1, 4].includes(account.apple_subscription_status ?? 0)
+    ? "Estado activo confirmado por Apple"
+    : account.apple_verification_source === "transaction"
+      ? "Transacción firmada · estado de suscripción pendiente"
+      : "Estado de Apple por verificar"
+const appleEndLabel = (account: Account) => {
+  const date = account.apple_auto_renew && account.apple_renewal_at
+    ? account.apple_renewal_at : account.expires_at
+  if (!date) return "Fecha por verificar"
+  if (new Date(date) <= new Date()) return `Finalizó ${when(date)}`
+  if (account.apple_subscription_status === 1 && account.apple_auto_renew && account.apple_renewal_at)
+    return `Renueva el ${when(date)}`
+  return `Acceso hasta el ${when(date)}`
+}
 const hasActivePlus = (account: Account) =>
   account.entitlement !== "free" &&
   ((account.entitlement === "complimentary" && !account.expires_at) ||
@@ -813,13 +843,15 @@ export function BruniaPanel({ session }: { session: PortalSession }) {
                             : a.entitlement === "trial"
                               ? a.expires_at && new Date(a.expires_at) <= new Date() ? "Prueba terminada" : "Prueba"
                               : a.entitlement === "apple"
-                                ? "Apple"
+                                ? `Apple · ${applePlan(a.apple_product_id)}`
                                 : a.entitlement === "complimentary"
                                   ? a.expires_at && new Date(a.expires_at) <= new Date() ? "Cortesía terminada" : "Plus de cortesía"
                                 : "Gratis"}</span>
                           {a.entitlement === "free" && <small>{a.trial_claimed_at ? "Prueba utilizada" : "Puede iniciar prueba"}</small>}
+                          {a.entitlement === "apple" && <small>{applePhase(a)}</small>}
                         </td>
-                        <td data-label="Hasta cuándo">{a.entitlement === "complimentary" && !a.expires_at ? "Indefinido" : a.expires_at ? when(a.expires_at) : "—"}
+                        <td data-label="Hasta cuándo">{a.entitlement === "apple" ? appleEndLabel(a) : a.entitlement === "complimentary" && !a.expires_at ? "Indefinido" : a.expires_at ? when(a.expires_at) : "—"}
+                          {a.entitlement === "apple" && <small>{appleVerification(a)}{a.apple_environment === "Sandbox" ? " · Sandbox" : ""}</small>}
                           {a.trial_expires_at && a.entitlement !== "trial" && <small>Prueba: {when(a.trial_expires_at)}</small>}
                         </td>
                         <td data-label={archiveView ? "Última actividad" : "Última IA"}>{when(archiveView ? a.last_activity_at ?? null : a.last_seen_at)}</td>
@@ -955,12 +987,18 @@ export function BruniaPanel({ session }: { session: PortalSession }) {
               {error && <p role="alert">{error}</p>}
               {openAccount && <div className="brunia-ops__account-panel">
                 <div className="brunia-ops__account-hero">
-                  <span className={`brunia-ops__access ${openAccount.suspended_at || openAccount.expires_at && new Date(openAccount.expires_at) <= new Date() ? "is-ended" : openAccount.entitlement === "free" ? "is-free" : "is-active"}`}>{openAccount.suspended_at ? "Plus suspendido" : openAccount.entitlement === "trial" ? openAccount.expires_at && new Date(openAccount.expires_at) <= new Date() ? "Prueba terminada" : "Prueba" : openAccount.entitlement === "complimentary" ? "Plus de cortesía" : openAccount.entitlement === "apple" ? "Apple" : "Gratis"}</span>
-                  <strong>{openAccount.entitlement === "complimentary" && !openAccount.expires_at ? "Sin fecha de fin" : openAccount.expires_at ? `${new Date(openAccount.expires_at) <= new Date() ? "Finalizó" : "Hasta"} ${when(openAccount.expires_at)}` : "Sin acceso Plus activo"}</strong>
+                  <span className={`brunia-ops__access ${openAccount.suspended_at || openAccount.expires_at && new Date(openAccount.expires_at) <= new Date() ? "is-ended" : openAccount.entitlement === "free" ? "is-free" : "is-active"}`}>{openAccount.suspended_at ? "Plus suspendido" : openAccount.entitlement === "trial" ? openAccount.expires_at && new Date(openAccount.expires_at) <= new Date() ? "Prueba terminada" : "Prueba" : openAccount.entitlement === "complimentary" ? "Plus de cortesía" : openAccount.entitlement === "apple" ? `Apple · ${applePlan(openAccount.apple_product_id)}` : "Gratis"}</span>
+                  <strong>{openAccount.entitlement === "apple" ? appleEndLabel(openAccount) : openAccount.entitlement === "complimentary" && !openAccount.expires_at ? "Sin fecha de fin" : openAccount.expires_at ? `${new Date(openAccount.expires_at) <= new Date() ? "Finalizó" : "Hasta"} ${when(openAccount.expires_at)}` : "Sin acceso Plus activo"}</strong>
                 </div>
                 {openAccount.suspended_at && <p className="brunia-ops__account-warning">Motivo de suspensión: {openAccount.suspension_reason}</p>}
                 <dl className="brunia-ops__account-facts">
-                  <div><dt>Prueba</dt><dd>{openAccount.trial_claimed_at ? openAccount.trial_expires_at ? `${new Date(openAccount.trial_expires_at) <= new Date() ? "Terminó" : "Termina"} ${when(openAccount.trial_expires_at)}` : "Ya utilizada" : "Disponible para aceptar en la app"}</dd></div>
+                  <div><dt>Prueba interna</dt><dd>{openAccount.trial_claimed_at ? openAccount.trial_expires_at ? `${new Date(openAccount.trial_expires_at) <= new Date() ? "Terminó" : "Termina"} ${when(openAccount.trial_expires_at)}` : "Ya utilizada" : openAccount.entitlement === "apple" ? "No iniciada; separada de la oferta de Apple" : "Disponible para aceptar en la app"}</dd></div>
+                  {openAccount.entitlement === "apple" && <>
+                    <div><dt>Plan actual</dt><dd>{applePlan(openAccount.apple_product_id)}</dd></div>
+                    <div><dt>Oferta aplicada</dt><dd>{applePhase(openAccount)}</dd></div>
+                    <div><dt>Renovación</dt><dd>{openAccount.apple_auto_renew === true ? "Automática" : openAccount.apple_auto_renew === false ? "Cancelada" : "Por verificar"}{openAccount.apple_next_product_id && openAccount.apple_next_product_id !== openAccount.apple_product_id ? ` · próximo plan ${applePlan(openAccount.apple_next_product_id)}` : ""}</dd></div>
+                    <div><dt>Verificación de Apple</dt><dd>{appleVerification(openAccount)}{openAccount.apple_environment === "Sandbox" ? " · Entorno de pruebas" : ""}{openAccount.apple_checked_at ? ` · ${when(openAccount.apple_checked_at)}` : ""}</dd></div>
+                  </>}
                   <div><dt>Uso del mes</dt><dd>{money(openAccount.month_micro)} · {openAccount.requests_day} solicitudes hoy</dd></div>
                   <div><dt>Última IA</dt><dd>{when(openAccount.last_seen_at)}</dd></div>
                   <div><dt>Última actividad en la app</dt><dd>{when(openAccount.last_activity_at ?? openAccount.last_sync_at ?? openAccount.last_seen_at)}</dd></div>
