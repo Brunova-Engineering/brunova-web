@@ -25,16 +25,16 @@ type FinopsSnapshot = {
 const cloudCut = {
   date: "13 dic 2026",
   period: "1–13 dic 2026",
-  vertex: 14.0,
-  runNet: 1.78,
-  artifact: 1.15,
-  secrets: 0.67,
+  vertex: 15.30,
+  runNet: 1.80,
+  artifact: 1.16,
+  secrets: 0.68,
   storage: 0.01,
-  total: 17.61,
+  total: 18.94,
 }
 
-const mxn = (value: number) => new Intl.NumberFormat("es-MX", { style: "currency", currency: "MXN", maximumFractionDigits: 2 }).format(value)
-const usd = (value: number) => new Intl.NumberFormat("es-MX", { style: "currency", currency: "USD", maximumFractionDigits: 3 }).format(value)
+const mxn = (value: number) => new Intl.NumberFormat("es-MX", { style: "currency", currency: "MXN", currencyDisplay: "code", maximumFractionDigits: 2 }).format(value)
+const usd = (value: number) => new Intl.NumberFormat("es-MX", { style: "currency", currency: "USD", currencyDisplay: "code", maximumFractionDigits: 3 }).format(value)
 const numeric = (value: number) => Number.isFinite(value) ? value : 0
 const currentPlus = (account: Account, asOf: number) => !account.suspended_at && account.entitlement !== "free" && (account.entitlement === "complimentary" && !account.expires_at || !!account.expires_at && new Date(account.expires_at).getTime() > asOf)
 
@@ -96,6 +96,7 @@ export function BruniaFinops({ data }: { data: FinopsSnapshot }) {
       <span className="brunia-finops__eyebrow">BRUNIA · COSTOS Y ESCALA</span>
       <h2>¿Cuánto cuesta hoy y qué pasaría al crecer?</h2>
       <p>Primero mira los cargos comprobados. Después cambia el número de usuarios para estimar el costo y decidir cuándo revisar la infraestructura.</p>
+      <p className="brunia-finops__currency-note"><strong>Monedas:</strong> ingresos, costos y cargo de GCP e IONOS en MXN. El consumo estimado de IA se muestra en USD y se convierte para los escenarios a 1 USD = {mxn(fx)} (supuesto editable).</p>
       <nav aria-label="Recorrido de costos" className="brunia-finops__jump">
         <a href="#brunia-costo-hoy">1 · Hoy</a>
         <a href="#brunia-simular">2 · Simular</a>
@@ -110,13 +111,13 @@ export function BruniaFinops({ data }: { data: FinopsSnapshot }) {
       </div>
       <div className="brunia-finops__overview">
         <div className="brunia-finops__forecast">
-          <span className="brunia-finops__signal"><span aria-hidden="true" className="brunia-finops__signal-dot" /> Proyección viva · cierre de mes</span>
+          <span className="brunia-finops__signal"><span aria-hidden="true" className="brunia-finops__signal-dot" /> Proyección viva · cierre de mes · MXN</span>
           <strong>{data.aiRequestsMonth == null ? "Esperando datos" : mxn(currentForecast)}</strong>
           <p>Si el uso sigue al ritmo actual. Incluye la VPS completa, IA, Cloud Run y MXN 2 de otros básicos. Es una estimación, no una factura.</p>
           <small>Actualizado {new Date(data.generatedAt).toLocaleString("es-MX", { dateStyle: "medium", timeStyle: "short" })} · lectura automática cada 30 s</small>
         </div>
         <div className="brunia-finops__verified">
-          <div><span>CARGO COMPROBADO · GOOGLE CLOUD</span><strong>{mxn(cloudCut.total)}</strong><small>{cloudCut.period} · proyecto Brunia · después de créditos</small></div>
+          <div><span>CARGO COMPROBADO · GOOGLE CLOUD · MXN</span><strong>{mxn(cloudCut.total)}</strong><small>{cloudCut.period} · proyecto Brunia · después de créditos · corte manual</small></div>
           <div><span>CONTRATO COMPARTIDO · IONOS</span><strong>{mxn(430)} <em>/ mes</em></strong><small>VPS L+ para Brunia y otros servicios</small></div>
         </div>
       </div>
@@ -127,9 +128,9 @@ export function BruniaFinops({ data }: { data: FinopsSnapshot }) {
         <div><span>Comprobantes</span><strong>{data.media?.activeReceipts ?? "—"}</strong><small>{data.media ? `${(mediaBytes / 1024 / 1024).toFixed(2)} MB` : "sin lectura"} almacenados</small></div>
       </div>
       <details className="brunia-finops__disclosure"><summary>Ver desglose, fuentes y límites de estos datos</summary>
-        <p>En Google Cloud: Vertex AI {mxn(cloudCut.vertex)}, Cloud Run neto {mxn(cloudCut.runNet)}, Artifact Registry {mxn(cloudCut.artifact)}, Secret Manager {mxn(cloudCut.secrets)} y Cloud Storage {mxn(cloudCut.storage)}. En noviembre, el proyecto sumó {mxn(11.07)}. Google puede incorporar cargos después del corte.</p>
+        <p>La cuenta de Google Cloud factura en MXN: Vertex AI {mxn(cloudCut.vertex)}, Cloud Run neto {mxn(cloudCut.runNet)}, Artifact Registry {mxn(cloudCut.artifact)}, Secret Manager {mxn(cloudCut.secrets)} y Cloud Storage {mxn(cloudCut.storage)}. Los renglones visibles están redondeados por servicio y pueden diferir un centavo del total. En noviembre, el proyecto sumó {mxn(11.07)}. Este corte de facturación es manual y no se actualiza con la lectura automática de uso; Google puede incorporar cargos después.</p>
         <p>La primera factura de IONOS incluye {mxn(200)} de alta no recurrente. La VPS tiene 8 GB de RAM y 232 GB de disco; su factura completa no equivale al costo incremental de Brunia. Los comprobantes se miden en vivo, mientras que las portadas en Cloud Storage eran 3.36 MB al {cloudCut.date}.</p>
-        <div className="brunia-finops__source-links"><a href="https://console.cloud.google.com/billing/010907-8C0F26-C5E4D3/reports?project=brunova-brunia-2026" target="_blank" rel="noreferrer">Facturación de Google Cloud ↗</a><a href="https://my.ionos.mx/account/billing/invoices" target="_blank" rel="noreferrer">Facturas de IONOS ↗</a></div>
+        <div className="brunia-finops__source-links"><a href="https://console.cloud.google.com/billing/010907-8C0F26-C5E4D3/reports;projects=795341457215?organizationId=563463373640&project=brunova-brunia-2026" target="_blank" rel="noreferrer">Facturación de Google Cloud · solo Brunia ↗</a><a href="https://my.ionos.mx/account/billing/invoices" target="_blank" rel="noreferrer">Facturas de IONOS ↗</a></div>
       </details>
     </section>
     <section className="brunia-ops__card brunia-finops__section" id="brunia-simular" aria-labelledby="brunia-sim-title">
@@ -158,7 +159,7 @@ export function BruniaFinops({ data }: { data: FinopsSnapshot }) {
         <label>Multimedia / Gratis, MB <input type="number" min="0" value={mediaMb} onChange={e => setMediaMb(Math.max(0, numeric(Number(e.target.value))))} /></label>
         <label>Multimedia / Plus, MB <input type="number" min="0" value={plusMediaMb} onChange={e => setPlusMediaMb(Math.max(0, numeric(Number(e.target.value))))} /></label>
         <label>Duración Cloud Run / petición, s <input type="number" min="0" step="0.1" value={runSeconds} onChange={e => setRunSeconds(Math.max(0, numeric(Number(e.target.value))))} /></label>
-        <label>MXN por USD, supuesto <input type="number" min="1" step="0.1" value={fx} onChange={e => setFx(Math.max(1, numeric(Number(e.target.value))))} /></label>
+        <label>Tipo de cambio supuesto · MXN por 1 USD <input type="number" min="1" step="0.1" value={fx} onChange={e => setFx(Math.max(1, numeric(Number(e.target.value))))} /></label>
         </div>
       </details>
       <div className="brunia-finops__result" aria-live="polite">
