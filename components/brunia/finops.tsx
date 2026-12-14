@@ -41,8 +41,10 @@ const currentPlus = (account: Account, asOf: number) => !account.suspended_at &&
 export function BruniaFinops({ data }: { data: FinopsSnapshot }) {
   const [activeUsers, setActiveUsers] = useState(100)
   const [plusShare, setPlusShare] = useState(10)
-  const [monthlyPrice, setMonthlyPrice] = useState(0)
-  const [annualPrice, setAnnualPrice] = useState(999)
+  // Prices displayed by StoreKit for Mexico in the iPhone plan screen on 13 Dec 2026.
+  // These are editable scenario inputs; Apple remains the purchase-time authority.
+  const [monthlyPrice, setMonthlyPrice] = useState(109)
+  const [annualPrice, setAnnualPrice] = useState(1069)
   const [annualShare, setAnnualShare] = useState(50)
   const [commission, setCommission] = useState<15 | 30>(30)
   const [fx, setFx] = useState(18)
@@ -135,6 +137,7 @@ export function BruniaFinops({ data }: { data: FinopsSnapshot }) {
         <span className="brunia-finops__eyebrow">02 / ESCENARIO</span>
         <h2 id="brunia-sim-title">¿Qué pasa si Brunia crece?</h2>
         <p>Empieza por un tamaño. Cambia la proporción Plus o los precios y verás el costo mensual sin hacer cálculos.</p>
+        <p>Precios de México mostrados por la app el 13 dic 2026: {mxn(109)} al mes y {mxn(1069)} al año. Puedes cambiarlos para simular otro precio; Apple confirma el importe vigente al comprar.</p>
       </div>
       <div className="brunia-finops__presets" aria-label="Escenarios rápidos de usuarios activos">
         {[100, 500, 2000, 10000].map((users) => <button key={users} type="button" aria-pressed={activeUsers === users} onClick={() => setActiveUsers(users)}>{new Intl.NumberFormat("es-MX").format(users)} activos</button>)}
@@ -142,7 +145,7 @@ export function BruniaFinops({ data }: { data: FinopsSnapshot }) {
       <div className="brunia-finops__form brunia-finops__form--primary">
         <label>Usuarios activos al mes <input type="number" min="1" max="10000000" value={activeUsers} onChange={e => setActiveUsers(Math.max(1, numeric(Number(e.target.value))))} /></label>
         <label>Porcentaje Plus <input type="number" min="0" max="100" value={plusShare} onChange={e => setPlusShare(Math.min(100, Math.max(0, numeric(Number(e.target.value)))))} /></label>
-        <label>Precio mensual, MXN <input type="number" min="0" value={monthlyPrice || ""} placeholder="Pendiente de validar" onChange={e => setMonthlyPrice(Math.max(0, numeric(Number(e.target.value))))} /></label>
+        <label>Precio mensual, MXN <input type="number" min="0" value={monthlyPrice} onChange={e => setMonthlyPrice(Math.max(0, numeric(Number(e.target.value))))} /></label>
         <label>Precio anual, MXN <input type="number" min="0" value={annualPrice} onChange={e => setAnnualPrice(Math.max(0, numeric(Number(e.target.value))))} /></label>
         <label>Plus anual, % de pagos <input type="number" min="0" max="100" value={annualShare} onChange={e => setAnnualShare(Math.min(100, Math.max(0, numeric(Number(e.target.value)))))} /></label>
         <label>Comisión de Apple <select value={commission} onChange={e => setCommission(Number(e.target.value) as 15 | 30)}><option value="30">30% estándar</option><option value="15">15% Small Business, si aprueban</option></select></label>
@@ -161,16 +164,15 @@ export function BruniaFinops({ data }: { data: FinopsSnapshot }) {
       <div className="brunia-finops__result" aria-live="polite">
         <div className="brunia-finops__result-main"><span>COSTO OPERATIVO ESTIMADO · MES</span><strong>{mxn(model.total)}</strong><small>Para {new Intl.NumberFormat("es-MX").format(activeUsers)} activos; incluye la VPS compartida completa.</small></div>
         <div className="brunia-finops__result-side">
-          <div><span>Ingreso después de Apple</span><strong>{monthlyPrice || annualShare === 100 ? mxn(model.net) : "Falta precio mensual"}</strong></div>
-          <div><span>Margen estimado</span><strong>{monthlyPrice || annualShare === 100 ? mxn(model.margin) : "Pendiente"}</strong></div>
+          <div><span>Ingreso después de Apple</span><strong>{mxn(model.net)}</strong></div>
+          <div><span>Margen estimado</span><strong>{mxn(model.margin)}</strong></div>
         </div>
       </div>
-      {!monthlyPrice && annualShare < 100 && <p className="brunia-finops__callout">El plan mensual aún no tiene un precio verificado en App Store Connect. El costo sí está calculado; para ver ingresos y margen, escribe ese precio o usa un escenario 100% anual.</p>}
       <div className="brunia-finops__unit-costs">
         <div><span>GRATIS · COSTO VARIABLE POR USUARIO</span><strong>{mxn(model.freeUnit)} <em>/ mes</em></strong></div>
         <div><span>PLUS · COSTO VARIABLE POR USUARIO</span><strong>{mxn(model.paidUnit)} <em>/ mes</em></strong></div>
       </div>
-      <details className="brunia-finops__disclosure"><summary>Cómo se forma el costo del escenario</summary><p>VPS {mxn(model.vps)} · IA {mxn(model.ai)} · Cloud Run {mxn(model.run)} · almacenamiento {mxn(model.storage)} · otros básicos {mxn(2)}. Los costos por usuario excluyen la VPS compartida. El modelo considera agotado el free tier compartido de Cloud Run y no incluye impuestos, reembolsos ni soporte. El precio anual de {mxn(annualPrice)} es un supuesto editable basado en el plan México; el mensual sigue por confirmar.</p></details>
+      <details className="brunia-finops__disclosure"><summary>Cómo se forma el costo del escenario</summary><p>VPS {mxn(model.vps)} · IA {mxn(model.ai)} · Cloud Run {mxn(model.run)} · almacenamiento {mxn(model.storage)} · otros básicos {mxn(2)}. Los costos por usuario excluyen la VPS compartida. El modelo considera agotado el free tier compartido de Cloud Run y no incluye impuestos, reembolsos ni soporte. Los precios mensual y anual son valores editables del escenario, precargados con lo mostrado por la app para México el 13 dic 2026.</p></details>
     </section>
     <section className="brunia-ops__card brunia-finops__section" id="brunia-escalar" aria-labelledby="brunia-escala-title">
       <div className="brunia-finops__section-heading">
