@@ -70,6 +70,7 @@ type Trace = {
 }
 type Snapshot = {
   registered: number
+  aiRequestsMonth?: number
   media?: { receiptBytes: number; activeReceipts: number }
   archivedAccounts?: Account[]
   archivedCount?: number

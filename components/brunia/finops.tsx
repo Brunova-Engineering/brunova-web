@@ -14,6 +14,7 @@ type Account = {
 type FinopsSnapshot = {
   generatedAt: string
   registered: number
+  aiRequestsMonth?: number
   usage: { month: number }
   accounts: Account[]
   archivedAccounts?: Account[]
@@ -61,6 +62,12 @@ export function BruniaFinops({ data }: { data: FinopsSnapshot }) {
   const plus = accounts.filter((account) => currentPlus(account, now)).length
   const aiEstimatedUsd = numeric(data.usage.month) / 1_000_000
   const mediaBytes = numeric(data.media?.receiptBytes ?? 0) + numeric(data.media?.coverBytes ?? 0)
+  const asOf = new Date(data.generatedAt)
+  const monthDays = new Date(Date.UTC(asOf.getUTCFullYear(), asOf.getUTCMonth() + 1, 0)).getUTCDate()
+  const elapsedDays = Math.max(1, asOf.getUTCDate() - 1 + (asOf.getUTCHours() + asOf.getUTCMinutes() / 60) / 24)
+  const monthFactor = monthDays / elapsedDays
+  const currentRunUsd = numeric(data.aiRequestsMonth ?? 0) * 2 * (0.000024 + 0.5 * 0.0000025) + numeric(data.aiRequestsMonth ?? 0) / 1_000_000 * 0.4
+  const currentForecast = 430 + (aiEstimatedUsd + currentRunUsd) * monthFactor * fx + 2
 
   const model = useMemo(() => {
     const paid = activeUsers * plusShare / 100
@@ -90,6 +97,7 @@ export function BruniaFinops({ data }: { data: FinopsSnapshot }) {
         <div><span>Google Cloud · {cloudCut.period}</span><strong>{mxn(cloudCut.total)}</strong><small>Facturado en la consola; incluye créditos</small></div>
         <div><span>VPS IONOS L+ · mensual</span><strong>{mxn(430)}</strong><small>Contrato compartido, 8 GB RAM y 232 GB de disco</small></div>
         <div><span>IA · mes en curso</span><strong>{usd(aiEstimatedUsd)}</strong><small>Estimación interna actualizada cada 30 s; no factura</small></div>
+        <div><span>Proyección operativa del mes</span><strong>{data.aiRequestsMonth == null ? "Esperando datos" : mxn(currentForecast)}</strong><small>VPS completa + IA y Cloud Run al ritmo actual + MXN 2 de otros básicos; modelo, no cargo real</small></div>
       </div>
       <details><summary>Desglose comprobado en Google Cloud</summary><p>Vertex AI {mxn(cloudCut.vertex)} · Cloud Run neto {mxn(cloudCut.runNet)} · Artifact Registry {mxn(cloudCut.artifact)} · Secret Manager {mxn(cloudCut.secrets)} · Cloud Storage {mxn(cloudCut.storage)}. En noviembre, Brunia sumó {mxn(11.07)}. El primer recibo IONOS incluye {mxn(200)} de alta, que no se repite mensualmente.</p></details>
       <p><a href="https://console.cloud.google.com/billing/010907-8C0F26-C5E4D3/reports?project=brunova-brunia-2026" target="_blank" rel="noreferrer">Abrir facturación de Google Cloud ↗</a> · <a href="https://my.ionos.mx/account/billing/invoices" target="_blank" rel="noreferrer">Abrir facturas IONOS ↗</a></p>
@@ -101,6 +109,7 @@ export function BruniaFinops({ data }: { data: FinopsSnapshot }) {
         <div><span>Registradas</span><strong>{data.registered}</strong></div>
         <div><span>Activas, 30 días</span><strong>{mau}</strong><small>Actividad de IA o sincronización</small></div>
         <div><span>Con Plus</span><strong>{plus}</strong><small>Incluye cortesías; no implica cobro</small></div>
+        <div><span>Consultas de IA del mes</span><strong>{data.aiRequestsMonth ?? "—"}</strong></div>
         <div><span>Comprobantes guardados</span><strong>{data.media ? `${(mediaBytes / 1024 / 1024).toFixed(2)} MB` : "Sin medición en vivo"}</strong><small>{data.media?.activeReceipts ?? 0} comprobantes activos; excluye portadas</small></div>
       </div>
       <small>Última lectura: {new Date(data.generatedAt).toLocaleString("es-MX", { dateStyle: "medium", timeStyle: "short" })}.</small>

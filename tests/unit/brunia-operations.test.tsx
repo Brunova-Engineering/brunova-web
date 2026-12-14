@@ -69,6 +69,18 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 describe("Brunia operations", () => {
+  it("keeps observed costs separate from the editable Apple and usage projection", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify({ ...snapshot, aiRequestsMonth: 12, media: { activeReceipts: 1, receiptBytes: 1048576 } }))))
+    render(<BruniaPanel session={session} />)
+    await screen.findByText("Usuarios registrados")
+    fireEvent.click(screen.getByRole("button", { name: "Costos y escala" }))
+    expect(screen.getByText("Consultas de IA del mes")).toBeVisible()
+    expect(screen.getByText("Comprobantes guardados")).toBeVisible()
+    expect(screen.getByText("Proyección operativa del mes")).toBeVisible()
+    expect(screen.getByText("Google Cloud · 1–13 dic 2026")).toBeVisible()
+    fireEvent.change(screen.getByLabelText("Comisión de Apple"), { target: { value: "15" } })
+    expect(screen.getByLabelText("Comisión de Apple")).toHaveValue("15")
+  })
   it("shows the Apple signed plan, offer, renewal and verification in the account view", async () => {
     const account = {
       ...snapshot.accounts[0]!,
