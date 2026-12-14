@@ -35,6 +35,9 @@
   margin: 0 0 14px;
   letter-spacing: -0.035em;
 }
+.brunia-ops__product-title { display: flex; align-items: center; gap: 16px; margin: 0 0 14px; }
+.brunia-ops__product-title h1 { margin: 0; }
+.brunia-ops__product-mark { display: block; width: 58px; height: 58px; flex: none; object-fit: contain; }
 .brunia-ops h2 {
   font-size: 21px;
   margin: 0 0 12px;
@@ -591,6 +594,8 @@
   }
 }
 @media (max-width: 600px) {
+  .brunia-ops__product-title { gap: 12px; }
+  .brunia-ops__product-mark { width: 44px; height: 44px; }
   .brunia-ops {
     padding: 22px 16px 70px;
   }
