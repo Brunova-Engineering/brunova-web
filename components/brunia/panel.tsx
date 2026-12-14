@@ -1,6 +1,7 @@
 "use client"
 import { useCallback, useEffect, useRef, useState } from "react"
 import Link from "next/link"
+import Image from "next/image"
 import { BruniaFinops } from "./finops"
 import type { PortalSession } from "@/lib/acquisition-api"
 import "./panel.css"
@@ -510,7 +511,10 @@ export function BruniaPanel({ session }: { session: PortalSession }) {
         <div>
           <Link href="/es/portal">← Portal Brunova</Link>
           <p className="brunia-ops__eyebrow">BRUNIA · CENTRO DE OPERACIÓN</p>
-          <h1>Operación de Brunia</h1>
+          <div className="brunia-ops__product-title">
+            <Image src="/brunia/mark-cream.svg" alt="" aria-hidden="true" width={64} height={64} className="brunia-ops__product-mark" />
+            <h1>Operación de Brunia</h1>
+          </div>
           <p>Actividad, consumo y protecciones de la aplicación.</p>
         </div>
         <div className="brunia-ops__status">
