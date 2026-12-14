@@ -1,6 +1,7 @@
 "use client"
 import { useCallback, useEffect, useRef, useState } from "react"
 import Link from "next/link"
+import { BruniaFinops } from "./finops"
 import type { PortalSession } from "@/lib/acquisition-api"
 import "./panel.css"
 
@@ -69,6 +70,7 @@ type Trace = {
 }
 type Snapshot = {
   registered: number
+  media?: { receiptBytes: number; activeReceipts: number }
   archivedAccounts?: Account[]
   archivedCount?: number
   trialSummary?: { active: number; ended: number; complimentary: number }
@@ -549,6 +551,7 @@ export function BruniaPanel({ session }: { session: PortalSession }) {
           [
             ["general", "Panorama general"],
             ["consumption", "Consumo de IA"],
+            ["finops", "Costos y escala"],
             ["users", "Usuarios"],
             ["events", "Alertas y trazabilidad"],
           ] as const
@@ -742,6 +745,7 @@ export function BruniaPanel({ session }: { session: PortalSession }) {
               </section>
             </>
           )}
+          {tab === "finops" && <BruniaFinops data={data} />}
           {tab === "users" && (
             <section className="brunia-ops__card">
               <h2>Usuarios de la aplicación</h2>

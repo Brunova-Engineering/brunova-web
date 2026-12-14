@@ -120,6 +120,16 @@
   background: var(--workspace-selected);
   color: var(--workspace-ink);
 }
+.brunia-finops { display: grid; gap: 20px; }
+.brunia-finops__numbers { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; margin: 20px 0; }
+.brunia-finops__numbers > div { display: grid; align-content: start; gap: 5px; min-width: 0; padding: 15px; border: 1px solid var(--workspace-border); border-radius: 12px; background: var(--workspace-selected); }
+.brunia-finops__numbers span, .brunia-finops__numbers small { color: var(--ops-muted); font-size: 12px; }
+.brunia-finops__numbers strong { font-size: 21px; overflow-wrap: anywhere; }
+.brunia-finops__form { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 14px; margin: 22px 0; }
+.brunia-finops__form label { display: grid; gap: 6px; color: var(--ops-muted); font-size: 13px; }
+.brunia-finops__form input, .brunia-finops__form select { width: 100%; min-height: 40px; padding: 8px 10px; border: 1px solid var(--workspace-border); border-radius: 9px; background: var(--workspace-selected); color: var(--ops-ink); font: inherit; }
+.brunia-finops summary { cursor: pointer; font-weight: 650; }
+.brunia-finops a { color: var(--workspace-accent); }
 .brunia-ops__metrics {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
