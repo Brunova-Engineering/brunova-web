@@ -90,41 +90,65 @@ export function BruniaFinops({ data }: { data: FinopsSnapshot }) {
   }, [activeUsers, plusShare, monthlyPrice, annualPrice, annualShare, commission, fx, aiRequests, aiUsd, baseRequests, mediaMb, plusMediaMb, runSeconds])
 
   return <div className="brunia-finops">
-    <section className="brunia-ops__card">
-      <h2>Gasto observado</h2>
-      <p>Proyecto <strong>brunova-brunia-2026</strong>, filtrado de la cuenta de facturación de Brunova. Google puede incorporar cargos después del corte. IONOS aloja también otros servicios; su factura completa no equivale al costo incremental de Brunia.</p>
-      <div className="brunia-finops__numbers">
-        <div><span>Google Cloud · {cloudCut.period}</span><strong>{mxn(cloudCut.total)}</strong><small>Facturado en la consola; incluye créditos</small></div>
-        <div><span>VPS IONOS L+ · mensual</span><strong>{mxn(430)}</strong><small>Contrato compartido, 8 GB RAM y 232 GB de disco</small></div>
-        <div><span>IA · mes en curso</span><strong>{usd(aiEstimatedUsd)}</strong><small>Estimación interna actualizada cada 30 s; no factura</small></div>
-        <div><span>Proyección operativa del mes</span><strong>{data.aiRequestsMonth == null ? "Esperando datos" : mxn(currentForecast)}</strong><small>VPS completa + IA y Cloud Run al ritmo actual + MXN 2 de otros básicos; modelo, no cargo real</small></div>
+    <header className="brunia-finops__intro">
+      <span className="brunia-finops__eyebrow">BRUNIA · COSTOS Y ESCALA</span>
+      <h2>¿Cuánto cuesta hoy y qué pasaría al crecer?</h2>
+      <p>Primero mira los cargos comprobados. Después cambia el número de usuarios para estimar el costo y decidir cuándo revisar la infraestructura.</p>
+      <nav aria-label="Recorrido de costos" className="brunia-finops__jump">
+        <a href="#brunia-costo-hoy">1 · Hoy</a>
+        <a href="#brunia-simular">2 · Simular</a>
+        <a href="#brunia-escalar">3 · Decidir</a>
+      </nav>
+    </header>
+    <section className="brunia-ops__card brunia-finops__section" id="brunia-costo-hoy" aria-labelledby="brunia-hoy-title">
+      <div className="brunia-finops__section-heading">
+        <span className="brunia-finops__eyebrow">01 / SITUACIÓN ACTUAL</span>
+        <h2 id="brunia-hoy-title">Brunia hoy, de un vistazo</h2>
+        <p>Con {mau} usuarios activos y {data.aiRequestsMonth ?? "—"} consultas de IA este mes, este es el costo que conviene vigilar.</p>
       </div>
-      <details><summary>Desglose comprobado en Google Cloud</summary><p>Vertex AI {mxn(cloudCut.vertex)} · Cloud Run neto {mxn(cloudCut.runNet)} · Artifact Registry {mxn(cloudCut.artifact)} · Secret Manager {mxn(cloudCut.secrets)} · Cloud Storage {mxn(cloudCut.storage)}. En noviembre, Brunia sumó {mxn(11.07)}. El primer recibo IONOS incluye {mxn(200)} de alta, que no se repite mensualmente.</p></details>
-      <p><a href="https://console.cloud.google.com/billing/010907-8C0F26-C5E4D3/reports?project=brunova-brunia-2026" target="_blank" rel="noreferrer">Abrir facturación de Google Cloud ↗</a> · <a href="https://my.ionos.mx/account/billing/invoices" target="_blank" rel="noreferrer">Abrir facturas IONOS ↗</a></p>
-    </section>
-    <section className="brunia-ops__card">
-      <h2>Uso actual</h2>
-      <p>Fuente: cuentas y consumo de la operación de Brunia. Se actualiza mientras esta vista está abierta.</p>
-      <div className="brunia-finops__numbers">
-        <div><span>Registradas</span><strong>{data.registered}</strong></div>
-        <div><span>Activas, 30 días</span><strong>{mau}</strong><small>Actividad de IA o sincronización</small></div>
-        <div><span>Con Plus</span><strong>{plus}</strong><small>Incluye cortesías; no implica cobro</small></div>
-        <div><span>Consultas de IA del mes</span><strong>{data.aiRequestsMonth ?? "—"}</strong></div>
-        <div><span>Comprobantes guardados</span><strong>{data.media ? `${(mediaBytes / 1024 / 1024).toFixed(2)} MB` : "Sin medición en vivo"}</strong><small>{data.media?.activeReceipts ?? 0} comprobantes activos; excluye portadas</small></div>
+      <div className="brunia-finops__overview">
+        <div className="brunia-finops__forecast">
+          <span className="brunia-finops__signal"><span aria-hidden="true" className="brunia-finops__signal-dot" /> Proyección viva · cierre de mes</span>
+          <strong>{data.aiRequestsMonth == null ? "Esperando datos" : mxn(currentForecast)}</strong>
+          <p>Si el uso sigue al ritmo actual. Incluye la VPS completa, IA, Cloud Run y MXN 2 de otros básicos. Es una estimación, no una factura.</p>
+          <small>Actualizado {new Date(data.generatedAt).toLocaleString("es-MX", { dateStyle: "medium", timeStyle: "short" })} · lectura automática cada 30 s</small>
+        </div>
+        <div className="brunia-finops__verified">
+          <div><span>CARGO COMPROBADO · GOOGLE CLOUD</span><strong>{mxn(cloudCut.total)}</strong><small>{cloudCut.period} · proyecto Brunia · después de créditos</small></div>
+          <div><span>CONTRATO COMPARTIDO · IONOS</span><strong>{mxn(430)} <em>/ mes</em></strong><small>VPS L+ para Brunia y otros servicios</small></div>
+        </div>
       </div>
-      <small>Última lectura: {new Date(data.generatedAt).toLocaleString("es-MX", { dateStyle: "medium", timeStyle: "short" })}.</small>
-      <small>Portadas en Cloud Storage: 3.36 MB al corte del 13 dic 2026; esta cifra no se actualiza en vivo.</small>
+      <div className="brunia-finops__usage" aria-label="Uso actual de Brunia">
+        <div><span>Activos · 30 días</span><strong>{mau}</strong><small>de {data.registered} registrados</small></div>
+        <div><span>Consultas de IA · mes</span><strong>{data.aiRequestsMonth ?? "—"}</strong><small>{usd(aiEstimatedUsd)} estimados internamente</small></div>
+        <div><span>Acceso Plus</span><strong>{plus}</strong><small>incluye cortesías; no son ventas</small></div>
+        <div><span>Comprobantes</span><strong>{data.media?.activeReceipts ?? "—"}</strong><small>{data.media ? `${(mediaBytes / 1024 / 1024).toFixed(2)} MB` : "sin lectura"} almacenados</small></div>
+      </div>
+      <details className="brunia-finops__disclosure"><summary>Ver desglose, fuentes y límites de estos datos</summary>
+        <p>En Google Cloud: Vertex AI {mxn(cloudCut.vertex)}, Cloud Run neto {mxn(cloudCut.runNet)}, Artifact Registry {mxn(cloudCut.artifact)}, Secret Manager {mxn(cloudCut.secrets)} y Cloud Storage {mxn(cloudCut.storage)}. En noviembre, el proyecto sumó {mxn(11.07)}. Google puede incorporar cargos después del corte.</p>
+        <p>La primera factura de IONOS incluye {mxn(200)} de alta no recurrente. La VPS tiene 8 GB de RAM y 232 GB de disco; su factura completa no equivale al costo incremental de Brunia. Los comprobantes se miden en vivo, mientras que las portadas en Cloud Storage eran 3.36 MB al {cloudCut.date}.</p>
+        <div className="brunia-finops__source-links"><a href="https://console.cloud.google.com/billing/010907-8C0F26-C5E4D3/reports?project=brunova-brunia-2026" target="_blank" rel="noreferrer">Facturación de Google Cloud ↗</a><a href="https://my.ionos.mx/account/billing/invoices" target="_blank" rel="noreferrer">Facturas de IONOS ↗</a></div>
+      </details>
     </section>
-    <section className="brunia-ops__card">
-      <h2>Simulador de escala y planes</h2>
-      <p>Los valores editables son supuestos, no ventas observadas. El precio mensual queda vacío hasta verificar App Store Connect. El anual de México es {mxn(999)}. El escenario toma el costo completo de la VPS y considera agotada la franquicia compartida de Cloud Run.</p>
-      <div className="brunia-finops__form">
+    <section className="brunia-ops__card brunia-finops__section" id="brunia-simular" aria-labelledby="brunia-sim-title">
+      <div className="brunia-finops__section-heading">
+        <span className="brunia-finops__eyebrow">02 / ESCENARIO</span>
+        <h2 id="brunia-sim-title">¿Qué pasa si Brunia crece?</h2>
+        <p>Empieza por un tamaño. Cambia la proporción Plus o los precios y verás el costo mensual sin hacer cálculos.</p>
+      </div>
+      <div className="brunia-finops__presets" aria-label="Escenarios rápidos de usuarios activos">
+        {[100, 500, 2000, 10000].map((users) => <button key={users} type="button" aria-pressed={activeUsers === users} onClick={() => setActiveUsers(users)}>{new Intl.NumberFormat("es-MX").format(users)} activos</button>)}
+      </div>
+      <div className="brunia-finops__form brunia-finops__form--primary">
         <label>Usuarios activos al mes <input type="number" min="1" max="10000000" value={activeUsers} onChange={e => setActiveUsers(Math.max(1, numeric(Number(e.target.value))))} /></label>
         <label>Porcentaje Plus <input type="number" min="0" max="100" value={plusShare} onChange={e => setPlusShare(Math.min(100, Math.max(0, numeric(Number(e.target.value)))))} /></label>
         <label>Precio mensual, MXN <input type="number" min="0" value={monthlyPrice || ""} placeholder="Pendiente de validar" onChange={e => setMonthlyPrice(Math.max(0, numeric(Number(e.target.value))))} /></label>
         <label>Precio anual, MXN <input type="number" min="0" value={annualPrice} onChange={e => setAnnualPrice(Math.max(0, numeric(Number(e.target.value))))} /></label>
         <label>Plus anual, % de pagos <input type="number" min="0" max="100" value={annualShare} onChange={e => setAnnualShare(Math.min(100, Math.max(0, numeric(Number(e.target.value)))))} /></label>
         <label>Comisión de Apple <select value={commission} onChange={e => setCommission(Number(e.target.value) as 15 | 30)}><option value="30">30% estándar</option><option value="15">15% Small Business, si aprueban</option></select></label>
+      </div>
+      <details className="brunia-finops__disclosure brunia-finops__advanced"><summary>Ajustar uso de IA, API, multimedia y tipo de cambio</summary>
+        <div className="brunia-finops__form">
         <label>Consultas IA / Plus / mes <input type="number" min="0" value={aiRequests} onChange={e => setAiRequests(Math.max(0, numeric(Number(e.target.value))))} /></label>
         <label>Costo IA / consulta, USD <input type="number" min="0" step="0.001" value={aiUsd} onChange={e => setAiUsd(Math.max(0, numeric(Number(e.target.value))))} /></label>
         <label>Solicitudes API básicas / activo / mes <input type="number" min="0" value={baseRequests} onChange={e => setBaseRequests(Math.max(0, numeric(Number(e.target.value))))} /></label>
@@ -132,25 +156,35 @@ export function BruniaFinops({ data }: { data: FinopsSnapshot }) {
         <label>Multimedia / Plus, MB <input type="number" min="0" value={plusMediaMb} onChange={e => setPlusMediaMb(Math.max(0, numeric(Number(e.target.value))))} /></label>
         <label>Duración Cloud Run / petición, s <input type="number" min="0" step="0.1" value={runSeconds} onChange={e => setRunSeconds(Math.max(0, numeric(Number(e.target.value))))} /></label>
         <label>MXN por USD, supuesto <input type="number" min="1" step="0.1" value={fx} onChange={e => setFx(Math.max(1, numeric(Number(e.target.value))))} /></label>
+        </div>
+      </details>
+      <div className="brunia-finops__result" aria-live="polite">
+        <div className="brunia-finops__result-main"><span>COSTO OPERATIVO ESTIMADO · MES</span><strong>{mxn(model.total)}</strong><small>Para {new Intl.NumberFormat("es-MX").format(activeUsers)} activos; incluye la VPS compartida completa.</small></div>
+        <div className="brunia-finops__result-side">
+          <div><span>Ingreso después de Apple</span><strong>{monthlyPrice || annualShare === 100 ? mxn(model.net) : "Falta precio mensual"}</strong></div>
+          <div><span>Margen estimado</span><strong>{monthlyPrice || annualShare === 100 ? mxn(model.margin) : "Pendiente"}</strong></div>
+        </div>
       </div>
-      <div className="brunia-finops__numbers">
-        <div><span>Ingreso bruto / mes</span><strong>{monthlyPrice || annualShare === 100 ? mxn(model.gross) : "Parcial"}</strong></div>
-        <div><span>Después de Apple</span><strong>{monthlyPrice || annualShare === 100 ? mxn(model.net) : "Parcial"}</strong></div>
-        <div><span>Costo operativo / mes</span><strong>{mxn(model.total)}</strong></div>
-        <div><span>Margen / mes</span><strong>{monthlyPrice || annualShare === 100 ? mxn(model.margin) : "Pendiente de precio"}</strong></div>
+      {!monthlyPrice && annualShare < 100 && <p className="brunia-finops__callout">El plan mensual aún no tiene un precio verificado en App Store Connect. El costo sí está calculado; para ver ingresos y margen, escribe ese precio o usa un escenario 100% anual.</p>}
+      <div className="brunia-finops__unit-costs">
+        <div><span>GRATIS · COSTO VARIABLE POR USUARIO</span><strong>{mxn(model.freeUnit)} <em>/ mes</em></strong></div>
+        <div><span>PLUS · COSTO VARIABLE POR USUARIO</span><strong>{mxn(model.paidUnit)} <em>/ mes</em></strong></div>
       </div>
-      <p>Detalle del escenario: VPS {mxn(model.vps)}, IA {mxn(model.ai)}, Cloud Run {mxn(model.run)}, almacenamiento {mxn(model.storage)}, otros básicos {mxn(2)}. Costo variable por usuario Gratis: {mxn(model.freeUnit)}; por Plus: {mxn(model.paidUnit)}. La VPS compartida se muestra solo en el total. Son escenarios antes de impuestos, reembolsos y costos de soporte.</p>
+      <details className="brunia-finops__disclosure"><summary>Cómo se forma el costo del escenario</summary><p>VPS {mxn(model.vps)} · IA {mxn(model.ai)} · Cloud Run {mxn(model.run)} · almacenamiento {mxn(model.storage)} · otros básicos {mxn(2)}. Los costos por usuario excluyen la VPS compartida. El modelo considera agotado el free tier compartido de Cloud Run y no incluye impuestos, reembolsos ni soporte. El precio anual de {mxn(annualPrice)} es un supuesto editable basado en el plan México; el mensual sigue por confirmar.</p></details>
     </section>
-    <section className="brunia-ops__card">
-      <h2>Cuándo escalar</h2>
-      <p>Los umbrales son de revisión operativa, no límites automáticos. Mirroring antes de migrar: réplica de PostgreSQL y backups probados, luego tráfico de lectura, y por último escrituras con plan de retorno.</p>
-      <ul>
-        <li><strong>100–500 activos:</strong> medir latencia p95, CPU de la VPS, crecimiento de medios y costo por solicitud. Mantener Cloud Run a escala cero cuando no hay tráfico.</li>
-        <li><strong>500–2,000 activos:</strong> probar réplicas y restauración, separar PostgreSQL y store si CPU sostenida supera 60% o disco supera 70%; revisar concurrencia del servicio Cloud Run, hoy limitada a una instancia.</li>
-        <li><strong>2,000–10,000 activos:</strong> ejecutar carga y migración gradual; mover datos a servicio administrado solo si costo y disponibilidad justifican el cambio. Dimensionar por peticiones por segundo y GB reales.</li>
-        <li><strong>10,000+ activos:</strong> separar media, base de datos y API por carga; usar mirroring con verificación de consistencia, corte reversible y observabilidad.</li>
-      </ul>
-      <small>La franquicia de Cloud Run (2 millones de peticiones, 180 mil vCPU-s y 360 mil GiB-s al mes) se comparte por cuenta de facturación; no debe asignarse entera a Brunia.</small>
+    <section className="brunia-ops__card brunia-finops__section" id="brunia-escalar" aria-labelledby="brunia-escala-title">
+      <div className="brunia-finops__section-heading">
+        <span className="brunia-finops__eyebrow">03 / DECISIÓN</span>
+        <h2 id="brunia-escala-title">¿Cuándo cambiar la infraestructura?</h2>
+        <p>Con {mau} activos hoy, la siguiente acción útil es medir latencia, CPU y crecimiento de medios. Los umbrales siguientes invitan a revisar; no activan una migración por sí solos.</p>
+      </div>
+      <ol className="brunia-finops__milestones">
+        <li><span>100–500 activos</span><strong>Medir antes de mover</strong><p>Seguir latencia p95, CPU de la VPS, medios y costo por solicitud.</p></li>
+        <li><span>500–2,000 activos</span><strong>Preparar una salida reversible</strong><p>Probar restauración y réplica. Revisar separación de PostgreSQL si CPU sostenida supera 60% o disco llega a 70%.</p></li>
+        <li><span>2,000–10,000 activos</span><strong>Ensayar el cambio con carga real</strong><p>Dimensionar por solicitudes por segundo y GB. Migrar gradualmente solo si disponibilidad y costo lo justifican.</p></li>
+        <li><span>Más de 10,000</span><strong>Separar por carga</strong><p>Evaluar media, base y API por separado, con consistencia comprobada y retorno posible.</p></li>
+      </ol>
+      <details className="brunia-finops__disclosure"><summary>Cómo sería una migración segura</summary><p>Primero réplica de PostgreSQL y copias restauradas; después tráfico de lectura; al final escrituras con plan de retorno. Cloud Run permite 2 millones de solicitudes, 180 mil vCPU-s y 360 mil GiB-s gratis al mes, pero esa franquicia se comparte por cuenta de facturación y no puede asignarse entera a Brunia.</p><a href="https://docs.google.com/document/d/1TiGNt2MDH4sZ7Q55EbcYi1rJkEXtUx3lalGNwUmrigc/edit" target="_blank" rel="noreferrer">Ver estrategia y costos de migración ↗</a></details>
     </section>
   </div>
 }
