@@ -227,27 +227,48 @@ export function BruniaPanel({ session }: { session: PortalSession }) {
   const [courtesyDate, setCourtesyDate] = useState("")
   const [notice, setNotice] = useState("")
   const [planHistoryResponse, setPlanHistoryResponse] = useState<{
-    accountID: string; events: Event[] | null; error: boolean
+    accountID: string; events: Event[] | null; nextCursor: number | null; error: boolean
   } | null>(null)
+  const [historyExpanded, setHistoryExpanded] = useState(false)
+  const [historyLoadingMore, setHistoryLoadingMore] = useState(false)
+  const [historyMoreError, setHistoryMoreError] = useState(false)
   const matchingPlanHistory = planHistoryResponse !== null && pending?.action === "account"
     && planHistoryResponse.accountID === pending.accountID
   const planHistory = matchingPlanHistory ? planHistoryResponse.events : null
   const planHistoryError = matchingPlanHistory && planHistoryResponse.error
+  const planHistoryNextCursor = matchingPlanHistory ? planHistoryResponse.nextCursor : null
   useEffect(() => {
     if (pending?.action !== "account" || !pending.accountID) return
     const accountID = pending.accountID
     const controller = new AbortController()
+    setHistoryExpanded(false)
+    setHistoryMoreError(false)
     void fetch(`${endpoint}?view=plan_history&accountID=${encodeURIComponent(accountID)}`, {
       cache: "no-store", signal: controller.signal,
     }).then(async response => {
       if (!response.ok) throw Error("history_unavailable")
-      const result = await response.json() as { events: Event[] }
-      setPlanHistoryResponse({ accountID, events: result.events, error: false })
+      const result = await response.json() as { events: Event[]; nextCursor?: number | null }
+      setPlanHistoryResponse({ accountID, events: result.events, nextCursor: result.nextCursor ?? null, error: false })
     }).catch(error => {
-      if (error?.name !== "AbortError") setPlanHistoryResponse({ accountID, events: null, error: true })
+      if (error?.name !== "AbortError") setPlanHistoryResponse({ accountID, events: null, nextCursor: null, error: true })
     })
     return () => controller.abort()
   }, [pending?.action, pending?.accountID])
+  async function loadOlderPlanHistory() {
+    if (!pending?.accountID || !planHistoryNextCursor || historyLoadingMore || !planHistory) return
+    const accountID = pending.accountID
+    setHistoryLoadingMore(true)
+    setHistoryMoreError(false)
+    try {
+      const response = await fetch(`${endpoint}?view=plan_history&accountID=${encodeURIComponent(accountID)}&before=${planHistoryNextCursor}`, { cache: "no-store" })
+      if (!response.ok) throw Error("history_unavailable")
+      const result = await response.json() as { events: Event[]; nextCursor?: number | null }
+      setPlanHistoryResponse(previous => previous?.accountID === accountID && previous.events
+        ? { accountID, events: [...previous.events, ...result.events.filter(entry => !previous.events?.some(old => old.id === entry.id))], nextCursor: result.nextCursor ?? null, error: false }
+        : previous)
+    } catch { setHistoryMoreError(true) }
+    finally { setHistoryLoadingMore(false) }
+  }
   useEffect(() => {
     if (!notice) return
     const timer = window.setTimeout(() => setNotice(""), 4800)
@@ -410,7 +431,6 @@ export function BruniaPanel({ session }: { session: PortalSession }) {
           ...(pending.action === "policy" ? { values: policyValues } : {}),
           ...(pending.action === "grant_complimentary" ? {
             expiresAt: courtesyIndefinite ? null : new Date(`${courtesyDate}T23:59:59`).toISOString(),
-            ...(courtesyAccount?.suspended_at ? { replaceLegacySuspension: true } : {}),
           } : {}),
         }),
       })
@@ -1090,17 +1110,26 @@ export function BruniaPanel({ session }: { session: PortalSession }) {
                   {planHistory === null && !planHistoryError && <p>Cargando cambios…</p>}
                   {planHistoryError && <p role="alert">No pudimos cargar el historial. Cierra y vuelve a abrir esta cuenta.</p>}
                   {planHistory?.length === 0 && <p>Aún no hay cambios de plan registrados.</p>}
-                  {!!planHistory?.length && <ol>
-                    {planHistory.map(entry => <li key={entry.id}>
+                  {!!planHistory?.length && <>
+                    <p className="brunia-ops__plan-history-summary">Último cambio: {names[planHistory[0]!.kind] ?? planHistory[0]!.kind} · {when(planHistory[0]!.created_at)}</p>
+                    <ol className={historyExpanded ? "is-expanded" : ""}>
+                    {(historyExpanded ? planHistory : planHistory.slice(0, 3)).map(entry => <li key={entry.id}>
                       <strong>{names[entry.kind] ?? entry.kind}</strong>
                       <time dateTime={entry.created_at}>{when(entry.created_at)}</time>
                       {entry.actor !== "system" && <small>Por {entry.actor}</small>}
-                      {entry.reason && entry.actor !== "system" && <p>{entry.reason}</p>}
+                      {entry.reason && entry.actor !== "system" && <details><summary>Ver motivo</summary><p>{entry.reason}</p></details>}
                     </li>)}
-                  </ol>}
+                    </ol>
+                    <div className="brunia-ops__plan-history-controls">
+                      {!historyExpanded && (planHistory.length > 3 || planHistoryNextCursor) && <button type="button" onClick={() => setHistoryExpanded(true)}>Ver historial completo</button>}
+                      {historyExpanded && planHistoryNextCursor && <button type="button" disabled={historyLoadingMore} onClick={() => void loadOlderPlanHistory()}>{historyLoadingMore ? "Cargando…" : "Cargar 25 cambios anteriores"}</button>}
+                      {historyExpanded && <button type="button" onClick={() => setHistoryExpanded(false)}>Mostrar solo recientes</button>}
+                    </div>
+                    {historyMoreError && <p role="alert">No pudimos cargar cambios anteriores. Puedes intentarlo de nuevo.</p>}
+                  </>}
                 </section>
                 {canManage && <div className="brunia-ops__account-panel-actions">
-                  <button disabled={openAccount.entitlement === "apple" && !!openAccount.expires_at && new Date(openAccount.expires_at) > new Date()} onClick={() => {
+                  <button disabled={!!openAccount.suspended_at || openAccount.entitlement === "apple" && !!openAccount.expires_at && new Date(openAccount.expires_at) > new Date()} onClick={() => {
                     setReason("")
                     setCourtesyIndefinite(openAccount.entitlement !== "complimentary" || !openAccount.expires_at)
                     setCourtesyDate(openAccount.entitlement === "complimentary" && openAccount.expires_at ? localCalendarDate(openAccount.expires_at) : "")
@@ -1111,7 +1140,7 @@ export function BruniaPanel({ session }: { session: PortalSession }) {
                     setReason("")
                     setPending({ action: "end_complimentary", accountID: openAccount.id })
                   }}>Terminar cortesía ahora</button>}
-                  {openAccount.entitlement !== "complimentary" && (openAccount.suspended_at || hasActivePlus(openAccount)) && <button className="brunia-ops__danger" onClick={() => {
+                  {(openAccount.suspended_at || hasActivePlus(openAccount)) && <button className="brunia-ops__danger" onClick={() => {
                     setReason("")
                     setPending({ action: openAccount.suspended_at ? "restore" : "suspend", accountID: openAccount.id })
                   }}>{openAccount.suspended_at ? "Revisar y restaurar acceso" : "Suspender acceso Plus"}</button>}
@@ -1141,7 +1170,7 @@ export function BruniaPanel({ session }: { session: PortalSession }) {
                   <strong>{courtesyAccount?.email ?? `${pending.accountIDs?.length ?? 0} cuentas elegibles`}</strong>
                   <span>{courtesyAccount?.courtesy_paused_at ? "La cortesía anterior terminó. Elige la duración de una nueva." : courtesyAccount?.entitlement === "complimentary" ? `Acceso actual: ${courtesyAccount.expires_at ? `hasta ${when(courtesyAccount.expires_at)}` : "sin fecha de fin"}` : "El acceso de cortesía no cambia sus datos ni inicia una suscripción."}</span>
                 </div>
-                {courtesyAccount?.suspended_at && <p role="status">Esta cortesía quedó marcada con una suspensión general. Al guardar una duración se quitará esa marca y se aplicará únicamente la cortesía elegida.</p>}
+                {courtesyAccount?.suspended_at && <p role="status">Esta cuenta tiene Plus suspendido. Retira la suspensión desde su detalle antes de cambiar la duración; terminar la cortesía sigue siendo una acción distinta.</p>}
                 <fieldset className="brunia-ops__courtesy-options">
                   <legend>{courtesyAccount?.entitlement === "complimentary" ? "Nueva duración del acceso" : "¿Hasta cuándo tendrá acceso?"}</legend>
                   <label className={courtesyIndefinite ? "is-selected" : ""}><input type="radio" name="courtesy-duration" checked={courtesyIndefinite} onChange={() => setCourtesyIndefinite(true)} /><span><strong>Sin fecha de fin</strong><small>El acceso continúa hasta que lo cambies o termines.</small></span></label>
@@ -1268,6 +1297,7 @@ export function BruniaPanel({ session }: { session: PortalSession }) {
                   busy ||
                   reason.trim().length < 3 ||
                   (pending.action === "grant_complimentary" && !validCourtesyExpiry) ||
+                  (pending.action === "grant_complimentary" && !!courtesyAccount?.suspended_at) ||
                   (pending.action === "grant_complimentary" && courtesyUnchanged) ||
                   (pending.action === "policy" && !validPolicy)
                 }

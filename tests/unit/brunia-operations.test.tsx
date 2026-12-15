@@ -566,6 +566,7 @@ it("shows a dated plan history in the account detail", async () => {
   const history = await screen.findByRole("region", { name: "Historial de planes" })
   expect(await within(history).findByText("Cortesía terminada")).toBeVisible()
   expect(within(history).getByText("Plus de cortesía otorgado")).toBeVisible()
+  fireEvent.click(within(history).getAllByText("Ver motivo", { selector: "summary" })[0]!)
   expect(within(history).getByText("Cortesía concluida")).toBeVisible()
   expect(within(history).getAllByText("Por operator@brunova.mx")).toHaveLength(2)
 })
@@ -589,7 +590,7 @@ it("treats a legacy paused courtesy as ended and requires a new grant", async ()
   expect(body).toMatchObject({ action: "grant_complimentary", accountID: existing.id, expiresAt: null })
 })
 
-it("converts a legacy courtesy suspension while saving its duration", async () => {
+it("keeps a courtesy suspension separate from ending or changing its duration", async () => {
   const existing = { ...snapshot.accounts[0]!, entitlement: "complimentary", expires_at: null, suspended_at: "2026-12-14T00:00:00Z" }
   const fetch = vi.fn(async (_url: string, init?: RequestInit) => new Response(JSON.stringify(init?.method === "POST" ? { ok: true } : { ...snapshot, accounts: [existing] })))
   vi.stubGlobal("fetch", fetch)
@@ -597,14 +598,40 @@ it("converts a legacy courtesy suspension while saving its duration", async () =
   await screen.findByText("Usuarios registrados")
   fireEvent.click(screen.getByRole("button", { name: "Usuarios" }))
   fireEvent.click(screen.getByRole("button", { name: /Ver cuenta/ }))
-  fireEvent.click(screen.getByRole("button", { name: "Cambiar duración de cortesía" }))
+  expect(screen.getByRole("button", { name: "Revisar y restaurar acceso" })).toBeVisible()
+  expect(screen.getByRole("button", { name: "Terminar cortesía ahora" })).toBeVisible()
+  expect(screen.getByRole("button", { name: "Cambiar duración de cortesía" })).toBeDisabled()
+  fireEvent.click(screen.getByRole("button", { name: "Revisar y restaurar acceso" }))
   const dialog = screen.getByRole("dialog")
-  expect(within(dialog).getByText(/se quitará esa marca/)).toBeVisible()
-  fireEvent.change(within(dialog).getByRole("textbox", { name: "Motivo" }), { target: { value: "Corregir cortesía" } })
-  fireEvent.click(within(dialog).getByRole("button", { name: "Guardar duración" }))
-  await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull())
-  const body = JSON.parse(String(fetch.mock.calls.find(([, init]) => init?.method === "POST")?.[1]?.body))
-  expect(body).toMatchObject({ action: "grant_complimentary", accountID: existing.id, replaceLegacySuspension: true })
+  expect(within(dialog).getByText(/Retirar suspensión de Plus/)).toBeVisible()
+  expect(fetch.mock.calls.some(([, init]) => init?.method === "POST")).toBe(false)
+})
+
+it("pages long plan history while keeping recent changes and account actions visible", async () => {
+  const account = { ...snapshot.accounts[0]!, entitlement: "complimentary", expires_at: null }
+  const recent = Array.from({ length: 25 }, (_, index) => ({
+    id: 100 - index, kind: "admin_complimentary_grant", actor: "operator@brunova.mx",
+    reason: `Motivo ${index}`, created_at: "2026-12-15T09:00:00Z",
+  }))
+  const fetch = vi.fn(async (url: string) => new Response(JSON.stringify(
+    url.includes("before=76") ? { events: [{ ...recent[0], id: 75, reason: "Cambio antiguo" }], nextCursor: null }
+      : url.includes("view=plan_history") ? { events: recent, nextCursor: 76 }
+      : { ...snapshot, accounts: [account] },
+  )))
+  vi.stubGlobal("fetch", fetch)
+  render(<BruniaPanel session={session} />)
+  await screen.findByText("Usuarios registrados")
+  fireEvent.click(screen.getByRole("button", { name: "Usuarios" }))
+  fireEvent.click(screen.getByRole("button", { name: /Ver cuenta/ }))
+  const history = await screen.findByRole("region", { name: "Historial de planes" })
+  await within(history).findByText(/Último cambio:/)
+  expect(within(history).getAllByRole("listitem")).toHaveLength(3)
+  expect(screen.getByRole("button", { name: "Suspender acceso Plus" })).toBeVisible()
+  fireEvent.click(within(history).getByRole("button", { name: "Ver historial completo" }))
+  expect(within(history).getAllByRole("listitem")).toHaveLength(25)
+  fireEvent.click(within(history).getByRole("button", { name: "Cargar 25 cambios anteriores" }))
+  await waitFor(() => expect(within(history).getAllByRole("listitem")).toHaveLength(26))
+  expect(fetch.mock.calls.some(([url]) => url.includes("before=76"))).toBe(true)
 })
 
 it("opens long settings at the close control without focusing a keyboard field and restores the opener", async () => {
