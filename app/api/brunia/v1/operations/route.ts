@@ -47,7 +47,34 @@ async function forward(path: string, method: "GET" | "POST", body?: object) {
     })
     const result = await response.json().catch(() => null)
     if (!result || typeof result !== "object") return reply("store_unavailable", 502)
-    return Response.json(result, {
+    let notification: "accepted" | "no_devices" | "unavailable" | undefined
+    if (method === "POST" && body && "action" in body && body.action === "grant_complimentary" && response.ok) {
+      const push = (result as { _plusPush?: { devices?: [string, string][] } })._plusPush
+      if (push?.devices) {
+        if (push.devices.length === 0) {
+          notification = "no_devices"
+        } else {
+          const cloud = process.env.BRUNIA_CLOUD_URL?.replace(/\/+$/, "")
+          if (cloud?.startsWith("https://")) {
+            try {
+              const pushed = await fetch(`${cloud}/internal/plus-grant-notify`, {
+                method: "POST", cache: "no-store", signal: AbortSignal.timeout(12000),
+                headers: { "x-store-key": storeKey, "content-type": "application/json" },
+                body: JSON.stringify({ devices: push.devices }),
+              })
+              const delivery = await pushed.json().catch(() => null) as { accepted?: number } | null
+              notification = pushed.ok && (delivery?.accepted ?? 0) > 0 ? "accepted" : "unavailable"
+            } catch {
+              notification = "unavailable"
+            }
+          } else {
+            notification = "unavailable"
+          }
+        }
+      }
+    }
+    const safeResult = Object.fromEntries(Object.entries(result).filter(([key]) => key !== "_plusPush"))
+    return Response.json({ ...safeResult, ...(notification ? { notification } : {}) }, {
       status: response.status,
       headers: { "cache-control": "no-store" },
     })

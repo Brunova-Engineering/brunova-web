@@ -529,6 +529,27 @@ it("shows the current courtesy and requires a different duration before saving",
   expect(body.expiresAt).not.toBeNull()
 })
 
+it("offers immediate courtesy suspension in the duration dialog", async () => {
+  const existing = { ...snapshot.accounts[0]!, entitlement: "complimentary", expires_at: null }
+  const fetch = vi.fn(async (_url: string, init?: RequestInit) => new Response(JSON.stringify(init?.method === "POST" ? { ok: true } : { ...snapshot, accounts: [existing] })))
+  vi.stubGlobal("fetch", fetch)
+  render(<BruniaPanel session={session} />)
+  await screen.findByText("Usuarios registrados")
+  fireEvent.click(screen.getByRole("button", { name: "Usuarios" }))
+  fireEvent.click(screen.getByRole("button", { name: /Ver cuenta/ }))
+  fireEvent.click(screen.getByRole("button", { name: "Cambiar duración de cortesía" }))
+  const dialog = screen.getByRole("dialog")
+  fireEvent.click(within(dialog).getByRole("button", { name: /Suspender cortesía ahora/ }))
+  expect(within(dialog).getByRole("heading", { name: "Suspender Plus de cortesía" })).toBeVisible()
+  expect(within(dialog).getByText(/La cortesía se suspenderá ahora/)).toBeVisible()
+  fireEvent.change(within(dialog).getByRole("textbox", { name: "Motivo" }), { target: { value: "Suspensión solicitada" } })
+  fireEvent.click(within(dialog).getByRole("button", { name: "Suspender ahora" }))
+  await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull())
+  const body = JSON.parse(String(fetch.mock.calls.find(([, init]) => init?.method === "POST")?.[1]?.body))
+  expect(body).toMatchObject({ action: "suspend", accountID: existing.id, reason: "Suspensión solicitada" })
+  expect(body).not.toHaveProperty("expiresAt")
+})
+
 it("opens long settings at the close control without focusing a keyboard field and restores the opener", async () => {
   const fetch = vi.fn(async () => new Response(JSON.stringify(snapshot)))
   vi.stubGlobal("fetch", fetch)
