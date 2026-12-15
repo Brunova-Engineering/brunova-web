@@ -103,6 +103,17 @@ export function validateProductionEnvironment(environment) {
     parseUrl(errors, "PORTAL_URL", environment.PORTAL_URL)
   }
 
+  const bruniaValues = [environment.BRUNIA_STORE_URL, environment.BRUNIA_STORE_KEY,
+    environment.BRUNIA_AI_ADMIN_KEY, environment.BRUNIA_CLOUD_URL]
+  if (bruniaValues.some(defined)) {
+    if (bruniaValues.some(value => !defined(value))) {
+      errors.push("Brunia operations requires store URL, store key, admin key and Cloud Run URL")
+    }
+    if (defined(environment.BRUNIA_CLOUD_URL)) {
+      parseUrl(errors, "BRUNIA_CLOUD_URL", environment.BRUNIA_CLOUD_URL, { canonical: true })
+    }
+  }
+
   if ((environment.BIND_ADDRESS ?? "127.0.0.1") !== "127.0.0.1") {
     errors.push(
       "BIND_ADDRESS must remain 127.0.0.1 behind the trusted reverse proxy",
