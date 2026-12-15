@@ -5,7 +5,7 @@ export const dynamic = "force-dynamic"
 
 const actions = new Set([
   "pause", "release", "policy", "suspend", "restore", "reset_usage",
-  "grant_complimentary", "pause_complimentary", "archive_account", "show_account", "auto_visibility",
+  "grant_complimentary", "end_complimentary", "archive_account", "show_account", "auto_visibility",
 ])
 
 function reply(code: string, status: number) {

@@ -326,6 +326,15 @@
 .brunia-ops__account-facts dt { color: var(--ops-muted); font-size: 12px; margin-bottom: 5px; }
 .brunia-ops__account-facts dd { margin: 0; font-size: 14px; font-weight: 600; overflow-wrap: anywhere; }
 .brunia-ops__account-facts code { color: var(--ops-muted); font-size: 12px; font-weight: 400; }
+.brunia-ops__plan-history { margin: 18px 0 22px; padding: 18px 0 4px; border-top: 1px solid var(--workspace-border); }
+.brunia-ops__plan-history h3 { margin: 0 0 14px; font-size: 16px; }
+.brunia-ops__plan-history > p { color: var(--ops-muted); margin: 0 0 12px; }
+.brunia-ops__plan-history ol { list-style: none; padding: 0 0 0 12px; margin: 0 0 8px 7px; border-left: 2px solid #719e91; }
+.brunia-ops__plan-history li { position: relative; padding: 0 0 18px 18px; }
+.brunia-ops__plan-history li::before { content: ""; position: absolute; left: -18px; top: 5px; width: 10px; height: 10px; border-radius: 50%; background: #a8d9be; }
+.brunia-ops__plan-history li strong, .brunia-ops__plan-history li time, .brunia-ops__plan-history li small { display: block; }
+.brunia-ops__plan-history li time, .brunia-ops__plan-history li small { color: var(--ops-muted); font-size: 12px; margin-top: 3px; }
+.brunia-ops__plan-history li p { margin: 5px 0 0; font-size: 13px; overflow-wrap: anywhere; }
 .brunia-ops__account-warning { padding: 12px 14px; border-radius: 10px; background: #4a382c; }
 .brunia-ops__account-panel-actions { display: flex; flex-wrap: wrap; gap: 10px; padding-top: 16px; border-top: 1px solid var(--workspace-border); }
 .brunia-ops__account-panel-actions button:first-child:not(:disabled) { background: #a8d9be; color: #143b37; border-color: #a8d9be; }
