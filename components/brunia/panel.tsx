@@ -241,8 +241,6 @@ export function BruniaPanel({ session }: { session: PortalSession }) {
     if (pending?.action !== "account" || !pending.accountID) return
     const accountID = pending.accountID
     const controller = new AbortController()
-    setHistoryExpanded(false)
-    setHistoryMoreError(false)
     void fetch(`${endpoint}?view=plan_history&accountID=${encodeURIComponent(accountID)}`, {
       cache: "no-store", signal: controller.signal,
     }).then(async response => {
@@ -928,6 +926,8 @@ export function BruniaPanel({ session }: { session: PortalSession }) {
                           <button className="brunia-ops__account-email" aria-label={`Ver cuenta de ${a.email}`} onClick={(event) => {
                             event.stopPropagation()
                             dialogTrigger.current = event.currentTarget
+                            setHistoryExpanded(false)
+                            setHistoryMoreError(false)
                             setPending({ action: "account", accountID: a.id })
                           }}>{a.email}</button>
                           {archiveView && <small>{a.archive_source === "manual" ? "Archivada manualmente" : "Archivada por inactividad"}</small>}
