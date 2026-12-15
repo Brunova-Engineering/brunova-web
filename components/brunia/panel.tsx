@@ -226,22 +226,25 @@ export function BruniaPanel({ session }: { session: PortalSession }) {
   const [courtesyIndefinite, setCourtesyIndefinite] = useState(true)
   const [courtesyDate, setCourtesyDate] = useState("")
   const [notice, setNotice] = useState("")
-  const [planHistory, setPlanHistory] = useState<Event[] | null>(null)
-  const [planHistoryError, setPlanHistoryError] = useState(false)
+  const [planHistoryResponse, setPlanHistoryResponse] = useState<{
+    accountID: string; events: Event[] | null; error: boolean
+  } | null>(null)
+  const matchingPlanHistory = planHistoryResponse !== null && pending?.action === "account"
+    && planHistoryResponse.accountID === pending.accountID
+  const planHistory = matchingPlanHistory ? planHistoryResponse.events : null
+  const planHistoryError = matchingPlanHistory && planHistoryResponse.error
   useEffect(() => {
     if (pending?.action !== "account" || !pending.accountID) return
     const accountID = pending.accountID
     const controller = new AbortController()
-    setPlanHistory(null)
-    setPlanHistoryError(false)
     void fetch(`${endpoint}?view=plan_history&accountID=${encodeURIComponent(accountID)}`, {
       cache: "no-store", signal: controller.signal,
     }).then(async response => {
       if (!response.ok) throw Error("history_unavailable")
       const result = await response.json() as { events: Event[] }
-      setPlanHistory(result.events)
+      setPlanHistoryResponse({ accountID, events: result.events, error: false })
     }).catch(error => {
-      if (error?.name !== "AbortError") setPlanHistoryError(true)
+      if (error?.name !== "AbortError") setPlanHistoryResponse({ accountID, events: null, error: true })
     })
     return () => controller.abort()
   }, [pending?.action, pending?.accountID])

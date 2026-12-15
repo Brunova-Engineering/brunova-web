@@ -82,6 +82,19 @@ describe("production deployment environment", () => {
     ).toMatchObject({ contactEnabled: true })
   })
 
+  it("requires the Cloud Run destination when Brunia operations are enabled", () => {
+    const operations = {
+      ...validEnvironment,
+      BRUNIA_STORE_URL: "http://host.docker.internal:18083",
+      BRUNIA_STORE_KEY: "store-secret",
+      BRUNIA_AI_ADMIN_KEY: "admin-secret",
+    }
+    expect(() => validateProductionEnvironment(operations)).toThrow("Cloud Run URL")
+    expect(validateProductionEnvironment({
+      ...operations, BRUNIA_CLOUD_URL: "https://brunia-api.example",
+    })).toMatchObject({ siteOrigin: "https://brunova.example" })
+  })
+
   it("rejects public exposure of the application port", () => {
     expect(() =>
       validateProductionEnvironment({
