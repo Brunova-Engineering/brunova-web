@@ -87,3 +87,21 @@ it("sends a courtesy grant push without exposing device tokens to the browser", 
   expect(await response.json()).toEqual({ ok: true, notification: "accepted" })
   expect(fetch).toHaveBeenCalledTimes(2)
 })
+
+it("forwards a courtesy pause as its own operation without sending a grant push", async () => {
+  readSession.mockResolvedValue({ session, unavailable: false })
+  vi.stubEnv("SITE_URL", "https://brunova.mx")
+  vi.stubEnv("BRUNIA_STORE_URL", "https://store.test")
+  vi.stubEnv("BRUNIA_STORE_KEY", "store-test-key")
+  vi.stubEnv("BRUNIA_AI_ADMIN_KEY", "admin-test-key")
+  const fetch = vi.fn(async (destination: string, options?: RequestInit) => {
+    expect(destination).toBe("https://store.test/internal/ai/admin")
+    expect(options?.method).toBe("POST")
+    return Response.json({ ok: true })
+  })
+  vi.stubGlobal("fetch", fetch)
+  const response = await POST(post({ action: "pause_complimentary", accountID: "11111111-1111-4111-8111-111111111111", reason: "Cortesía pausada" }))
+  expect(response.status).toBe(200)
+  expect(fetch).toHaveBeenCalledTimes(1)
+  expect(JSON.parse(String(fetch.mock.calls[0]?.[1]?.body))).toMatchObject({ action: "pause_complimentary", actor: session.actor.email })
+})
