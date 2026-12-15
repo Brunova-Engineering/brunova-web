@@ -145,6 +145,10 @@ const hasActivePlus = (account: Account) =>
   account.entitlement !== "free" &&
   ((account.entitlement === "complimentary" && !account.expires_at) ||
     (!!account.expires_at && new Date(account.expires_at) > new Date()))
+const localCalendarDate = (value: string) => {
+  const date = new Date(value)
+  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`
+}
 type AccessKind = "free" | "trial" | "trial-ended" | "complimentary" | "courtesy-ended" | "apple" | "suspended"
 type BulkAction = "reset_usage" | "grant_complimentary" | "suspend" | "restore" | "release" | "archive_account" | "show_account"
 const accessKinds: { id: AccessKind; label: string }[] = [
@@ -380,8 +384,8 @@ export function BruniaPanel({ session }: { session: PortalSession }) {
         }),
       })
       if (!r.ok) {
-        const failure = await r.json().catch(() => null) as { error?: string } | null
-        const code = failure?.error ?? "unknown_error"
+        const failure = await r.json().catch(() => null) as { error?: string; code?: string } | null
+        const code = failure?.error ?? failure?.code ?? "unknown_error"
         throw Error(
           r.status === 409
             ? pending.action === "reset_usage"
@@ -395,7 +399,7 @@ export function BruniaPanel({ session }: { session: PortalSession }) {
               ? "Alguna cuenta ya no está disponible. Actualiza la lista y vuelve a seleccionarla."
             : code === "invalid_expiry"
               ? "La fecha final no es válida para la cortesía. Elige una fecha futura e inténtalo de nuevo."
-            : code === "origin_required" || code === "csrf_required" || code === "authentication_required"
+            : code === "origin_required" || code === "csrf_required" || code === "authentication_required" || code === "CSRF_FAILED" || code === "AUTHENTICATION_REQUIRED"
               ? "Tu sesión del portal ya no permite este cambio. Vuelve a iniciar sesión y reinténtalo."
             : code === "access_denied" || code === "forbidden"
               ? "Tu cuenta no tiene permiso para activar esta cortesía."
@@ -408,11 +412,15 @@ export function BruniaPanel({ session }: { session: PortalSession }) {
       setNotice(pending.action === "reset_usage"
         ? `Cupo de IA restablecido para ${pending.accountIDs?.length ?? 0} cuenta(s). El gasto histórico y la protección global se conservan.`
         : pending.action === "grant_complimentary"
-          ? success?.notification === "accepted"
+          ? courtesyAccount?.entitlement === "complimentary"
+            ? "Duración de cortesía guardada."
+            : success?.notification === "accepted"
             ? "Plus de cortesía activado. Apple aceptó el aviso push para los dispositivos registrados."
             : success?.notification === "no_devices"
               ? "Plus de cortesía activado. La cuenta aún no tiene dispositivos registrados para push."
-              : "Plus de cortesía activado. No se pudo enviar el aviso push; la app mostrará el acceso al actualizarse."
+              : success?.notification === "unavailable"
+                ? "Plus de cortesía activado. No se pudo enviar el aviso push; la app mostrará el acceso al actualizarse."
+                : "Plus de cortesía activado. La app mostrará el acceso al actualizarse."
         : pending.action === "archive_account"
           ? "Cuenta movida al archivo. Su acceso y sus datos siguen intactos."
         : pending.action === "show_account"
@@ -1044,7 +1052,7 @@ export function BruniaPanel({ session }: { session: PortalSession }) {
                   <button disabled={openAccount.entitlement === "apple" && !!openAccount.expires_at && new Date(openAccount.expires_at) > new Date()} onClick={() => {
                     setReason("")
                     setCourtesyIndefinite(openAccount.entitlement !== "complimentary" || !openAccount.expires_at)
-                    setCourtesyDate(openAccount.entitlement === "complimentary" && openAccount.expires_at ? openAccount.expires_at.slice(0, 10) : "")
+                    setCourtesyDate(openAccount.entitlement === "complimentary" && openAccount.expires_at ? localCalendarDate(openAccount.expires_at) : "")
                     setPending({ action: "grant_complimentary", accountID: openAccount.id })
                   }}>{openAccount.entitlement === "complimentary" ? "Cambiar duración de cortesía" : "Activar Plus de cortesía"}</button>
                   <button onClick={() => { setReason(""); setPending({ action: "reset_usage", accountIDs: [openAccount.id] }) }}>Restablecer uso de IA</button>
@@ -1083,7 +1091,7 @@ export function BruniaPanel({ session }: { session: PortalSession }) {
                   <label className={courtesyIndefinite ? "is-selected" : ""}><input type="radio" name="courtesy-duration" checked={courtesyIndefinite} onChange={() => setCourtesyIndefinite(true)} /><span><strong>Sin fecha de fin</strong><small>El acceso continúa hasta que lo cambies o suspendas.</small></span></label>
                   <label className={!courtesyIndefinite ? "is-selected" : ""}><input type="radio" name="courtesy-duration" checked={!courtesyIndefinite} onChange={() => setCourtesyIndefinite(false)} /><span><strong>Elegir último día</strong><small>Plus terminará automáticamente al finalizar ese día.</small></span></label>
                 </fieldset>
-                {!courtesyIndefinite && <label className="brunia-ops__courtesy-date">Último día de acceso<input type="date" min={new Date().toLocaleDateString("en-CA")} value={courtesyDate} onInput={(e) => setCourtesyDate(e.currentTarget.value)} onChange={(e) => setCourtesyDate(e.target.value)} /></label>}
+                {!courtesyIndefinite && <label className="brunia-ops__courtesy-date">Último día de acceso<input type="date" min={localCalendarDate(new Date().toISOString())} value={courtesyDate} onInput={(e) => setCourtesyDate(e.currentTarget.value)} onChange={(e) => setCourtesyDate(e.target.value)} /></label>}
                 {!validCourtesyExpiry && courtesyDate && <p role="alert">Elige un día futuro dentro de los próximos cinco años.</p>}
                 {courtesyUnchanged && <p className="brunia-ops__muted">Elige una duración distinta para cambiar esta cortesía.</p>}
                 {courtesyAccount?.entitlement === "complimentary" && !courtesyAccount.suspended_at &&
