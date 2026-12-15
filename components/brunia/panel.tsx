@@ -151,14 +151,13 @@ const localCalendarDate = (value: string) => {
   const date = new Date(value)
   return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`
 }
-type AccessKind = "free" | "trial" | "trial-ended" | "complimentary" | "courtesy-paused" | "courtesy-ended" | "apple" | "suspended"
+type AccessKind = "free" | "trial" | "trial-ended" | "complimentary" | "courtesy-ended" | "apple" | "suspended"
 type BulkAction = "reset_usage" | "grant_complimentary" | "suspend" | "restore" | "release" | "archive_account" | "show_account"
 const accessKinds: { id: AccessKind; label: string }[] = [
   { id: "free", label: "Gratis" },
   { id: "trial", label: "En prueba" },
   { id: "trial-ended", label: "Prueba terminada" },
   { id: "complimentary", label: "Con cortesía" },
-  { id: "courtesy-paused", label: "Cortesía pausada" },
   { id: "courtesy-ended", label: "Cortesía terminada" },
   { id: "apple", label: "Apple" },
   { id: "suspended", label: "Plus suspendido" },
@@ -166,7 +165,7 @@ const accessKinds: { id: AccessKind; label: string }[] = [
 const accessKind = (account: Account): AccessKind => {
   if (account.suspended_at) return "suspended"
   if (account.entitlement === "trial") return hasActivePlus(account) ? "trial" : "trial-ended"
-  if (account.entitlement === "complimentary") return account.courtesy_paused_at ? "courtesy-paused" : hasActivePlus(account) ? "complimentary" : "courtesy-ended"
+  if (account.entitlement === "complimentary") return account.courtesy_paused_at ? "courtesy-ended" : hasActivePlus(account) ? "complimentary" : "courtesy-ended"
   if (account.entitlement === "apple") return "apple"
   return "free"
 }
@@ -198,7 +197,10 @@ const names: Record<string, string> = {
   plus_suspended: "Plus suspendido por políticas de uso",
   trial_granted: "Prueba autorizada",
   admin_complimentary_grant: "Plus de cortesía otorgado",
-  admin_complimentary_pause: "Plus de cortesía pausado",
+  admin_complimentary_end: "Cortesía terminada",
+  plan_apple_start: "Plan de Apple activado",
+  plan_apple_end: "Plan de Apple terminado",
+  plan_apple_change: "Plan de Apple cambiado",
   apple_verified: "Suscripción verificada",
 }
 export function BruniaPanel({ session }: { session: PortalSession }) {
@@ -214,7 +216,7 @@ export function BruniaPanel({ session }: { session: PortalSession }) {
   const [accountFilters, setAccountFilters] = useState<AccessKind[]>([])
   const [filtersRevealed, setFiltersRevealed] = useState(false)
   const [pending, setPending] = useState<{
-    action: "pause" | "release" | "policy" | "suspend" | "restore" | "reset_usage" | "grant_complimentary" | "pause_complimentary" | "archive_account" | "show_account" | "auto_visibility" | "account"
+    action: "pause" | "release" | "policy" | "suspend" | "restore" | "reset_usage" | "grant_complimentary" | "end_complimentary" | "archive_account" | "show_account" | "auto_visibility" | "account"
     expectedVersion?: number
     paused?: boolean
     accountID?: string
@@ -224,6 +226,25 @@ export function BruniaPanel({ session }: { session: PortalSession }) {
   const [courtesyIndefinite, setCourtesyIndefinite] = useState(true)
   const [courtesyDate, setCourtesyDate] = useState("")
   const [notice, setNotice] = useState("")
+  const [planHistory, setPlanHistory] = useState<Event[] | null>(null)
+  const [planHistoryError, setPlanHistoryError] = useState(false)
+  useEffect(() => {
+    if (pending?.action !== "account" || !pending.accountID) return
+    const accountID = pending.accountID
+    const controller = new AbortController()
+    setPlanHistory(null)
+    setPlanHistoryError(false)
+    void fetch(`${endpoint}?view=plan_history&accountID=${encodeURIComponent(accountID)}`, {
+      cache: "no-store", signal: controller.signal,
+    }).then(async response => {
+      if (!response.ok) throw Error("history_unavailable")
+      const result = await response.json() as { events: Event[] }
+      setPlanHistory(result.events)
+    }).catch(error => {
+      if (error?.name !== "AbortError") setPlanHistoryError(true)
+    })
+    return () => controller.abort()
+  }, [pending?.action, pending?.accountID])
   useEffect(() => {
     if (!notice) return
     const timer = window.setTimeout(() => setNotice(""), 4800)
@@ -420,13 +441,13 @@ export function BruniaPanel({ session }: { session: PortalSession }) {
       const success = await r.json().catch(() => null) as { notification?: string } | null
       setNotice(pending.action === "reset_usage"
         ? `Cupo de IA restablecido para ${pending.accountIDs?.length ?? 0} cuenta(s). El gasto histórico y la protección global se conservan.`
-        : pending.action === "pause_complimentary"
-          ? "La cortesía quedó pausada. La cuenta usa Gratis sin una suspensión de Plus."
+        : pending.action === "end_complimentary"
+          ? "La cortesía terminó. La cuenta usa Gratis y puede recibir otra cortesía en el futuro."
         : pending.action === "grant_complimentary"
           ? courtesyAccount?.entitlement === "complimentary" && hasActivePlus(courtesyAccount)
             ? "Duración de la cortesía actualizada."
           : courtesyAccount?.courtesy_paused_at
-            ? "Cortesía reanudada con la duración elegida."
+            ? "Se otorgó una nueva cortesía con la duración elegida."
           : success?.notification === "accepted"
             ? "Plus de cortesía activado. Apple aceptó el aviso push para los dispositivos registrados."
             : success?.notification === "no_devices"
@@ -896,7 +917,7 @@ export function BruniaPanel({ session }: { session: PortalSession }) {
                               : a.entitlement === "apple"
                                 ? `Apple · ${applePlan(a.apple_product_id)}`
                                 : a.entitlement === "complimentary"
-                                  ? a.courtesy_paused_at ? "Cortesía pausada" : a.expires_at && new Date(a.expires_at) <= new Date() ? "Cortesía terminada" : "Plus de cortesía"
+                                  ? a.courtesy_paused_at ? "Cortesía terminada" : a.expires_at && new Date(a.expires_at) <= new Date() ? "Cortesía terminada" : "Plus de cortesía"
                                 : "Gratis"}</span>
                           {a.entitlement === "free" && <small>{a.trial_claimed_at ? "Prueba utilizada" : "Puede iniciar prueba"}</small>}
                           {a.entitlement === "apple" && <small>{applePhase(a)}</small>}
@@ -1023,8 +1044,8 @@ export function BruniaPanel({ session }: { session: PortalSession }) {
                     ? "Mover a cuentas activas"
                   : pending.action === "auto_visibility"
                     ? "Volver al archivo automático"
-                  : pending.action === "pause_complimentary"
-                    ? "Suspender solo la cortesía"
+                  : pending.action === "end_complimentary"
+                    ? "Terminar cortesía"
                   : pending.action === "suspend"
                     ? "Suspender acceso Plus"
                     : pending.action === "restore"
@@ -1040,8 +1061,8 @@ export function BruniaPanel({ session }: { session: PortalSession }) {
               {error && <p role="alert">{error}</p>}
               {openAccount && <div className="brunia-ops__account-panel">
                 <div className="brunia-ops__account-hero">
-                  <span className={`brunia-ops__access ${openAccount.suspended_at || openAccount.courtesy_paused_at || openAccount.expires_at && new Date(openAccount.expires_at) <= new Date() ? "is-ended" : openAccount.entitlement === "free" ? "is-free" : "is-active"}`}>{openAccount.suspended_at ? "Plus suspendido" : openAccount.entitlement === "trial" ? openAccount.expires_at && new Date(openAccount.expires_at) <= new Date() ? "Prueba terminada" : "Prueba" : openAccount.entitlement === "complimentary" ? openAccount.courtesy_paused_at ? "Cortesía pausada" : "Plus de cortesía" : openAccount.entitlement === "apple" ? `Apple · ${applePlan(openAccount.apple_product_id)}` : "Gratis"}</span>
-                  <strong>{openAccount.courtesy_paused_at ? "Sin Plus mientras esté pausada" : openAccount.entitlement === "apple" ? appleEndLabel(openAccount) : openAccount.entitlement === "complimentary" && !openAccount.expires_at ? "Sin fecha de fin" : openAccount.expires_at ? `${new Date(openAccount.expires_at) <= new Date() ? "Finalizó" : "Hasta"} ${when(openAccount.expires_at)}` : "Sin acceso Plus activo"}</strong>
+                  <span className={`brunia-ops__access ${openAccount.suspended_at || openAccount.courtesy_paused_at || openAccount.expires_at && new Date(openAccount.expires_at) <= new Date() ? "is-ended" : openAccount.entitlement === "free" ? "is-free" : "is-active"}`}>{openAccount.suspended_at ? "Plus suspendido" : openAccount.entitlement === "trial" ? openAccount.expires_at && new Date(openAccount.expires_at) <= new Date() ? "Prueba terminada" : "Prueba" : openAccount.entitlement === "complimentary" ? openAccount.courtesy_paused_at ? "Cortesía terminada" : "Plus de cortesía" : openAccount.entitlement === "apple" ? `Apple · ${applePlan(openAccount.apple_product_id)}` : "Gratis"}</span>
+                  <strong>{openAccount.courtesy_paused_at ? "Sin Plus: la cortesía terminó" : openAccount.entitlement === "apple" ? appleEndLabel(openAccount) : openAccount.entitlement === "complimentary" && !openAccount.expires_at ? "Sin fecha de fin" : openAccount.expires_at ? `${new Date(openAccount.expires_at) <= new Date() ? "Finalizó" : "Hasta"} ${when(openAccount.expires_at)}` : "Sin acceso Plus activo"}</strong>
                 </div>
                 {openAccount.suspended_at && <p className="brunia-ops__account-warning">Motivo de suspensión: {openAccount.suspension_reason}</p>}
                 <dl className="brunia-ops__account-facts">
@@ -1061,18 +1082,32 @@ export function BruniaPanel({ session }: { session: PortalSession }) {
                   {openAccount.quota_reset_at && <div><dt>Cupo restablecido</dt><dd>{when(openAccount.quota_reset_at)}</dd></div>}
                   <div><dt>ID de cuenta</dt><dd><code>{openAccount.id}</code></dd></div>
                 </dl>
+                <section className="brunia-ops__plan-history" aria-label="Historial de planes">
+                  <h3>Historial de planes</h3>
+                  {planHistory === null && !planHistoryError && <p>Cargando cambios…</p>}
+                  {planHistoryError && <p role="alert">No pudimos cargar el historial. Cierra y vuelve a abrir esta cuenta.</p>}
+                  {planHistory?.length === 0 && <p>Aún no hay cambios de plan registrados.</p>}
+                  {!!planHistory?.length && <ol>
+                    {planHistory.map(entry => <li key={entry.id}>
+                      <strong>{names[entry.kind] ?? entry.kind}</strong>
+                      <time dateTime={entry.created_at}>{when(entry.created_at)}</time>
+                      {entry.actor !== "system" && <small>Por {entry.actor}</small>}
+                      {entry.reason && entry.actor !== "system" && <p>{entry.reason}</p>}
+                    </li>)}
+                  </ol>}
+                </section>
                 {canManage && <div className="brunia-ops__account-panel-actions">
                   <button disabled={openAccount.entitlement === "apple" && !!openAccount.expires_at && new Date(openAccount.expires_at) > new Date()} onClick={() => {
                     setReason("")
                     setCourtesyIndefinite(openAccount.entitlement !== "complimentary" || !openAccount.expires_at)
                     setCourtesyDate(openAccount.entitlement === "complimentary" && openAccount.expires_at ? localCalendarDate(openAccount.expires_at) : "")
                     setPending({ action: "grant_complimentary", accountID: openAccount.id })
-                  }}>{openAccount.courtesy_paused_at ? "Reanudar cortesía" : openAccount.entitlement === "complimentary" ? "Cambiar duración de cortesía" : "Activar Plus de cortesía"}</button>
+                  }}>{openAccount.courtesy_paused_at ? "Otorgar nueva cortesía" : openAccount.entitlement === "complimentary" ? "Cambiar duración de cortesía" : "Activar Plus de cortesía"}</button>
                   <button onClick={() => { setReason(""); setPending({ action: "reset_usage", accountIDs: [openAccount.id] }) }}>Restablecer uso de IA</button>
                   {openAccount.entitlement === "complimentary" && (hasActivePlus(openAccount) || openAccount.suspended_at) && <button className="brunia-ops__danger" onClick={() => {
                     setReason("")
-                    setPending({ action: "pause_complimentary", accountID: openAccount.id })
-                  }}>Suspender cortesía ahora</button>}
+                    setPending({ action: "end_complimentary", accountID: openAccount.id })
+                  }}>Terminar cortesía ahora</button>}
                   {openAccount.entitlement !== "complimentary" && (openAccount.suspended_at || hasActivePlus(openAccount)) && <button className="brunia-ops__danger" onClick={() => {
                     setReason("")
                     setPending({ action: openAccount.suspended_at ? "restore" : "suspend", accountID: openAccount.id })
@@ -1101,12 +1136,12 @@ export function BruniaPanel({ session }: { session: PortalSession }) {
               {pending.action === "grant_complimentary" && <>
                 <div className="brunia-ops__courtesy-intro">
                   <strong>{courtesyAccount?.email ?? `${pending.accountIDs?.length ?? 0} cuentas elegibles`}</strong>
-                  <span>{courtesyAccount?.courtesy_paused_at ? "Cortesía pausada: elige la duración para reanudarla." : courtesyAccount?.entitlement === "complimentary" ? `Acceso actual: ${courtesyAccount.expires_at ? `hasta ${when(courtesyAccount.expires_at)}` : "sin fecha de fin"}` : "El acceso de cortesía no cambia sus datos ni inicia una suscripción."}</span>
+                  <span>{courtesyAccount?.courtesy_paused_at ? "La cortesía anterior terminó. Elige la duración de una nueva." : courtesyAccount?.entitlement === "complimentary" ? `Acceso actual: ${courtesyAccount.expires_at ? `hasta ${when(courtesyAccount.expires_at)}` : "sin fecha de fin"}` : "El acceso de cortesía no cambia sus datos ni inicia una suscripción."}</span>
                 </div>
                 {courtesyAccount?.suspended_at && <p role="status">Esta cortesía quedó marcada con una suspensión general. Al guardar una duración se quitará esa marca y se aplicará únicamente la cortesía elegida.</p>}
                 <fieldset className="brunia-ops__courtesy-options">
                   <legend>{courtesyAccount?.entitlement === "complimentary" ? "Nueva duración del acceso" : "¿Hasta cuándo tendrá acceso?"}</legend>
-                  <label className={courtesyIndefinite ? "is-selected" : ""}><input type="radio" name="courtesy-duration" checked={courtesyIndefinite} onChange={() => setCourtesyIndefinite(true)} /><span><strong>Sin fecha de fin</strong><small>El acceso continúa hasta que lo cambies o suspendas.</small></span></label>
+                  <label className={courtesyIndefinite ? "is-selected" : ""}><input type="radio" name="courtesy-duration" checked={courtesyIndefinite} onChange={() => setCourtesyIndefinite(true)} /><span><strong>Sin fecha de fin</strong><small>El acceso continúa hasta que lo cambies o termines.</small></span></label>
                   <label className={!courtesyIndefinite ? "is-selected" : ""}><input type="radio" name="courtesy-duration" checked={!courtesyIndefinite} onChange={() => setCourtesyIndefinite(false)} /><span><strong>Elegir último día</strong><small>Plus terminará automáticamente al finalizar ese día.</small></span></label>
                 </fieldset>
                 {!courtesyIndefinite && <label className="brunia-ops__courtesy-date">Último día de acceso<input type="date" min={localCalendarDate(new Date().toISOString())} value={courtesyDate} onInput={(e) => setCourtesyDate(e.currentTarget.value)} onChange={(e) => setCourtesyDate(e.target.value)} /></label>}
@@ -1116,14 +1151,14 @@ export function BruniaPanel({ session }: { session: PortalSession }) {
                   <button type="button" className="brunia-ops__courtesy-suspend" onClick={() => {
                     setError("")
                     setReason("")
-                    setPending({ action: "pause_complimentary", accountID: courtesyAccount.id })
+                    setPending({ action: "end_complimentary", accountID: courtesyAccount.id })
                   }}>
-                    <strong>Suspender cortesía ahora</strong>
-                    <small>La cortesía se pausa de inmediato. No se suspende la cuenta.</small>
+                    <strong>Terminar cortesía ahora</strong>
+                    <small>El acceso termina de inmediato. Una futura cortesía sería nueva.</small>
                   </button>}
               </>}
-              {pending.action === "pause_complimentary" &&
-                <p>Solo la cortesía se pausará ahora y la cuenta usará Gratis. No quedará marcada como Plus suspendido. Puedes reanudar la cortesía más adelante desde este mismo panel. Se conservan mascotas, historial, cuidados y sincronización. Esto no modifica una suscripción ni los cobros de Apple.</p>}
+              {pending.action === "end_complimentary" &&
+                <p>La cortesía terminará ahora y la cuenta usará Gratis. No quedará marcada como Plus suspendido. Si vuelves a otorgarla, será una nueva cortesía. Se conservan mascotas, historial, cuidados y sincronización. Esto no modifica una suscripción ni los cobros de Apple.</p>}
               {(pending.action === "suspend" ||
                 pending.action === "restore") && (
                 <p>
@@ -1235,7 +1270,7 @@ export function BruniaPanel({ session }: { session: PortalSession }) {
                 }
                 onClick={() => void confirm()}
               >
-                {busy ? "Aplicando…" : pending.action === "grant_complimentary" ? courtesyAccount?.courtesy_paused_at ? "Reanudar cortesía" : courtesyAccount?.entitlement === "complimentary" ? "Guardar duración" : "Activar Plus" : pending.action === "pause_complimentary" ? "Suspender cortesía" : "Confirmar cambio"}
+                {busy ? "Aplicando…" : pending.action === "grant_complimentary" ? courtesyAccount?.courtesy_paused_at ? "Otorgar nueva cortesía" : courtesyAccount?.entitlement === "complimentary" ? "Guardar duración" : "Activar Plus" : pending.action === "end_complimentary" ? "Terminar cortesía" : "Confirmar cambio"}
               </button>
             </div>}
           </section>

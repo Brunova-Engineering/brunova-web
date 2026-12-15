@@ -529,7 +529,7 @@ it("shows the current courtesy and requires a different duration before saving",
   expect(body.expiresAt).not.toBeNull()
 })
 
-it("offers immediate courtesy suspension in the duration dialog", async () => {
+it("offers immediate courtesy termination in the duration dialog", async () => {
   const existing = { ...snapshot.accounts[0]!, entitlement: "complimentary", expires_at: null }
   const fetch = vi.fn(async (_url: string, init?: RequestInit) => new Response(JSON.stringify(init?.method === "POST" ? { ok: true } : { ...snapshot, accounts: [existing] })))
   vi.stubGlobal("fetch", fetch)
@@ -539,18 +539,38 @@ it("offers immediate courtesy suspension in the duration dialog", async () => {
   fireEvent.click(screen.getByRole("button", { name: /Ver cuenta/ }))
   fireEvent.click(screen.getByRole("button", { name: "Cambiar duración de cortesía" }))
   const dialog = screen.getByRole("dialog")
-  fireEvent.click(within(dialog).getByRole("button", { name: /Suspender cortesía ahora/ }))
-  expect(within(dialog).getByRole("heading", { name: "Suspender solo la cortesía" })).toBeVisible()
-  expect(within(dialog).getByText(/Solo la cortesía se pausará ahora/)).toBeVisible()
-  fireEvent.change(within(dialog).getByRole("textbox", { name: "Motivo" }), { target: { value: "Suspensión solicitada" } })
-  fireEvent.click(within(dialog).getByRole("button", { name: "Suspender cortesía" }))
+  fireEvent.click(within(dialog).getByRole("button", { name: /Terminar cortesía ahora/ }))
+  expect(within(dialog).getByRole("heading", { name: "Terminar cortesía" })).toBeVisible()
+  expect(within(dialog).getByText(/La cortesía terminará ahora/)).toBeVisible()
+  fireEvent.change(within(dialog).getByRole("textbox", { name: "Motivo" }), { target: { value: "Terminación solicitada" } })
+  fireEvent.click(within(dialog).getByRole("button", { name: "Terminar cortesía" }))
   await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull())
   const body = JSON.parse(String(fetch.mock.calls.find(([, init]) => init?.method === "POST")?.[1]?.body))
-  expect(body).toMatchObject({ action: "pause_complimentary", accountID: existing.id, reason: "Suspensión solicitada" })
+  expect(body).toMatchObject({ action: "end_complimentary", accountID: existing.id, reason: "Terminación solicitada" })
   expect(body).not.toHaveProperty("expiresAt")
 })
 
-it("resumes a paused courtesy directly without restoring a Plus suspension", async () => {
+it("shows a dated plan history in the account detail", async () => {
+  const account = { ...snapshot.accounts[0]!, email: "fubifo@example.test", entitlement: "free", expires_at: null }
+  const fetch = vi.fn(async (url: string) => new Response(JSON.stringify(
+    url.includes("view=plan_history") ? { events: [
+      { id: 8, kind: "admin_complimentary_end", actor: "operator@brunova.mx", reason: "Cortesía concluida", created_at: "2026-12-15T09:00:00Z" },
+      { id: 3, kind: "admin_complimentary_grant", actor: "operator@brunova.mx", reason: "Acceso de prueba", created_at: "2026-12-11T09:00:00Z" },
+    ] } : { ...snapshot, accounts: [account] },
+  )))
+  vi.stubGlobal("fetch", fetch)
+  render(<BruniaPanel session={session} />)
+  await screen.findByText("Usuarios registrados")
+  fireEvent.click(screen.getByRole("button", { name: "Usuarios" }))
+  fireEvent.click(screen.getByRole("button", { name: /Ver cuenta/ }))
+  const history = await screen.findByRole("region", { name: "Historial de planes" })
+  expect(await within(history).findByText("Cortesía terminada")).toBeVisible()
+  expect(within(history).getByText("Plus de cortesía otorgado")).toBeVisible()
+  expect(within(history).getByText("Cortesía concluida")).toBeVisible()
+  expect(within(history).getAllByText("Por operator@brunova.mx")).toHaveLength(2)
+})
+
+it("treats a legacy paused courtesy as ended and requires a new grant", async () => {
   const existing = { ...snapshot.accounts[0]!, entitlement: "complimentary", expires_at: null, courtesy_paused_at: "2026-12-14T00:00:00Z" }
   const fetch = vi.fn(async (_url: string, init?: RequestInit) => new Response(JSON.stringify(init?.method === "POST" ? { ok: true } : { ...snapshot, accounts: [existing] })))
   vi.stubGlobal("fetch", fetch)
@@ -558,12 +578,12 @@ it("resumes a paused courtesy directly without restoring a Plus suspension", asy
   await screen.findByText("Usuarios registrados")
   fireEvent.click(screen.getByRole("button", { name: "Usuarios" }))
   fireEvent.click(screen.getByRole("button", { name: /Ver cuenta/ }))
-  expect(within(screen.getByRole("dialog")).getByText("Cortesía pausada")).toBeVisible()
+  expect(within(screen.getByRole("dialog")).getByText("Cortesía terminada")).toBeVisible()
   expect(screen.queryByRole("button", { name: "Revisar y restaurar acceso" })).toBeNull()
-  fireEvent.click(screen.getByRole("button", { name: "Reanudar cortesía" }))
+  fireEvent.click(screen.getByRole("button", { name: "Otorgar nueva cortesía" }))
   const dialog = screen.getByRole("dialog")
   fireEvent.change(within(dialog).getByRole("textbox", { name: "Motivo" }), { target: { value: "Retomar cortesía" } })
-  fireEvent.click(within(dialog).getByRole("button", { name: "Reanudar cortesía" }))
+  fireEvent.click(within(dialog).getByRole("button", { name: "Otorgar nueva cortesía" }))
   await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull())
   const body = JSON.parse(String(fetch.mock.calls.find(([, init]) => init?.method === "POST")?.[1]?.body))
   expect(body).toMatchObject({ action: "grant_complimentary", accountID: existing.id, expiresAt: null })
