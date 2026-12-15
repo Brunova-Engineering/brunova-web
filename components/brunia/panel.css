@@ -675,6 +675,8 @@ body:has(.brunia-ops) .back-to-top {
 .brunia-ops__courtesy-date,.brunia-ops__reason-field { display: grid; gap: 8px; font-weight: 600; font-size: 14px; }
 .brunia-ops__courtesy-date { margin: 0 0 18px; }
 .brunia-ops__courtesy-date input { width: 100%; max-width: 320px; }
+.brunia-ops button.brunia-ops__courtesy-suspend { display: grid; gap: 5px; width: 100%; margin: 2px 0 16px; padding: 13px 14px; text-align: left; border: 1px solid #b97979; border-radius: 12px; background: transparent; color: #e8abab; }
+.brunia-ops__courtesy-suspend small { color: var(--ops-muted); line-height: 1.4; }
 .brunia-ops__reason-field { margin-top: 20px; }
 .brunia-ops__reason-field textarea { width: 100%; min-height: 88px; }
 .brunia-ops__badge {
