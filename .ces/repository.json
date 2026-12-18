@@ -1,0 +1,25 @@
+{
+  "bootstrap": "HEALTHY",
+  "enabled_at": 1797626943,
+  "id": "09ae9687-a991-4217-97f9-f921787ed711",
+  "ledger_schema": 1,
+  "schema": 1,
+  "trust": "GENERATED",
+  "evidence": [
+    "README.md",
+    "AGENTS.md",
+    "package.json",
+    "docker-compose.yml",
+    "Dockerfile",
+    "docs/operations/PRODUCTION_DEPLOYMENT.md",
+    "tests/e2e/acquisition-mobile.config.ts",
+    "tests/e2e/acquisition-mobile.spec.ts",
+    "tests/e2e/brunia-mobile.config.ts",
+    "tests/e2e/brunia-mobile.spec.ts",
+    "tests/e2e/chambascout-mobile.config.ts",
+    "tests/e2e/chambascout-mobile.spec.ts",
+    ".github/workflows/production.yml"
+  ],
+  "reviewed_at": "2026-12-18",
+  "reviewed_commit": "360087cc8193270b0cb7f5216cbc22d9377234a4"
+}
