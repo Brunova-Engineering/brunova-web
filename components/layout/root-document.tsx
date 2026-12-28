@@ -1,4 +1,4 @@
-import { IBM_Plex_Sans, Manrope } from "next/font/google"
+import localFont from "next/font/local"
 import type { PropsWithChildren } from "react"
 
 import { AttributionCapture } from "@/components/analytics/attribution-capture"
@@ -9,15 +9,16 @@ import { SiteUtilities } from "@/components/preferences/site-utilities"
 import { ThemeProvider } from "@/components/theme/theme-provider"
 import type { Locale } from "@/lib/i18n"
 
-const displayFont = Manrope({
-  subsets: ["latin"],
+const displayFont = localFont({
+  src: "../../node_modules/@fontsource-variable/manrope/files/manrope-latin-wght-normal.woff2",
+  weight: "200 800",
   variable: "--font-manrope",
   display: "optional",
 })
 
-const bodyFont = IBM_Plex_Sans({
-  subsets: ["latin"],
-  weight: ["400", "500", "600"],
+const bodyFont = localFont({
+  src: "../../node_modules/@fontsource-variable/ibm-plex-sans/files/ibm-plex-sans-latin-wght-normal.woff2",
+  weight: "100 700",
   variable: "--font-ibm-plex-sans",
   display: "optional",
 })

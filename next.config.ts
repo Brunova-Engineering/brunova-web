@@ -17,6 +17,16 @@ const nextConfig: NextConfig = {
   distDir: process.env.NEXT_DIST_DIR || ".next",
   poweredByHeader: false,
   reactStrictMode: true,
+  async redirects() {
+    return [
+      {
+        source: "/es/brunia",
+        destination: "/es/portal/brunia",
+        permanent: true,
+      },
+      { source: "/brunia", destination: "/portal/brunia", permanent: true },
+    ]
+  },
   async headers() {
     return [
       {

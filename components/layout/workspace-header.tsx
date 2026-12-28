@@ -19,6 +19,11 @@ export function workspaceContext(pathname: string, locale: Locale) {
       label: es ? "Adquisición" : "Acquisition",
       detail: es ? "Conversaciones y ventas" : "Conversations and sales",
     }
+  if (path === "/portal/chambascout" || path.startsWith("/portal/chambascout/"))
+    return {
+      label: "ChambaScout",
+      detail: es ? "Operación del producto" : "Product operations",
+    }
   if (path === "/portal/brunia" || path.startsWith("/portal/brunia/"))
     return {
       label: "Brunia",
@@ -52,22 +57,26 @@ export function WorkspaceHeader({
           className="workspace-header__context"
           aria-label={es ? "Navegación del portal" : "Portal navigation"}
         >
-          <span className="workspace-header__path"><Link
-            href={localizedPath(locale, "/portal")}
-            aria-current={context.label === "Portal" ? "page" : undefined}
-          >
-            Portal
-          </Link>
-          {context.label !== "Portal" && (
-            <>
-              <span className="workspace-header__separator" aria-hidden="true">
-                /
-              </span>
-              <span className="workspace-header__product" aria-current="page">
-                {context.label}
-              </span>
-            </>
-          )}
+          <span className="workspace-header__path">
+            <Link
+              href={localizedPath(locale, "/portal")}
+              aria-current={context.label === "Portal" ? "page" : undefined}
+            >
+              Portal
+            </Link>
+            {context.label !== "Portal" && (
+              <>
+                <span
+                  className="workspace-header__separator"
+                  aria-hidden="true"
+                >
+                  /
+                </span>
+                <span className="workspace-header__product" aria-current="page">
+                  {context.label}
+                </span>
+              </>
+            )}
           </span>
           <span className="workspace-header__detail">{context.detail}</span>
         </nav>
