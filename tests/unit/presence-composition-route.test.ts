@@ -6,6 +6,7 @@ const mocks = vi.hoisted(() => ({
   proposal: vi.fn(),
   read: vi.fn(),
   radar: vi.fn(),
+  preview: vi.fn(),
 }))
 vi.mock("@/lib/editorial-access", () => ({
   localEditorialPreview: () => mocks.local,
@@ -20,6 +21,9 @@ vi.mock("@/lib/local-presence-composition", () => ({
     mutate: mocks.mutate,
     proposal: mocks.proposal,
   },
+}))
+vi.mock("@/lib/local-presence-exploration", () => ({
+  radarPreview: { list: mocks.preview },
 }))
 vi.mock("@/lib/editorial-memory", () => ({
   editorialMemory: async () => ({ read: mocks.read }),
@@ -56,6 +60,7 @@ function req(
 beforeEach(() => {
   vi.clearAllMocks()
   mocks.local = true
+  mocks.preview.mockImplementation(async (items) => items)
   mocks.radar.mockResolvedValue({
     items: [
       {
@@ -150,4 +155,14 @@ describe("Composition HTTP boundary", () => {
     expect(response.status).toBe(409)
     expect(await response.json()).toEqual({ code: "REVISION_CONFLICT" })
   })
+})
+
+it("respects locally discarded or exhausted Radar sources before generating", async () => {
+  mocks.preview.mockImplementation(async (items) =>
+    items.map((i: { id: string }) => ({ ...i, status: "ARCHIVED" })),
+  )
+  const response = await POST(req(generate))
+  expect(response.status).toBe(400)
+  expect((await response.json()).code).toBe("SOURCE_UNAVAILABLE")
+  expect(mocks.proposal).not.toHaveBeenCalled()
 })

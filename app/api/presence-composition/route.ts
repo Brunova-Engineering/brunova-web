@@ -7,6 +7,7 @@ import {
   populatedFields,
 } from "@/lib/presence-direction-presets"
 import { readLocalRadar } from "@/lib/local-presence-radar"
+import { radarPreview } from "@/lib/local-presence-exploration"
 import { compositionStore } from "@/lib/local-presence-composition"
 import {
   compositionInstructions,
@@ -38,7 +39,8 @@ async function access(request: Request, write = false) {
 }
 async function inventory() {
   const radar = await readLocalRadar()
-  return radar.items
+  const items = await radarPreview.list(radar.items)
+  return items
     .filter(
       (r: Record<string, unknown>) =>
         !["ARCHIVED", "DISCARDED"].includes(String(r.status)) &&
@@ -167,7 +169,7 @@ export async function POST(request: Request) {
     for (const [n, id] of [p.projectId, p.topicId, p.formatId].entries()) {
       if (!id) continue
       const s = selected.find((s) => s.id === id)
-      if (s.track !== tracks[n] || (n > 0 && s.platform !== p.platform))
+      if (!s || s.track !== tracks[n] || (n > 0 && s.platform !== p.platform))
         throw Error("SOURCE_CHANNEL_MISMATCH")
     }
     if (p.autoConnect)

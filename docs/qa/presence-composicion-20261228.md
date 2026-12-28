@@ -25,3 +25,5 @@ Paquete local para Producción con guion, dirección, fuentes, confirmaciones, m
 - Navegación Radar → Composición vuelve arriba y abre la propuesta real aún sin aceptar. localhost permanece funcionando con su conexión privada.
 
 No se marcó la experiencia real de Jorge como confirmada ni se aceptó su propuesta real en la prueba. La voz instalada en la Mac no fue invocada: aquí se prepara el guion aprobado para esa fase posterior. No hubo comunicación entre chats después de la restricción explícita de Jorge.
+
+Última guarda: la selección de fuentes de Composición aplica primero las decisiones locales de Radar; un hallazgo descartado o agotado no reaparece como candidato. La prueba específica confirma SOURCE_UNAVAILABLE antes de invocar el modelo. CUA se reseteó al terminar; cleanup devolvió preserved_connected_or_unknown para el auxiliar56781 y se preservó sin forzar su terminación ni contactar otros chats. No se afirma liberación global de captura.
