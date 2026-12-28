@@ -133,7 +133,7 @@ Nuevo run f2582107-0b20-46cf-a5fd-85fa36c091a5 iniciado04:50:39UTC, RUNNINGversi
 - Mac95RadarPASS; HP35focalesPASS,1.8s. No simuladores/GUIpruebas. Se detuvo únicamente modelo7452 hijo26496verificado; padrelimpiópool, sesiones5→4, ledgerpropioausente,98muestraspreservadas, ramaHP limpia. Consolapropiacerrada; ningúnreinicio debroker7296/Chrome/listener9384/relay.
 - Reanudación mismo lote solicitada05:12:32UTC, pendienteadmisión. Falta comprobar el resultado nuevo y la coberturaTikTok/Facebook/LinkedIn, auditarfuentes y confirmarcierre final. NO se declara investigación terminada.
 
-Reanudación d859557f-af50-47b6-a176-6b7151a2564b inició05:12:35UTC, admisión aceptada y píldoraTrabajando observada. Consolapropiacerrada/RDPdesconectado/auxiliarMac already_released. A05:15:32 conserva98muestras, añadeexclusiónLinkedInCHANNEL porverificación; investigaciónincompleta. UIlocal ahora distingue«Comparación completa · crecimiento no demostrado» de muestra pendiente, sin promoverresultado negativoatendencia;13pruebasfocalesPASS. Cambiofront sólolocalhost,sinmerge/deploy.
+Reanudación d859557f-af50-47b6-a176-6b7151a2564b inició05:12:35UTC, admisión aceptada y píldoraTrabajando observada. Consolapropiacerrada/RDPdesconectado/auxiliarMac already_released. A05:15:32 conserva98muestras, añadeexclusiónLinkedIn canal porverificación; investigaciónincompleta. UIlocal ahora distingue«Comparación completa · crecimiento no demostrado» de muestra pendiente, sin promoverresultado negativoatendencia;13pruebasfocalesPASS. Cambiofront sólolocalhost,sinmerge/deploy.
 
 
 ## Cuotas por autor y desplazamiento modal, 05:37 UTC
