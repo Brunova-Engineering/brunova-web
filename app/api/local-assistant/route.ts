@@ -37,7 +37,10 @@ export async function GET(request: Request) {
     {
       csrfToken: access.csrfToken,
       configured: Boolean(process.env.OPENAI_API_KEY?.trim()),
-      model: process.env.OPENAI_MODEL || "gpt-5-mini",
+      model:
+        (process.env.OPENAI_MODEL !== "gpt-5-mini"
+          ? process.env.OPENAI_MODEL
+          : undefined) || "gpt-5.4-mini",
     },
     { headers: { "cache-control": "no-store" } },
   )
@@ -106,7 +109,10 @@ export async function POST(request: Request) {
         reply: cached.content,
         suggestion: cached.suggestion,
         baseline: cached.baseline,
-        model: process.env.OPENAI_MODEL || "gpt-5-mini",
+        model:
+          (process.env.OPENAI_MODEL !== "gpt-5-mini"
+            ? process.env.OPENAI_MODEL
+            : undefined) || "gpt-5.4-mini",
       },
       { headers: { "cache-control": "no-store" } },
     )
@@ -132,7 +138,10 @@ export async function POST(request: Request) {
     typeof edit.text === "string"
   )
     effectiveContext[edit.field!] = edit.text.slice(0, 1200)
-  const model = process.env.OPENAI_MODEL || "gpt-5-mini"
+  const model =
+    (process.env.OPENAI_MODEL !== "gpt-5-mini"
+      ? process.env.OPENAI_MODEL
+      : undefined) || "gpt-5.4-mini"
   try {
     const response = await fetch("https://api.openai.com/v1/responses", {
       method: "POST",

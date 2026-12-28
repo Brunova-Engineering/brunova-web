@@ -1,3 +1,5 @@
+import { compositionStore } from "@/lib/local-presence-composition"
+import { withCompositionUsages } from "@/lib/presence-composition"
 import { readFile } from "node:fs/promises"
 import {
   readLocalRadar,
@@ -31,7 +33,10 @@ export async function GET(
       const radar = await readLocalRadar()
       return Response.json({
         ...radar,
-        items: await radarPreview.list(radar.items),
+        items: withCompositionUsages(
+          await radarPreview.list(radar.items),
+          await compositionStore.list(),
+        ),
         adaptations: [
           ...(radar.adaptations || []),
           ...(await radarPreview.adaptations()),

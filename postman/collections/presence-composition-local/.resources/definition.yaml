@@ -1,0 +1,5 @@
+$kind: collection
+name: Presence Composición · localhost
+variables:
+  - key: baseUrl
+    value: http://localhost:3000

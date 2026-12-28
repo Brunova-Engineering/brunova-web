@@ -15,6 +15,7 @@ import { ChannelDirection } from "./channel-direction"
 import { PublicationStage } from "./publication-stage"
 import { stageContext } from "./stage-context"
 import { Exploration, type Finding, type RadarSampleFrame } from "./exploration"
+import { CompositionWorkshop, CompositionProduction } from "./composition"
 import { RadarAdaptations, type RadarPiece } from "./radar-adaptations"
 import {
   FloatingEditorial,
@@ -335,6 +336,11 @@ export function PresencePageView({
   const isActivePlatform = (platform: string | undefined) =>
     Boolean(platform && dashboard?.activePlatforms.includes(platform))
   const [radarItems, setRadarItems] = useState<Idea[]>([])
+  const [compositionSeed, setCompositionSeed] = useState<{
+    id: string
+    platform: string
+    compositionId?: string
+  } | null>(null)
   const [radarPieces, setRadarPieces] = useState<RadarPiece[]>([])
   const [selectedRadarIdea, setSelectedRadarIdea] = useState<string | null>(
     null,
@@ -1411,7 +1417,11 @@ export function PresencePageView({
   const nav = [
     ["direction", "Rumbo", null],
     ["ideas", "Radar", null],
-    ["drafts", "Adaptación", dashboard?.activeAwaitingReview],
+    [
+      "drafts",
+      "Composición",
+      localPreview ? null : dashboard?.activeAwaitingReview,
+    ],
     ["production", "Producción", dashboard?.activeAssetsAwaitingReview],
     ["overview", "Revisión", dashboard?.activeAwaitingReview],
     ["publishing", "Aprobación y publicación", null],
@@ -2282,78 +2292,81 @@ export function PresencePageView({
               onReview={() => setTab("overview")}
             />
           )}
-          {tab !== "direction" && tab !== "ideas" && dashboard && (
-            <FloatingEditorial
-              section={
-                nav.find((item) => item[0] === tab)?.[1] || "Seguimiento"
-              }
-              channel={
-                tab === "drafts" && draftChannel !== "ALL"
-                  ? platformNames[draftChannel] || "General"
-                  : tab === "overview" && recommended
-                    ? platformNames[recommended.platform] || "General"
-                    : "General"
-              }
-              context={{
-                brief: dashboard.workPlan.brief,
-                activeChannels: dashboard.activePlatforms,
-                pendingReview: dashboard.activeAwaitingReview,
-                published: dashboard.published,
-                currentView:
-                  nav.find((item) => item[0] === tab)?.[1] || "Seguimiento",
-                loading,
-                filters:
-                  tab === "drafts"
-                    ? {
-                        channel:
-                          platformNames[draftChannel] || "Todas las redes",
-                        status:
-                          draftStatus === "ALL"
-                            ? "Todas las etapas"
-                            : displayStatus(draftStatus, es),
-                      }
-                    : tab === "production"
-                      ? {
-                          status:
-                            assetStatus === "ALL"
-                              ? "Todos los estados"
-                              : displayStatus(assetStatus, es),
-                        }
-                      : {},
-                visibleItems:
-                  tab === "drafts"
-                    ? visibleDrafts.slice(0, 8).map((item) => ({
-                        id: item.id,
-                        channel: platformNames[item.platform],
-                        status: displayStatus(item.status, es),
-                        text: item.body.slice(0, 650),
-                      }))
+          {tab !== "direction" &&
+            tab !== "ideas" &&
+            !(localPreview && tab === "drafts") &&
+            dashboard && (
+              <FloatingEditorial
+                section={
+                  nav.find((item) => item[0] === tab)?.[1] || "Seguimiento"
+                }
+                channel={
+                  tab === "drafts" && draftChannel !== "ALL"
+                    ? platformNames[draftChannel] || "General"
                     : tab === "overview" && recommended
-                      ? [
-                          {
-                            id: recommended.id,
-                            channel: platformNames[recommended.platform],
-                            status: displayStatus(recommended.status, es),
-                            text: recommended.body.slice(0, 1200),
-                          },
-                        ]
+                      ? platformNames[recommended.platform] || "General"
+                      : "General"
+                }
+                context={{
+                  brief: dashboard.workPlan.brief,
+                  activeChannels: dashboard.activePlatforms,
+                  pendingReview: dashboard.activeAwaitingReview,
+                  published: dashboard.published,
+                  currentView:
+                    nav.find((item) => item[0] === tab)?.[1] || "Seguimiento",
+                  loading,
+                  filters:
+                    tab === "drafts"
+                      ? {
+                          channel:
+                            platformNames[draftChannel] || "Todas las redes",
+                          status:
+                            draftStatus === "ALL"
+                              ? "Todas las etapas"
+                              : displayStatus(draftStatus, es),
+                        }
                       : tab === "production"
-                        ? visibleAssets.slice(0, 8).map((item) => ({
-                            id: item.id,
-                            draftId: item.draft_id,
-                            kind: item.kind,
-                            status: item.status,
-                          }))
-                        : [],
-                visibleItemCount:
-                  tab === "drafts"
-                    ? visibleDrafts.length
-                    : tab === "production"
-                      ? visibleAssets.length
-                      : undefined,
-              }}
-            />
-          )}
+                        ? {
+                            status:
+                              assetStatus === "ALL"
+                                ? "Todos los estados"
+                                : displayStatus(assetStatus, es),
+                          }
+                        : {},
+                  visibleItems:
+                    tab === "drafts"
+                      ? visibleDrafts.slice(0, 8).map((item) => ({
+                          id: item.id,
+                          channel: platformNames[item.platform],
+                          status: displayStatus(item.status, es),
+                          text: item.body.slice(0, 650),
+                        }))
+                      : tab === "overview" && recommended
+                        ? [
+                            {
+                              id: recommended.id,
+                              channel: platformNames[recommended.platform],
+                              status: displayStatus(recommended.status, es),
+                              text: recommended.body.slice(0, 1200),
+                            },
+                          ]
+                        : tab === "production"
+                          ? visibleAssets.slice(0, 8).map((item) => ({
+                              id: item.id,
+                              draftId: item.draft_id,
+                              kind: item.kind,
+                              status: item.status,
+                            }))
+                          : [],
+                  visibleItemCount:
+                    tab === "drafts"
+                      ? visibleDrafts.length
+                      : tab === "production"
+                        ? visibleAssets.length
+                        : undefined,
+                }}
+              />
+            )}
           {tab === "direction" &&
             (dashboard ? (
               <ChannelDirection
@@ -2748,12 +2761,15 @@ export function PresencePageView({
               onDirection={() => setTab("direction")}
               schedule={radarSchedule}
               onStartAdapt={async (item: Finding, platform: string) => {
+                if (localPreview) {
+                  setCompositionSeed({ id: item.id, platform })
+                  setTab("drafts")
+                  return { composition: true }
+                }
                 const result = await post(`radar/${item.id}/adapt`, {
                   expectedUpdatedAt: (item as Idea).updated_at,
                   platform,
-                  title: item.usage_count
-                    ? `${item.title.slice(0, 140)} · Variante ${item.usage_count + 1}`
-                    : item.title.slice(0, 160),
+                  title: item.title.slice(0, 160),
                 })
                 const adaptation = result?.adaptation as
                   { ideaId?: string } | undefined
@@ -2769,7 +2785,13 @@ export function PresencePageView({
                 })
               }
               onAdapt={(ideaId) => {
-                if (ideaId) setSelectedRadarIdea(ideaId)
+                if (localPreview && ideaId?.startsWith("composition:")) {
+                  setCompositionSeed({
+                    id: "existing-" + ideaId,
+                    platform: "LINKEDIN",
+                    compositionId: ideaId.slice(12),
+                  })
+                } else if (ideaId) setSelectedRadarIdea(ideaId)
                 setTab("drafts")
               }}
               recovery={(item) =>
@@ -2798,414 +2820,459 @@ export function PresencePageView({
             />
           )}
           {tab === "drafts" && (
-            <div className="presence__grid" aria-busy={loading}>
-              <RadarAdaptations
-                pieces={radarPieces}
-                selectedIdeaId={selectedRadarIdea}
-                onSelect={setSelectedRadarIdea}
-                busy={busy}
-                es={es}
-                onSubmit={async (values) =>
-                  Boolean(await post("drafts", values))
-                }
-              />
-
-              {canManage && (
-                <ManualEntry
-                  id="presence-add-draft"
-                  title={es ? "Preparar publicación" : "Prepare a post"}
-                  description={
-                    es
-                      ? "Elige una idea investigada y escribe el texto que quieres revisar."
-                      : "Choose a researched idea and write the copy you want to review."
-                  }
-                  savedLabel={es ? "Guardado" : "Saved"}
-                >
-                  <form
-                    onSubmit={(event) => {
-                      const data = formValues(event)
-                      void post("drafts", {
-                        ...data,
-                        body: composePublicationRevision(
-                          { body: "", platform: String(data.platform) },
-                          String(data.body),
-                        ),
-                      })
-                    }}
-                  >
-                    <label>
-                      {es ? "Idea" : "Idea"}
-                      <select name="ideaId" required>
-                        {qualifiedIdeas.map((i) => (
-                          <option key={i.id} value={i.id}>
-                            {i.title}
-                          </option>
-                        ))}
-                      </select>
-                    </label>
-                    <label>
-                      {es ? "Red" : "Channel"}
-                      <select name="platform" required>
-                        {draftPlatforms.map(([value, name]) => (
-                          <option key={value} value={value}>
-                            {name}
-                          </option>
-                        ))}
-                      </select>
-                    </label>
-                    <label>
-                      {es ? "Nivel de revisión" : "Review level"}
-                      <select name="risk">
-                        <option value="LOW">
-                          {es ? "Habitual" : "Standard"}
-                        </option>
-                        <option value="MEDIUM">
-                          {es ? "Con atención especial" : "Needs attention"}
-                        </option>
-                        <option value="HIGH">
-                          {es ? "Revisión especial" : "Special review"}
-                        </option>
-                      </select>
-                    </label>
-                    <label>
-                      {es ? "Texto de la publicación" : "Publication copy"}
-                      <textarea
-                        name="body"
-                        required
-                        minLength={20}
-                        maxLength={5978}
-                        rows={6}
-                        placeholder={
-                          es
-                            ? "Escribe lo que leerá tu público…"
-                            : "Write what your audience will read…"
-                        }
-                      />
-                    </label>
-                    <label>
-                      {es ? "Idea visual (opcional)" : "Visual idea (optional)"}
-                      <textarea
-                        name="visualBrief"
-                        maxLength={1000}
-                        placeholder={
-                          es
-                            ? "Opcional: qué imagen o video acompañaría este texto"
-                            : "Optional: the image or video that could accompany this copy"
-                        }
-                      />
-                    </label>
-                    <label>
-                      {es ? "Prioridad" : "Priority"}
-                      <select name="priority">
-                        <option value="NORMAL">Normal</option>
-                        <option value="HIGH">
-                          {es
-                            ? "Alta · preparar primero"
-                            : "High · prepare first"}
-                        </option>
-                      </select>
-                    </label>
-                    {canShowEmpty && !qualifiedIdeas.length && (
-                      <p className="presence__muted">
-                        {es
-                          ? "Aquí aparecerán las ideas con respaldo y enfoque actual. Las que digan Falta respaldo o Revisar enfoque necesitan preparación en Inspiración."
-                          : "Ideas with evidence and a current direction appear here. Evidence needed and Review the direction ideas need preparation in Inspiration."}
-                      </p>
-                    )}
-                    {canShowEmpty && !draftPlatforms.length && (
-                      <p className="presence__muted">
-                        {es
-                          ? "Elige una red activa en Público y oferta para preparar publicaciones."
-                          : "Choose an active channel in Audience and offer to prepare posts."}
-                      </p>
-                    )}
-                    <button
-                      disabled={
-                        busy || !qualifiedIdeas.length || !draftPlatforms.length
-                      }
-                    >
-                      {es ? "Enviar a revisión" : "Send for review"}
-                    </button>
-                  </form>
-                </ManualEntry>
+            <>
+              {localPreview && (
+                <CompositionWorkshop
+                  key={compositionSeed?.id || "all"}
+                  initialFindingId={compositionSeed?.id}
+                  initialPlatform={compositionSeed?.platform}
+                  initialCompositionId={compositionSeed?.compositionId}
+                />
               )}
+              <details
+                className="composition-legacy"
+                open={localPreview ? undefined : true}
+              >
+                <summary>
+                  {localPreview
+                    ? "Borradores anteriores y edición de texto"
+                    : "Publicaciones en preparación"}
+                </summary>
+                <div className="presence__grid" aria-busy={loading}>
+                  <RadarAdaptations
+                    pieces={radarPieces}
+                    selectedIdeaId={selectedRadarIdea}
+                    onSelect={setSelectedRadarIdea}
+                    busy={busy}
+                    es={es}
+                    onSubmit={async (values) =>
+                      Boolean(await post("drafts", values))
+                    }
+                  />
 
-              <section className="presence__panel presence__panel--full">
-                <p className="presence__eyebrow">
-                  {es ? "CONTENIDO" : "CONTENT"}
-                </p>
-                <h2>
-                  {es
-                    ? "Una versión para cada medio"
-                    : "A version for each channel"}
-                </h2>
-                <div className="presence__filters">
-                  <div
-                    role="group"
-                    aria-label={es ? "Estado de las piezas" : "Content status"}
-                  >
-                    {[
-                      ["IN_REVIEW", es ? "Por revisar" : "To review"],
-                      ["APPROVED", es ? "Aprobadas" : "Approved"],
-                      ["PUBLISHED", es ? "Publicadas" : "Published"],
-                      [
-                        "CHANGES_REQUESTED",
-                        es ? "Cambios solicitados" : "Changes requested",
-                      ],
-                      ["DISCARDED", es ? "Descartadas" : "Discarded"],
-                      ["ALL", es ? "Todas las etapas" : "All stages"],
-                    ].map(([value, label]) => (
-                      <button
-                        type="button"
-                        key={value}
-                        aria-pressed={draftStatus === value}
-                        onClick={() => setDraftStatus(value!)}
-                      >
-                        {label}
-                      </button>
-                    ))}
-                  </div>
-                  <label>
-                    {es ? "Red" : "Channel"}
-                    <select
-                      value={draftChannel}
-                      onChange={(e) => setDraftChannel(e.target.value)}
+                  {canManage && (
+                    <ManualEntry
+                      id="presence-add-draft"
+                      title={es ? "Preparar publicación" : "Prepare a post"}
+                      description={
+                        es
+                          ? "Elige una idea investigada y escribe el texto que quieres revisar."
+                          : "Choose a researched idea and write the copy you want to review."
+                      }
+                      savedLabel={es ? "Guardado" : "Saved"}
                     >
-                      <option value="ALL">
-                        {es ? "Todas las redes" : "All channels"}
-                      </option>
-                      {Object.entries(platformNames)
-                        .filter(([key]) =>
-                          dashboard?.activePlatforms.includes(key),
-                        )
-                        .map(([key, name]) => (
-                          <option value={key} key={key}>
-                            {name}
-                          </option>
-                        ))}
-                    </select>
-                  </label>
-                </div>
-                {visibleDrafts.map((d) => (
-                  <article className="presence__row" key={d.id}>
-                    <div className="presence__row-head">
-                      <span className="presence__badge">
-                        {platformNames[d.platform]}
-                      </span>
-                      <span className="presence__badge">
-                        {displayStatus(d.status, es)}
-                      </span>
-                      {d.risk === "HIGH" && (
-                        <span className="presence__badge presence__attention">
-                          {es ? "Revisión especial" : "Special review"}
-                        </span>
-                      )}
-                    </div>
-                    <h3>{draftTitle(d)}</h3>
-                    {!isActivePlatform(d.platform) && (
-                      <p role="status" className="presence__muted">
-                        {es
-                          ? "Red pausada. Tu texto se conserva; podrás guardarlo cuando vuelva a activarse."
-                          : "Channel paused. Your text is preserved; you can save it when the channel is enabled again."}
-                      </p>
-                    )}
-                    <div className="presence__piece-layout">
-                      <a
-                        className="presence__piece-shortcut"
-                        href={`#review-d-${d.id}`}
-                      >
-                        {es ? "Revisar publicación" : "Review post"}
-                      </a>
-                      <div className="presence__piece-material">
-                        <SocialPostPreview
-                          locale={locale}
-                          platform={d.platform}
-                          body={d.body}
-                          assets={previewAssets(
-                            assets.filter(
-                              (a) =>
-                                a.draft_id === d.id &&
-                                a.status !== "CHANGES_REQUESTED",
+                      <form
+                        onSubmit={(event) => {
+                          const data = formValues(event)
+                          void post("drafts", {
+                            ...data,
+                            body: composePublicationRevision(
+                              { body: "", platform: String(data.platform) },
+                              String(data.body),
                             ),
-                          )}
-                          title={
-                            ideas.find((idea) => idea.id === d.idea_id)?.title
-                          }
-                          publishedUrl={d.published_url || undefined}
-                        />
-                        <CaptionEditor
-                          draft={d}
-                          locale={locale}
-                          csrfToken={session.csrfToken}
-                          canManage={canManage}
-                          disabled={busy || !isActivePlatform(d.platform)}
-                          onSaved={applyDraftRevision}
-                          onOpenChange={handleEditorOpen}
-                        />
-                        <details className="presence__provenance">
-                          <summary>
+                          })
+                        }}
+                      >
+                        <label>
+                          {es ? "Idea" : "Idea"}
+                          <select name="ideaId" required>
+                            {qualifiedIdeas.map((i) => (
+                              <option key={i.id} value={i.id}>
+                                {i.title}
+                              </option>
+                            ))}
+                          </select>
+                        </label>
+                        <label>
+                          {es ? "Red" : "Channel"}
+                          <select name="platform" required>
+                            {draftPlatforms.map(([value, name]) => (
+                              <option key={value} value={value}>
+                                {name}
+                              </option>
+                            ))}
+                          </select>
+                        </label>
+                        <label>
+                          {es ? "Nivel de revisión" : "Review level"}
+                          <select name="risk">
+                            <option value="LOW">
+                              {es ? "Habitual" : "Standard"}
+                            </option>
+                            <option value="MEDIUM">
+                              {es ? "Con atención especial" : "Needs attention"}
+                            </option>
+                            <option value="HIGH">
+                              {es ? "Revisión especial" : "Special review"}
+                            </option>
+                          </select>
+                        </label>
+                        <label>
+                          {es ? "Texto de la publicación" : "Publication copy"}
+                          <textarea
+                            name="body"
+                            required
+                            minLength={20}
+                            maxLength={5978}
+                            rows={6}
+                            placeholder={
+                              es
+                                ? "Escribe lo que leerá tu público…"
+                                : "Write what your audience will read…"
+                            }
+                          />
+                        </label>
+                        <label>
+                          {es
+                            ? "Idea visual (opcional)"
+                            : "Visual idea (optional)"}
+                          <textarea
+                            name="visualBrief"
+                            maxLength={1000}
+                            placeholder={
+                              es
+                                ? "Opcional: qué imagen o video acompañaría este texto"
+                                : "Optional: the image or video that could accompany this copy"
+                            }
+                          />
+                        </label>
+                        <label>
+                          {es ? "Prioridad" : "Priority"}
+                          <select name="priority">
+                            <option value="NORMAL">Normal</option>
+                            <option value="HIGH">
+                              {es
+                                ? "Alta · preparar primero"
+                                : "High · prepare first"}
+                            </option>
+                          </select>
+                        </label>
+                        {canShowEmpty && !qualifiedIdeas.length && (
+                          <p className="presence__muted">
                             {es
-                              ? "Producción, archivos y revisión"
-                              : "Production, files and review"}
-                          </summary>
-                          {d.visual_brief && (
-                            <p>
-                              <strong>
-                                {es ? "Indicación visual" : "Visual direction"}
-                              </strong>
-                              <br />
-                              {d.visual_brief}
-                            </p>
-                          )}
-                          <p>
-                            {es ? "Nivel de revisión" : "Review level"}:{" "}
-                            {(
-                              {
-                                LOW: es ? "Habitual" : "Standard",
-                                MEDIUM: es
-                                  ? "Requiere atención"
-                                  : "Needs attention",
-                                HIGH: es
-                                  ? "Revisión especial"
-                                  : "Special review",
-                              } as Record<string, string>
-                            )[d.risk] || d.risk}
+                              ? "Aquí aparecerán las ideas con respaldo y enfoque actual. Las que digan Falta respaldo o Revisar enfoque necesitan preparación en Inspiración."
+                              : "Ideas with evidence and a current direction appear here. Evidence needed and Review the direction ideas need preparation in Inspiration."}
                           </p>
-                          {assets
-                            .filter(
-                              (a) =>
-                                a.draft_id === d.id &&
-                                a.status !== "CHANGES_REQUESTED",
+                        )}
+                        {canShowEmpty && !draftPlatforms.length && (
+                          <p className="presence__muted">
+                            {es
+                              ? "Elige una red activa en Público y oferta para preparar publicaciones."
+                              : "Choose an active channel in Audience and offer to prepare posts."}
+                          </p>
+                        )}
+                        <button
+                          disabled={
+                            busy ||
+                            !qualifiedIdeas.length ||
+                            !draftPlatforms.length
+                          }
+                        >
+                          {es ? "Enviar a revisión" : "Send for review"}
+                        </button>
+                      </form>
+                    </ManualEntry>
+                  )}
+
+                  <section className="presence__panel presence__panel--full">
+                    <p className="presence__eyebrow">
+                      {es ? "CONTENIDO" : "CONTENT"}
+                    </p>
+                    <h2>
+                      {es
+                        ? "Una versión para cada medio"
+                        : "A version for each channel"}
+                    </h2>
+                    <div className="presence__filters">
+                      <div
+                        role="group"
+                        aria-label={
+                          es ? "Estado de las piezas" : "Content status"
+                        }
+                      >
+                        {[
+                          ["IN_REVIEW", es ? "Por revisar" : "To review"],
+                          ["APPROVED", es ? "Aprobadas" : "Approved"],
+                          ["PUBLISHED", es ? "Publicadas" : "Published"],
+                          [
+                            "CHANGES_REQUESTED",
+                            es ? "Cambios solicitados" : "Changes requested",
+                          ],
+                          ["DISCARDED", es ? "Descartadas" : "Discarded"],
+                          ["ALL", es ? "Todas las etapas" : "All stages"],
+                        ].map(([value, label]) => (
+                          <button
+                            type="button"
+                            key={value}
+                            aria-pressed={draftStatus === value}
+                            onClick={() => setDraftStatus(value!)}
+                          >
+                            {label}
+                          </button>
+                        ))}
+                      </div>
+                      <label>
+                        {es ? "Red" : "Channel"}
+                        <select
+                          value={draftChannel}
+                          onChange={(e) => setDraftChannel(e.target.value)}
+                        >
+                          <option value="ALL">
+                            {es ? "Todas las redes" : "All channels"}
+                          </option>
+                          {Object.entries(platformNames)
+                            .filter(([key]) =>
+                              dashboard?.activePlatforms.includes(key),
                             )
-                            .map((a) => (
-                              <p key={a.id}>
-                                <a
-                                  href={a.asset_url}
-                                  target="_blank"
-                                  rel="noreferrer"
-                                >
-                                  {es
-                                    ? "Abrir archivo vinculado"
-                                    : "Open linked asset"}
-                                </a>
-                                {" · "}
+                            .map(([key, name]) => (
+                              <option value={key} key={key}>
+                                {name}
+                              </option>
+                            ))}
+                        </select>
+                      </label>
+                    </div>
+                    {visibleDrafts.map((d) => (
+                      <article className="presence__row" key={d.id}>
+                        <div className="presence__row-head">
+                          <span className="presence__badge">
+                            {platformNames[d.platform]}
+                          </span>
+                          <span className="presence__badge">
+                            {displayStatus(d.status, es)}
+                          </span>
+                          {d.risk === "HIGH" && (
+                            <span className="presence__badge presence__attention">
+                              {es ? "Revisión especial" : "Special review"}
+                            </span>
+                          )}
+                        </div>
+                        <h3>{draftTitle(d)}</h3>
+                        {!isActivePlatform(d.platform) && (
+                          <p role="status" className="presence__muted">
+                            {es
+                              ? "Red pausada. Tu texto se conserva; podrás guardarlo cuando vuelva a activarse."
+                              : "Channel paused. Your text is preserved; you can save it when the channel is enabled again."}
+                          </p>
+                        )}
+                        <div className="presence__piece-layout">
+                          <a
+                            className="presence__piece-shortcut"
+                            href={`#review-d-${d.id}`}
+                          >
+                            {es ? "Revisar publicación" : "Review post"}
+                          </a>
+                          <div className="presence__piece-material">
+                            <SocialPostPreview
+                              locale={locale}
+                              platform={d.platform}
+                              body={d.body}
+                              assets={previewAssets(
+                                assets.filter(
+                                  (a) =>
+                                    a.draft_id === d.id &&
+                                    a.status !== "CHANGES_REQUESTED",
+                                ),
+                              )}
+                              title={
+                                ideas.find((idea) => idea.id === d.idea_id)
+                                  ?.title
+                              }
+                              publishedUrl={d.published_url || undefined}
+                            />
+                            <CaptionEditor
+                              draft={d}
+                              locale={locale}
+                              csrfToken={session.csrfToken}
+                              canManage={canManage}
+                              disabled={busy || !isActivePlatform(d.platform)}
+                              onSaved={applyDraftRevision}
+                              onOpenChange={handleEditorOpen}
+                            />
+                            <details className="presence__provenance">
+                              <summary>
+                                {es
+                                  ? "Producción, archivos y revisión"
+                                  : "Production, files and review"}
+                              </summary>
+                              {d.visual_brief && (
+                                <p>
+                                  <strong>
+                                    {es
+                                      ? "Indicación visual"
+                                      : "Visual direction"}
+                                  </strong>
+                                  <br />
+                                  {d.visual_brief}
+                                </p>
+                              )}
+                              <p>
+                                {es ? "Nivel de revisión" : "Review level"}:{" "}
                                 {(
                                   {
-                                    IMAGE: es ? "Imagen" : "Image",
-                                    VIDEO: "Video",
-                                    SCREEN_CAPTURE: es
-                                      ? "Captura"
-                                      : "Screen capture",
+                                    LOW: es ? "Habitual" : "Standard",
+                                    MEDIUM: es
+                                      ? "Requiere atención"
+                                      : "Needs attention",
+                                    HIGH: es
+                                      ? "Revisión especial"
+                                      : "Special review",
                                   } as Record<string, string>
-                                )[a.kind] || a.kind}
-                                {" · "}
-                                {displayStatus(a.status, es)}
+                                )[d.risk] || d.risk}
                               </p>
-                            ))}
-                          {d.review_note && (
-                            <p>
-                              <strong>
-                                {es ? "Última revisión" : "Latest review"}
-                              </strong>
-                              <br />
-                              {d.review_note}
-                            </p>
-                          )}
-                        </details>
-                      </div>
-                      <aside
-                        className="presence__piece-controls"
-                        id={`review-d-${d.id}`}
-                      >
-                        <h4>{es ? "Revisar publicación" : "Review post"}</h4>
-                        {canManage && <div>{publicationDetails(d)}</div>}
-                        {["IN_REVIEW", "CHANGES_REQUESTED"].includes(
-                          d.status,
-                        ) && priorityControls("drafts", d)}
-                        {canManage &&
-                          isActivePlatform(d.platform) &&
-                          d.status === "IN_REVIEW" && (
-                            <ReviewForm
-                              storageKey={reviewKey("draft", d.id)}
-                              onEditingChange={handleFeedbackOpen}
-                              approveLabel={
-                                es ? "Aprobar texto" : "Approve copy"
-                              }
-                              showApprove={false}
-                              locale={locale}
-                              busy={busy || editingDrafts.has(d.id)}
-                              onReview={(decision, note) =>
-                                post(`drafts/${d.id}/package-review`, {
-                                  decision,
-                                  note,
-                                  expectedUpdatedAt: d.updated_at,
-                                  assetIds: assets
-                                    .filter(
-                                      (asset) =>
-                                        asset.draft_id === d.id &&
-                                        asset.status === "IN_REVIEW",
+                              {assets
+                                .filter(
+                                  (a) =>
+                                    a.draft_id === d.id &&
+                                    a.status !== "CHANGES_REQUESTED",
+                                )
+                                .map((a) => (
+                                  <p key={a.id}>
+                                    <a
+                                      href={a.asset_url}
+                                      target="_blank"
+                                      rel="noreferrer"
+                                    >
+                                      {es
+                                        ? "Abrir archivo vinculado"
+                                        : "Open linked asset"}
+                                    </a>
+                                    {" · "}
+                                    {(
+                                      {
+                                        IMAGE: es ? "Imagen" : "Image",
+                                        VIDEO: "Video",
+                                        SCREEN_CAPTURE: es
+                                          ? "Captura"
+                                          : "Screen capture",
+                                      } as Record<string, string>
+                                    )[a.kind] || a.kind}
+                                    {" · "}
+                                    {displayStatus(a.status, es)}
+                                  </p>
+                                ))}
+                              {d.review_note && (
+                                <p>
+                                  <strong>
+                                    {es ? "Última revisión" : "Latest review"}
+                                  </strong>
+                                  <br />
+                                  {d.review_note}
+                                </p>
+                              )}
+                            </details>
+                          </div>
+                          <aside
+                            className="presence__piece-controls"
+                            id={`review-d-${d.id}`}
+                          >
+                            <h4>
+                              {es ? "Revisar publicación" : "Review post"}
+                            </h4>
+                            {canManage && <div>{publicationDetails(d)}</div>}
+                            {["IN_REVIEW", "CHANGES_REQUESTED"].includes(
+                              d.status,
+                            ) && priorityControls("drafts", d)}
+                            {canManage &&
+                              isActivePlatform(d.platform) &&
+                              d.status === "IN_REVIEW" && (
+                                <ReviewForm
+                                  storageKey={reviewKey("draft", d.id)}
+                                  onEditingChange={handleFeedbackOpen}
+                                  approveLabel={
+                                    es ? "Aprobar texto" : "Approve copy"
+                                  }
+                                  showApprove={false}
+                                  locale={locale}
+                                  busy={busy || editingDrafts.has(d.id)}
+                                  onReview={(decision, note) =>
+                                    post(`drafts/${d.id}/package-review`, {
+                                      decision,
+                                      note,
+                                      expectedUpdatedAt: d.updated_at,
+                                      assetIds: assets
+                                        .filter(
+                                          (asset) =>
+                                            asset.draft_id === d.id &&
+                                            asset.status === "IN_REVIEW",
+                                        )
+                                        .map((asset) => asset.id),
+                                    })
+                                  }
+                                />
+                              )}
+                            {canManage &&
+                              [
+                                "IN_REVIEW",
+                                "CHANGES_REQUESTED",
+                                "DISCARDED",
+                              ].includes(d.status) && (
+                                <RecoveryActions
+                                  description={
+                                    es
+                                      ? "Se descartarán el texto y sus archivos pendientes. Podrás recuperarlos desde Descartadas."
+                                      : "The text and its pending assets will be discarded. You can restore them from Discarded."
+                                  }
+                                  key={`drafts:${d.id}:${d.updated_at}`}
+                                  locale={locale}
+                                  entityLabel={es ? "publicación" : "post"}
+                                  itemTitle={draftTitle(d)}
+                                  busy={
+                                    busy ||
+                                    !isActivePlatform(d.platform) ||
+                                    editingDrafts.has(d.id) ||
+                                    feedbackEditing.has(
+                                      reviewKey("draft", d.id),
                                     )
-                                    .map((asset) => asset.id),
-                                })
-                              }
-                            />
-                          )}
-                        {canManage &&
-                          [
-                            "IN_REVIEW",
-                            "CHANGES_REQUESTED",
-                            "DISCARDED",
-                          ].includes(d.status) && (
-                            <RecoveryActions
-                              description={
-                                es
-                                  ? "Se descartarán el texto y sus archivos pendientes. Podrás recuperarlos desde Descartadas."
-                                  : "The text and its pending assets will be discarded. You can restore them from Discarded."
-                              }
-                              key={`drafts:${d.id}:${d.updated_at}`}
-                              locale={locale}
-                              entityLabel={es ? "publicación" : "post"}
-                              itemTitle={draftTitle(d)}
-                              busy={
-                                busy ||
-                                !isActivePlatform(d.platform) ||
-                                editingDrafts.has(d.id) ||
-                                feedbackEditing.has(reviewKey("draft", d.id))
-                              }
-                              discarded={d.status === "DISCARDED"}
-                              onDiscard={() =>
-                                lifecycle("drafts", d, "discard", draftTitle(d))
-                              }
-                              onRestore={() =>
-                                lifecycle("drafts", d, "restore", draftTitle(d))
-                              }
-                            />
-                          )}
-                      </aside>
-                    </div>
-                  </article>
-                ))}
-                {pages.drafts.hasMore && (
-                  <button
-                    type="button"
-                    disabled={busy || !pages.drafts.nextCursor}
-                    onClick={() => void loadMore("drafts")}
-                  >
-                    {es ? "Cargar más publicaciones" : "Load more posts"}
-                  </button>
-                )}
-                {canShowEmpty && !visibleDrafts.length && (
-                  <p className="presence__muted">
-                    {es
-                      ? "No hay piezas en este filtro. Puedes ver las otras etapas arriba."
-                      : "No pieces in this filter. Choose another stage above."}
-                  </p>
-                )}
-              </section>
-            </div>
+                                  }
+                                  discarded={d.status === "DISCARDED"}
+                                  onDiscard={() =>
+                                    lifecycle(
+                                      "drafts",
+                                      d,
+                                      "discard",
+                                      draftTitle(d),
+                                    )
+                                  }
+                                  onRestore={() =>
+                                    lifecycle(
+                                      "drafts",
+                                      d,
+                                      "restore",
+                                      draftTitle(d),
+                                    )
+                                  }
+                                />
+                              )}
+                          </aside>
+                        </div>
+                      </article>
+                    ))}
+                    {pages.drafts.hasMore && (
+                      <button
+                        type="button"
+                        disabled={busy || !pages.drafts.nextCursor}
+                        onClick={() => void loadMore("drafts")}
+                      >
+                        {es ? "Cargar más publicaciones" : "Load more posts"}
+                      </button>
+                    )}
+                    {canShowEmpty && !visibleDrafts.length && (
+                      <p className="presence__muted">
+                        {es
+                          ? "No hay piezas en este filtro. Puedes ver las otras etapas arriba."
+                          : "No pieces in this filter. Choose another stage above."}
+                      </p>
+                    )}
+                  </section>
+                </div>
+              </details>
+            </>
           )}
           {tab === "production" && (
             <div className="presence__grid" aria-busy={loading}>
+              {localPreview && <CompositionProduction />}
+
               {canManage && (
                 <ManualEntry
                   id="presence-add-asset"

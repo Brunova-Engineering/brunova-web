@@ -1,0 +1,17 @@
+$kind: http-request
+name: Reject a foreign-origin command without changing data
+order: 2000
+method: POST
+url: "{{baseUrl}}/api/presence-composition"
+headers:
+  Content-Type: application/json
+  Origin: https://untrusted.invalid
+  x-csrf-token: local-preview
+body:
+  type: json
+  content: '{"action":"accept","commandId":"postman-foreign-origin","id":"11111111-1111-4111-8111-111111111111","version":1}'
+scripts:
+  - type: afterResponse
+    language: text/javascript
+    code: |-
+      pm.test('foreign origin denied',()=>pm.response.to.have.status(403));

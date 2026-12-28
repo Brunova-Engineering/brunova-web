@@ -1,0 +1,10 @@
+$kind: http-request
+name: Read local compositions and real Radar sources
+order: 1000
+method: GET
+url: "{{baseUrl}}/api/presence-composition"
+scripts:
+  - type: afterResponse
+    language: text/javascript
+    code: |-
+      pm.test('local inventory is available',()=>{pm.response.to.have.status(200);const d=pm.response.json();pm.expect(d.items).to.be.an('array');pm.expect(d.sources).to.be.an('array');pm.expect(d.configured).to.be.a('boolean');pm.expect(d).not.to.have.property('apiKey');});

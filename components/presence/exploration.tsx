@@ -550,8 +550,8 @@ export function Exploration({
                 {es
                   ? item.usage_count
                     ? "Crear otra pieza"
-                    : "Trabajar en Adaptación"
-                  : "Start adaptation"}
+                    : "Trabajar en Composición"
+                  : "Start composition"}
               </button>
             )}
           {canManage &&
@@ -587,6 +587,12 @@ export function Exploration({
                       {a.title} · {a.platform} ·{" "}
                       {{
                         IN_REVIEW: es ? "En revisión" : "In review",
+                        IN_COMPOSITION: es
+                          ? "En Composición"
+                          : "In composition",
+                        READY_FOR_PRODUCTION: es
+                          ? "Lista para producir"
+                          : "Ready for production",
                         PUBLISHED: es ? "Publicada" : "Published",
                         APPROVED: es ? "Aprobada" : "Approved",
                         CHANGES_REQUESTED: es
@@ -595,7 +601,7 @@ export function Exploration({
                         DISCARDED: es
                           ? "Borrador descartado"
                           : "Draft discarded",
-                      }[a.status] || (es ? "En Adaptación" : "In adaptation")}
+                      }[a.status] || (es ? "En Composición" : "In composition")}
                     </button>
                   ))}
                 </section>
@@ -1221,7 +1227,7 @@ export function Exploration({
       <div className="radar__bottom">
         <div>{intake}</div>
         <button type="button" onClick={() => onAdapt()}>
-          {es ? "Continuar a Adaptación" : "Continue to Adaptation"} →
+          {es ? "Continuar a Composición" : "Continue to Composition"} →
         </button>
       </div>
       {saved.length > 0 && (

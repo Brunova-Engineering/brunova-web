@@ -1,3 +1,6 @@
+vi.mock("@/lib/local-presence-composition", () => ({
+  compositionStore: { list: async () => [] },
+}))
 import { beforeEach, describe, expect, it, vi } from "vitest"
 const mocks = vi.hoisted(() => ({
   local: true,

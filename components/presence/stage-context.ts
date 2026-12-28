@@ -25,8 +25,8 @@ export const stageContext: Record<
   },
   drafts: {
     es: [
-      "La misma idea, bien contada en cada red.",
-      "Ajusta el texto, el enfoque y la presentación de cada publicación. Filtra por red y estado para concentrarte en lo que toca.",
+      "Una historia que se entienda y se sienta.",
+      "Une lo que hacemos con una historia cercana. Revisa el guion visual y aporta sólo lo que necesitamos de ti.",
     ],
     en: [
       "One idea, the right version for each channel.",

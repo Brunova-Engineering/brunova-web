@@ -54,8 +54,8 @@ export function RadarAdaptations({
                   ? `${p.drafts.length} ${p.drafts.length === 1 ? "borrador vinculado" : "borradores vinculados"}`
                   : `${p.drafts.length} drafts`
                 : es
-                  ? "En Adaptación"
-                  : "In adaptation"}
+                  ? "En Composición"
+                  : "In composition"}
             </small>
           </button>
         ))}
