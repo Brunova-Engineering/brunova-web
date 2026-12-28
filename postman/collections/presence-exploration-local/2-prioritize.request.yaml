@@ -1,0 +1,21 @@
+$kind: http-request
+name: Save interest locally
+order: 2000
+method: POST
+url: "{{baseUrl}}/api/presence/v1/ideas/{{itemId}}/priority"
+headers:
+  Content-Type: application/json
+  Origin: "{{baseUrl}}"
+  x-csrf-token: local-preview
+body:
+  type: json
+  content: '{"commandId":"{{commandId}}","priority":"HIGH"}'
+scripts:
+  - type: beforeRequest
+    language: text/javascript
+    code: |-
+      const payload={commandId:pm.variables.get('commandId'),priority:'HIGH'}; const rev=pm.collectionVariables.get('expectedUpdatedAt');if(rev)payload.expectedUpdatedAt=rev;pm.request.body.update(JSON.stringify(payload));
+  - type: afterResponse
+    language: text/javascript
+    code: |-
+      pm.test('interest persisted with revision',()=>{pm.response.to.have.status(200);const item=pm.response.json().item;pm.expect(item.priority).to.eql('HIGH');pm.collectionVariables.set('expectedUpdatedAt',item.updated_at);});

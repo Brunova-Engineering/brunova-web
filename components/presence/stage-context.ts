@@ -15,12 +15,12 @@ export const stageContext: Record<
   },
   ideas: {
     es: [
-      "Encuentra una idea que valga la pena.",
-      "Explora propuestas y sus fuentes. Prioriza las que conectan con el rumbo del canal antes de preparar una publicación.",
+      "Qué está pasando y qué nos sirve.",
+      "Nuestro trabajo, los temas que crecen y las formas de contar en cada red.",
     ],
     en: [
-      "Find an idea worth sharing.",
-      "Explore ideas and their sources. Prioritize those that fit the channel before preparing a post.",
+      "What is happening and what matters to us.",
+      "Our work, growing topics, and how each channel tells a story.",
     ],
   },
   drafts: {
