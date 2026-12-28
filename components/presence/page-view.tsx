@@ -13,6 +13,9 @@ import { EngineHeaderControl } from "@/components/layout/engine-header-control"
 import { SocialPostPreview, parsePostPresentation } from "./post-preview"
 import { ChannelDirection } from "./channel-direction"
 import { PublicationStage } from "./publication-stage"
+import { stageContext } from "./stage-context"
+import { Exploration, type Finding, type RadarSampleFrame } from "./exploration"
+import { RadarAdaptations, type RadarPiece } from "./radar-adaptations"
 import {
   FloatingEditorial,
   EditorialWidgetProvider,
@@ -183,6 +186,7 @@ type Run = {
   summary: string | null
   control_version: number
   control_intent: string
+  control_state?: string
 }
 type ManualRequest = {
   id: string
@@ -191,6 +195,7 @@ type ManualRequest = {
   run_id: string | null
 }
 type Dashboard = {
+  localRuntime?: { available: boolean }
   activeAwaitingReview: number
   activeAssetsAwaitingReview: number
   activePlatforms: string[]
@@ -313,6 +318,10 @@ export function PresencePageView({
     | "ads"
     | "results"
   >("direction")
+  useEffect(() => {
+    // Each phase is a new task: never inherit the deep scroll position of the previous one.
+    window.scrollTo({ top: 0, behavior: "instant" })
+  }, [tab])
   const [draftStatus, setDraftStatus] = useState("IN_REVIEW")
   const [approvalNotice, setApprovalNotice] = useState<
     "piece" | "copy" | "scheduled" | null
@@ -325,6 +334,25 @@ export function PresencePageView({
   const [dashboard, setDashboard] = useState<Dashboard | null>(null)
   const isActivePlatform = (platform: string | undefined) =>
     Boolean(platform && dashboard?.activePlatforms.includes(platform))
+  const [radarItems, setRadarItems] = useState<Idea[]>([])
+  const [radarPieces, setRadarPieces] = useState<RadarPiece[]>([])
+  const [selectedRadarIdea, setSelectedRadarIdea] = useState<string | null>(
+    null,
+  )
+  const [radarSchedule, setRadarSchedule] = useState<{
+    intervalDays: number
+    lastSuccessfulReviewAt: string | null
+    nextDueAt: string
+    lastResult: string | null
+  } | null>(null)
+  const [radarRunning, setRadarRunning] = useState(false)
+  const [radarResearchScope, setRadarResearchScope] = useState<
+    "TRENDS" | "PROJECTS" | "FULL" | undefined
+  >()
+  const [radarSampleFrames, setRadarSampleFrames] = useState<
+    RadarSampleFrame[]
+  >([])
+  const [radarIncomplete, setRadarIncomplete] = useState(false)
   const [ideas, setIdeas] = useState<Idea[]>([])
   const [drafts, setDrafts] = useState<Draft[]>([])
   const [publishingChannels, setPublishingChannels] = useState<
@@ -380,7 +408,7 @@ export function PresencePageView({
   const canShowEmpty = loadedView === viewKey && !loading && !error
   const [reviewConflict, setReviewConflict] = useState(false)
   const [undo, setUndo] = useState<{
-    kind: "ideas" | "drafts"
+    kind: "ideas" | "drafts" | "radar"
     id: string
     title: string
     version: string
@@ -464,129 +492,177 @@ export function PresencePageView({
       .catch(() => {})
     return () => controller.abort()
   }, [tab])
-  const load = useCallback(async () => {
-    const generation = ++latestLoad.current
-    const request = ++loadingRequest.current
-    setLoading(true)
-    const pathsByTab = {
-      direction: ["ideas", "drafts", "assets", "channel_snapshots"],
-      publishing: ["drafts", "assets", "calendar"],
-      verification: ["drafts", "metric_snapshots"],
-      overview: ["ideas", "drafts", "assets"],
-      ideas: ["ideas"],
-      drafts: ["ideas", "drafts", "assets", "calendar"],
-      production: ["ideas", "drafts", "assets", "calendar"],
-      community: ["interactions", "response_suggestions"],
-      ads: ["ideas", "drafts", "assets", "ad_proposals", "metric_snapshots"],
-      results: [
-        "ideas",
-        "drafts",
-        "interactions",
-        "channel_snapshots",
-        "metric_snapshots",
-      ],
-    }
-    try {
-      const payloads = await Promise.all(
-        ["dashboard", ...pathsByTab[tab]].map(async (path) => {
-          const query =
-            path === "ideas" && tab === "ideas" && ideaStatus === "ARCHIVED"
-              ? "?status=ARCHIVED&limit=50"
-              : path === "drafts" && tab === "drafts" && draftStatus !== "ALL"
-                ? `?status=${encodeURIComponent(draftStatus)}&limit=50`
-                : ""
-          const response = await fetch(`${endpoint}/${path}${query}`, {
-            cache: "no-store",
-          })
-          if (!response.ok) throw Error()
-          const data = await response.json()
-          if (
-            !data ||
-            typeof data !== "object" ||
-            (path !== "dashboard" && !Array.isArray(data.items)) ||
-            (path === "dashboard" &&
-              (!Array.isArray(data.activePlatforms) ||
-                !Array.isArray(data.latestRuns) ||
-                !data.workPlan))
-          )
-            throw Error()
-          return { path, data }
-        }),
-      )
-      if (generation !== latestLoad.current) return
-      // Apply a complete section snapshot together. One failed request leaves
-      // every prior collection, cursor and the current dashboard untouched.
-      for (const { path, data } of payloads) {
-        switch (path) {
-          case "dashboard":
-            setDashboard(data)
-            break
-          case "ideas":
-            setIdeas(data.items)
-            setPages((previous) => ({
-              ...previous,
-              ideas: {
-                hasMore: Boolean(data.hasMore),
-                nextCursor:
-                  typeof data.nextCursor === "string" ? data.nextCursor : null,
-              },
-            }))
-            break
-          case "drafts":
-            setDrafts((previous) => [
-              ...data.items,
-              ...previous.filter(
-                (draft) =>
-                  openDraftIds.current.has(draft.id) &&
-                  !data.items.some((item: Draft) => item.id === draft.id),
-              ),
-            ])
-            setPages((previous) => ({
-              ...previous,
-              drafts: {
-                hasMore: Boolean(data.hasMore),
-                nextCursor:
-                  typeof data.nextCursor === "string" ? data.nextCursor : null,
-              },
-            }))
-            break
-          case "assets":
-            setAssets(data.items)
-            break
-          case "interactions":
-            setInteractions(data.items)
-            break
-          case "response_suggestions":
-            setResponses(data.items)
-            break
-          case "calendar":
-            setCalendar(data.items)
-            break
-          case "ad_proposals":
-            setAds(data.items)
-            break
-          case "metric_snapshots":
-            setMetrics(data.items)
-            break
-          case "channel_snapshots":
-            setChannelSnapshots(data.items)
-            break
-        }
+  const load = useCallback(
+    async (background = false) => {
+      const generation = ++latestLoad.current
+      const request = ++loadingRequest.current
+      if (!background) setLoading(true)
+      const pathsByTab = {
+        direction: ["ideas", "drafts", "assets", "channel_snapshots"],
+        publishing: ["drafts", "assets", "calendar"],
+        verification: ["drafts", "metric_snapshots"],
+        overview: ["ideas", "drafts", "assets"],
+        ideas: ["radar"],
+        drafts: ["ideas", "drafts", "assets", "calendar", "radar"],
+        production: ["ideas", "drafts", "assets", "calendar"],
+        community: ["interactions", "response_suggestions"],
+        ads: ["ideas", "drafts", "assets", "ad_proposals", "metric_snapshots"],
+        results: [
+          "ideas",
+          "drafts",
+          "interactions",
+          "channel_snapshots",
+          "metric_snapshots",
+        ],
       }
-      void refreshPublishing()
-      setLoadedView(viewKey)
-      setError("")
-    } catch {
-      if (generation === latestLoad.current)
-        setError(
-          es
-            ? "No pudimos cargar esta sección. Puedes reintentar sin perder lo que escribiste."
-            : "We could not load this section. You can retry without losing your input.",
+      try {
+        const payloads = await Promise.all(
+          ["dashboard", ...pathsByTab[tab]].map(async (path) => {
+            const query =
+              path === "ideas" && tab === "ideas" && ideaStatus === "ARCHIVED"
+                ? "?status=ARCHIVED&limit=50"
+                : path === "drafts" && tab === "drafts" && draftStatus !== "ALL"
+                  ? `?status=${encodeURIComponent(draftStatus)}&limit=50`
+                  : ""
+            const response = await fetch(`${endpoint}/${path}${query}`, {
+              cache: "no-store",
+            })
+            if (!response.ok) throw Error()
+            const data = await response.json()
+            if (
+              !data ||
+              typeof data !== "object" ||
+              (path !== "dashboard" && !Array.isArray(data.items)) ||
+              (path === "dashboard" &&
+                (!Array.isArray(data.activePlatforms) ||
+                  !Array.isArray(data.latestRuns) ||
+                  !data.workPlan))
+            )
+              throw Error()
+            return { path, data }
+          }),
         )
-    } finally {
-      if (request === loadingRequest.current) setLoading(false)
-    }
-  }, [es, tab, ideaStatus, draftStatus, viewKey, refreshPublishing])
+        if (generation !== latestLoad.current) return
+        // Apply a complete section snapshot together. One failed request leaves
+        // every prior collection, cursor and the current dashboard untouched.
+        for (const { path, data } of payloads) {
+          switch (path) {
+            case "dashboard":
+              setDashboard(data)
+              break
+            case "radar":
+              setRadarItems(data.items)
+              {
+                const active = data.batches.find((batch: { status: string }) =>
+                  ["PENDING", "RUNNING"].includes(batch.status),
+                )
+                const latestTrends = data.batches.find(
+                  (batch: { scope: string }) =>
+                    ["TRENDS", "FULL"].includes(batch.scope),
+                )
+                const sampled =
+                  active && active.scope !== "PROJECTS" ? active : latestTrends
+                setRadarResearchScope(
+                  ["TRENDS", "PROJECTS", "FULL"].includes(active?.scope)
+                    ? active.scope
+                    : undefined,
+                )
+                setRadarSampleFrames(
+                  Array.isArray(sampled?.progress?.frames)
+                    ? sampled.progress.frames.filter(
+                        (frame: RadarSampleFrame) =>
+                          frame &&
+                          /^(LINKEDIN|INSTAGRAM|TIKTOK|FACEBOOK):(SERVICE_TREND|CHANNEL_TREND)$/.test(
+                            frame.key,
+                          ) &&
+                          [frame.current, frame.baseline].every(
+                            (n) => Number.isInteger(n) && n >= 0 && n <= 10,
+                          ),
+                      )
+                    : [],
+                )
+                setRadarIncomplete(latestTrends?.status === "PARTIAL")
+              }
+              setRadarPieces(data.adaptations || [])
+              setRadarSchedule(data.schedule || null)
+              setRadarRunning(
+                data.batches.some((batch: { status: string }) =>
+                  ["PENDING", "RUNNING"].includes(batch.status),
+                ),
+              )
+              break
+            case "ideas":
+              setIdeas(data.items)
+              setPages((previous) => ({
+                ...previous,
+                ideas: {
+                  hasMore: Boolean(data.hasMore),
+                  nextCursor:
+                    typeof data.nextCursor === "string"
+                      ? data.nextCursor
+                      : null,
+                },
+              }))
+              break
+            case "drafts":
+              setDrafts((previous) => [
+                ...data.items,
+                ...previous.filter(
+                  (draft) =>
+                    openDraftIds.current.has(draft.id) &&
+                    !data.items.some((item: Draft) => item.id === draft.id),
+                ),
+              ])
+              setPages((previous) => ({
+                ...previous,
+                drafts: {
+                  hasMore: Boolean(data.hasMore),
+                  nextCursor:
+                    typeof data.nextCursor === "string"
+                      ? data.nextCursor
+                      : null,
+                },
+              }))
+              break
+            case "assets":
+              setAssets(data.items)
+              break
+            case "interactions":
+              setInteractions(data.items)
+              break
+            case "response_suggestions":
+              setResponses(data.items)
+              break
+            case "calendar":
+              setCalendar(data.items)
+              break
+            case "ad_proposals":
+              setAds(data.items)
+              break
+            case "metric_snapshots":
+              setMetrics(data.items)
+              break
+            case "channel_snapshots":
+              setChannelSnapshots(data.items)
+              break
+          }
+        }
+        void refreshPublishing()
+        setLoadedView(viewKey)
+        setError("")
+      } catch {
+        if (generation === latestLoad.current)
+          setError(
+            es
+              ? "No pudimos cargar esta sección. Puedes reintentar sin perder lo que escribiste."
+              : "We could not load this section. You can retry without losing your input.",
+          )
+      } finally {
+        if (request === loadingRequest.current) setLoading(false)
+      }
+    },
+    [es, tab, ideaStatus, draftStatus, viewKey, refreshPublishing],
+  )
   async function loadMore(kind: "ideas" | "drafts") {
     const cursor = pages[kind].nextCursor
     if (!cursor || busy) return
@@ -681,6 +757,34 @@ export function PresencePageView({
     }, 15000)
     return () => clearInterval(timer)
   }, [tab, load, editingDrafts.size, feedbackEditing.size, planEditing])
+  useEffect(() => {
+    if (tab !== "ideas") return
+    // A run may start on HP while this view is idle. Refresh the inventory
+    // even before we know about that run, and resume promptly on return.
+    let reading = false
+    const refresh = async () => {
+      if (reading || document.visibilityState === "hidden") return
+      reading = true
+      try {
+        await load(true)
+      } finally {
+        reading = false
+      }
+    }
+    const timer = window.setInterval(() => void refresh(), 15000)
+    const onVisible = () => {
+      void refresh()
+    }
+    window.addEventListener("focus", onVisible)
+    window.addEventListener("pageshow", onVisible)
+    document.addEventListener("visibilitychange", onVisible)
+    return () => {
+      window.clearInterval(timer)
+      window.removeEventListener("focus", onVisible)
+      window.removeEventListener("pageshow", onVisible)
+      document.removeEventListener("visibilitychange", onVisible)
+    }
+  }, [tab, load])
   async function post(path: string, payload: Record<string, unknown>) {
     const form = pendingForm.current
     pendingForm.current = null
@@ -1187,7 +1291,7 @@ export function PresencePageView({
     void load()
   }
   async function lifecycle(
-    kind: "ideas" | "drafts",
+    kind: "ideas" | "drafts" | "radar",
     item: { id: string; updated_at?: string },
     action:
       "archive" | "discard" | "restore" | "priority" | "reopen-for-publication",
@@ -1241,7 +1345,10 @@ export function PresencePageView({
         draftTitle(draft),
       )
   }
-  function priorityControls(kind: "ideas" | "drafts", item: Idea | Draft) {
+  function priorityControls(
+    kind: "ideas" | "drafts" | "radar",
+    item: Idea | Draft,
+  ) {
     const parentHigh =
       kind === "drafts" &&
       ideas.some(
@@ -1303,7 +1410,7 @@ export function PresencePageView({
   }
   const nav = [
     ["direction", "Rumbo", null],
-    ["ideas", "Investigación", dashboard?.ideas],
+    ["ideas", "Radar", null],
     ["drafts", "Adaptación", dashboard?.activeAwaitingReview],
     ["production", "Producción", dashboard?.activeAssetsAwaitingReview],
     ["overview", "Revisión", dashboard?.activeAwaitingReview],
@@ -1336,7 +1443,7 @@ export function PresencePageView({
             ),
         ),
     )
-  const visibleIdeas = ideas
+  const visibleIdeas = radarItems
     .filter((idea) =>
       ideaStatus === "ARCHIVED"
         ? ["ARCHIVED", "DISCARDED"].includes(idea.status)
@@ -1355,27 +1462,6 @@ export function PresencePageView({
   })
   function ideaReady(idea: Idea) {
     return isIdeaReadyForPlan(idea, dashboard?.workPlan)
-  }
-  function ideaLabel(idea: Idea) {
-    if (["ARCHIVED", "DISCARDED"].includes(idea.status))
-      return es ? "Descartada" : "Discarded"
-    if (idea.status === "RESEARCH_REQUIRED")
-      return es ? "Por investigar" : "Awaiting research"
-    if (idea.status === "BACKLOG") {
-      if (
-        !["JORGE", "DEV01_HQ"].includes(idea.origin || "") ||
-        !idea.evidence?.trim()
-      )
-        return es ? "Falta respaldo" : "Evidence needed"
-      return ideaReady(idea)
-        ? es
-          ? "Lista para preparar"
-          : "Ready to prepare"
-        : es
-          ? "Revisar enfoque"
-          : "Review the direction"
-    }
-    return es ? "Registrada" : "Recorded"
   }
   const qualifiedIdeas = ideas.filter(ideaReady)
   const draftPlatforms = Object.entries(platformNames).filter(
@@ -1639,6 +1725,58 @@ export function PresencePageView({
     const timer = window.setInterval(() => void refreshPublishing(), 15000)
     return () => window.clearInterval(timer)
   }, [publicationJobs, hasBrowserChannels, refreshPublishing])
+  const hasLocalRuntime = dashboard?.localRuntime !== undefined
+  const runtimeUnavailable = dashboard?.localRuntime?.available === false
+  const activeEngineRun = runtimeUnavailable
+    ? undefined
+    : dashboard?.latestRuns.find((run) => run.status === "RUNNING")
+  const hasActiveEngineRun = Boolean(activeEngineRun)
+  useEffect(() => {
+    if (!hasLocalRuntime) return
+    let disposed = false,
+      reading = false
+    const refreshRuntime = async () => {
+      if (reading || document.visibilityState === "hidden") return
+      reading = true
+      try {
+        const response = await fetch(`${endpoint}/dashboard`, {
+          cache: "no-store",
+        })
+        if (!response.ok) return
+        const data = await response.json()
+        if (!disposed && Array.isArray(data.latestRuns) && data.localRuntime)
+          setDashboard((current) =>
+            current
+              ? {
+                  ...current,
+                  latestRuns: data.latestRuns,
+                  localRuntime: data.localRuntime,
+                }
+              : current,
+          )
+      } catch {
+        /* The next focus or active-run refresh can retry. */
+      } finally {
+        reading = false
+      }
+    }
+    const onVisible = () => {
+      if (document.visibilityState === "visible") void refreshRuntime()
+    }
+    const timer = hasActiveEngineRun
+      ? window.setInterval(() => void refreshRuntime(), 15000)
+      : null
+    window.addEventListener("focus", onVisible)
+    window.addEventListener("pageshow", onVisible)
+    document.addEventListener("visibilitychange", onVisible)
+    return () => {
+      disposed = true
+      if (timer) window.clearInterval(timer)
+      window.removeEventListener("focus", onVisible)
+      window.removeEventListener("pageshow", onVisible)
+      document.removeEventListener("visibilitychange", onVisible)
+    }
+  }, [hasLocalRuntime, hasActiveEngineRun])
   const recommendedIdea = ideas.find((i) => i.id === recommended?.idea_id)
   const recommendedAssets = assets.filter(
     (a) =>
@@ -1655,29 +1793,41 @@ export function PresencePageView({
           engine="presence"
           locale={locale}
           label={es ? "Actividad del Engine" : "Engine activity"}
-          active={Boolean(
-            dashboard?.latestRuns.some((run) => run.status === "RUNNING"),
-          )}
+          active={
+            hasActiveEngineRun && activeEngineRun?.control_state !== "PAUSED"
+          }
           status={
             !dashboard
               ? es
                 ? "Consultando…"
                 : "Checking…"
-              : dashboard.latestRuns.some((run) => run.status === "RUNNING")
+              : runtimeUnavailable
                 ? es
-                  ? "En curso"
-                  : "Running"
-                : dashboard.manualRequest?.status === "PENDING"
+                  ? "Sin conexión"
+                  : "Unavailable"
+                : activeEngineRun?.control_intent === "CANCELLED"
                   ? es
-                    ? "Solicitud pendiente"
-                    : "Request pending"
-                  : dashboard.manualRequest?.status === "CLAIMED"
+                    ? "Terminando…"
+                    : "Finishing…"
+                  : activeEngineRun?.control_state === "PAUSED"
                     ? es
-                      ? "Señal recibida"
-                      : "Signal received"
-                    : es
-                      ? "En espera"
-                      : "Standing by"
+                      ? "En pausa"
+                      : "Paused"
+                    : hasActiveEngineRun
+                      ? es
+                        ? "En curso"
+                        : "Running"
+                      : dashboard.manualRequest?.status === "PENDING"
+                        ? es
+                          ? "Solicitud pendiente"
+                          : "Request pending"
+                        : dashboard.manualRequest?.status === "CLAIMED"
+                          ? es
+                            ? "Señal recibida"
+                            : "Signal received"
+                          : es
+                            ? "En espera"
+                            : "Standing by"
           }
         >
           <p className="presence__eyebrow">
@@ -1855,7 +2005,7 @@ export function PresencePageView({
                     {index + 1}
                   </b>
                   <span className="phase-name">{label}</span>
-                  {count !== null && (
+                  {count !== null && (count === undefined || count > 0) && (
                     <small className="phase-count">{count ?? "—"}</small>
                   )}
                 </button>
@@ -1863,9 +2013,7 @@ export function PresencePageView({
             </nav>
           </div>
           {localPreview && (
-            <p className="presence__preview-note">
-              Vista local · Cambios sólo en este entorno
-            </p>
+            <p className="presence__preview-note">Vista local de la interfaz</p>
           )}
 
           <div className="presence__masthead">
@@ -1878,22 +2026,10 @@ export function PresencePageView({
               <div>
                 <p className="presence__eyebrow">PRESENCE ENGINE</p>
                 <h1>
-                  {tab === "direction"
-                    ? es
-                      ? "Creemos con intención."
-                      : "Create with intention."
-                    : es
-                      ? "Tu próxima buena publicación."
-                      : "Your next great post."}
+                  {es ? "Creemos con intención." : "Create with intention."}
                 </h1>
-                <p>
-                  {es
-                    ? tab === "direction"
-                      ? "Un público claro. Una oferta útil. Un propósito para cada canal."
-                      : "Mira cómo se verá, decide si conecta con tu público y dale tu toque. Las ideas nacen de lo que hacemos en Brunova."
-                    : "See how it will look, decide if it connects with your audience, and add your touch. Ideas come from our work at Brunova."}
-                </p>
-                {canManage && (
+                <p>{stageContext[tab]![es ? "es" : "en"][1]}</p>
+                {canManage && tab === "direction" && (
                   <div className="presence__manual-launch">
                     <button type="button" onClick={() => setTab("ideas")}>
                       {es ? "Agregar mi idea" : "Add my idea"}
@@ -1904,14 +2040,14 @@ export function PresencePageView({
                   </div>
                 )}
               </div>
-              <div className="presence__hero-stat">
-                <strong>{dashboard?.activeAwaitingReview ?? "—"}</strong>
-                <span>
-                  {es
-                    ? "piezas para darles tu visto bueno"
-                    : "pieces ready for your eye"}
-                </span>
-              </div>
+              {tab === "overview" && !!dashboard?.activeAwaitingReview && (
+                <div className="presence__hero-stat">
+                  <strong>{dashboard.activeAwaitingReview}</strong>
+                  <span>
+                    {es ? "publicaciones por revisar" : "posts to review"}
+                  </span>
+                </div>
+              )}
             </section>
           </div>
           {["results", "community", "ads"].includes(tab) && (
@@ -2141,11 +2277,12 @@ export function PresencePageView({
           {(tab === "publishing" || tab === "verification") && !loading && (
             <PublicationStage
               verification={tab === "verification"}
+              activePlatforms={dashboard?.activePlatforms}
               drafts={drafts}
               onReview={() => setTab("overview")}
             />
           )}
-          {tab !== "direction" && dashboard && (
+          {tab !== "direction" && tab !== "ideas" && dashboard && (
             <FloatingEditorial
               section={
                 nav.find((item) => item[0] === tab)?.[1] || "Seguimiento"
@@ -2175,21 +2312,14 @@ export function PresencePageView({
                             ? "Todas las etapas"
                             : displayStatus(draftStatus, es),
                       }
-                    : tab === "ideas"
+                    : tab === "production"
                       ? {
                           status:
-                            ideaStatus === "ACTIVE"
-                              ? "Ideas activas"
-                              : "Descartadas",
+                            assetStatus === "ALL"
+                              ? "Todos los estados"
+                              : displayStatus(assetStatus, es),
                         }
-                      : tab === "production"
-                        ? {
-                            status:
-                              assetStatus === "ALL"
-                                ? "Todos los estados"
-                                : displayStatus(assetStatus, es),
-                          }
-                        : {},
+                      : {},
                 visibleItems:
                   tab === "drafts"
                     ? visibleDrafts.slice(0, 8).map((item) => ({
@@ -2198,44 +2328,36 @@ export function PresencePageView({
                         status: displayStatus(item.status, es),
                         text: item.body.slice(0, 650),
                       }))
-                    : tab === "ideas"
-                      ? visibleIdeas.slice(0, 8).map((item) => ({
-                          id: item.id,
-                          title: item.title,
-                          angle: item.angle.slice(0, 400),
-                          status: item.status,
-                        }))
-                      : tab === "overview" && recommended
-                        ? [
-                            {
-                              id: recommended.id,
-                              channel: platformNames[recommended.platform],
-                              status: displayStatus(recommended.status, es),
-                              text: recommended.body.slice(0, 1200),
-                            },
-                          ]
-                        : tab === "production"
-                          ? visibleAssets.slice(0, 8).map((item) => ({
-                              id: item.id,
-                              draftId: item.draft_id,
-                              kind: item.kind,
-                              status: item.status,
-                            }))
-                          : [],
+                    : tab === "overview" && recommended
+                      ? [
+                          {
+                            id: recommended.id,
+                            channel: platformNames[recommended.platform],
+                            status: displayStatus(recommended.status, es),
+                            text: recommended.body.slice(0, 1200),
+                          },
+                        ]
+                      : tab === "production"
+                        ? visibleAssets.slice(0, 8).map((item) => ({
+                            id: item.id,
+                            draftId: item.draft_id,
+                            kind: item.kind,
+                            status: item.status,
+                          }))
+                        : [],
                 visibleItemCount:
                   tab === "drafts"
                     ? visibleDrafts.length
-                    : tab === "ideas"
-                      ? visibleIdeas.length
-                      : tab === "production"
-                        ? visibleAssets.length
-                        : undefined,
+                    : tab === "production"
+                      ? visibleAssets.length
+                      : undefined,
               }}
             />
           )}
           {tab === "direction" &&
             (dashboard ? (
               <ChannelDirection
+                actor={session.actor.email}
                 plan={dashboard.workPlan}
                 drafts={drafts}
                 onReview={(channel, status) => {
@@ -2598,230 +2720,96 @@ export function PresencePageView({
             </div>
           )}
           {tab === "ideas" && (
-            <div className="presence__grid" aria-busy={loading}>
-              {canManage && (
-                <ManualEntry
-                  id="presence-add-idea"
-                  title={es ? "Agregar mi idea" : "Add my idea"}
-                  description={
-                    es
-                      ? "Cuéntanos qué quieres comunicar. El equipo investigará cómo respaldarlo."
-                      : "Tell us what you want to communicate. The team will research the supporting evidence."
-                  }
-                  savedLabel={
-                    es
-                      ? "Idea guardada · por investigar"
-                      : "Idea saved · awaiting research"
-                  }
-                >
-                  <form
-                    onSubmit={(event) => {
-                      const data = formValues(event)
-                      void post("ideas/intake", {
-                        title: data.title,
-                        brief: data.brief,
-                        priority: data.priority,
-                        ...(String(data.sourceUrl).trim()
-                          ? { sourceUrl: data.sourceUrl }
-                          : {}),
-                        ...(String(data.sourceNote).trim()
-                          ? { sourceNote: data.sourceNote }
-                          : {}),
-                      })
-                    }}
-                  >
-                    <label>
-                      {es
-                        ? "¿De qué quieres hablar?"
-                        : "What do you want to talk about?"}
-                      <input
-                        name="title"
-                        required
-                        maxLength={160}
-                        placeholder={
-                          es
-                            ? "Por ejemplo: menos trabajo copiando datos"
-                            : "For example: less time copying data"
-                        }
-                      />
-                    </label>
-                    <label>
-                      {es ? "Cuéntanos la idea" : "Tell us your idea"}
-                      <textarea
-                        name="brief"
-                        required
-                        minLength={10}
-                        maxLength={1000}
-                        rows={4}
-                        placeholder={
-                          es
-                            ? "Una situación, algo que aprendiste o lo que te gustaría mostrar…"
-                            : "A situation, something you learned, or what you would like to show…"
-                        }
-                      />
-                    </label>
-                    <label>
-                      {es ? "Prioridad" : "Priority"}
-                      <select name="priority">
-                        <option value="NORMAL">
-                          {es ? "Normal" : "Normal"}
-                        </option>
-                        <option value="HIGH">
-                          {es
-                            ? "Alta · preparar primero"
-                            : "High · prepare first"}
-                        </option>
-                      </select>
-                    </label>
-                    <details className="presence__provenance">
-                      <summary>
-                        {es
-                          ? "Tengo una fuente (opcional)"
-                          : "I have a source (optional)"}
-                      </summary>
-                      <label>
-                        {es ? "Enlace a la fuente" : "Source link"}
-                        <input
-                          name="sourceUrl"
-                          maxLength={1200}
-                          type="url"
-                          pattern="https://.*"
-                          placeholder="https://"
-                        />
-                      </label>
-                      <label>
-                        {es
-                          ? "¿Qué vale la pena mirar ahí?"
-                          : "What should we look at there?"}
-                        <textarea name="sourceNote" maxLength={1000} />
-                      </label>
-                    </details>
-                    <button disabled={busy}>
-                      {es ? "Guardar para investigar" : "Save for research"}
-                    </button>
-                  </form>
-                </ManualEntry>
-              )}
-
-              <section className="presence__panel presence__panel--full">
-                <p className="presence__eyebrow">
-                  {es ? "INSPIRACIÓN" : "INSPIRATION"}
-                </p>
-                <h2>
-                  {es
-                    ? "Ideas para la próxima publicación"
-                    : "Ideas for the next post"}
-                </h2>
-                <div
-                  className="presence__filters"
-                  role="group"
-                  aria-label={es ? "Estado de las ideas" : "Idea status"}
-                >
-                  <button
-                    type="button"
-                    aria-pressed={ideaStatus === "ACTIVE"}
-                    onClick={() => setIdeaStatus("ACTIVE")}
-                  >
-                    {es ? "Ideas activas" : "Active ideas"}
-                  </button>
-                  <button
-                    type="button"
-                    aria-pressed={ideaStatus === "ARCHIVED"}
-                    onClick={() => setIdeaStatus("ARCHIVED")}
-                  >
-                    {es ? "Descartadas" : "Discarded"}
-                  </button>
-                </div>
-                {visibleIdeas.map((idea) => (
-                  <article className="presence__row" key={idea.id}>
-                    <span className="presence__badge">{ideaLabel(idea)}</span>
-                    <h3>{idea.title}</h3>
-                    {idea.angle && (
-                      <p className="presence__idea-angle">
-                        {idea.angle.length > 240
-                          ? `${idea.angle.slice(0, 240)}…`
-                          : idea.angle}
-                      </p>
-                    )}
-                    {!["ARCHIVED", "DISCARDED"].includes(idea.status) &&
-                      priorityControls("ideas", idea)}
-                    <details className="presence__provenance">
-                      <summary>
-                        {es ? "Enfoque y fuentes" : "Angle and sources"}
-                      </summary>
-                      {idea.angle.length > 240 && <p>{idea.angle}</p>}
-                      {idea.audience && (
-                        <p>
-                          <strong>{es ? "Para quién" : "For whom"}</strong>
-                          <br />
-                          {idea.audience}
-                        </p>
-                      )}
-                      {idea.source_note && <p>{idea.source_note}</p>}
-                      {idea.evidence && <p>{idea.evidence}</p>}
-                      {idea.source_url && (
-                        <a
-                          href={idea.source_url}
-                          target="_blank"
-                          rel="noreferrer"
-                        >
-                          {es ? "Consultar fuente" : "View source"}
-                        </a>
-                      )}
-                      <p>
-                        {new Date(idea.created_at).toLocaleDateString(locale)}
-                      </p>
-                    </details>
-                    {canManage && (
-                      <RecoveryActions
-                        description={
-                          es
-                            ? "Esta idea saldrá de la cola. Sus publicaciones existentes se conservan."
-                            : "This idea will leave the queue. Its existing posts will be preserved."
-                        }
-                        key={`ideas:${idea.id}:${idea.updated_at}`}
-                        locale={locale}
-                        entityLabel={es ? "idea" : "idea"}
-                        itemTitle={idea.title}
-                        busy={busy}
-                        discarded={["ARCHIVED", "DISCARDED"].includes(
-                          idea.status,
-                        )}
-                        onDiscard={() =>
-                          lifecycle("ideas", idea, "archive", idea.title)
-                        }
-                        onRestore={() =>
-                          lifecycle("ideas", idea, "restore", idea.title)
-                        }
-                      />
-                    )}
-                  </article>
-                ))}
-                {pages.ideas.hasMore && (
-                  <button
-                    type="button"
-                    disabled={busy || !pages.ideas.nextCursor}
-                    onClick={() => void loadMore("ideas")}
-                  >
-                    {es ? "Cargar más ideas" : "Load more ideas"}
-                  </button>
-                )}
-                {canShowEmpty && !visibleIdeas.length && (
-                  <p className="presence__muted">
-                    {ideaStatus === "ARCHIVED"
-                      ? es
-                        ? "No hay ideas descartadas. Las que descartes aparecerán aquí para recuperarlas."
-                        : "No discarded ideas. Anything you discard will appear here for recovery."
-                      : es
-                        ? "Agrega una idea arriba; el equipo buscará cómo desarrollarla."
-                        : "Add an idea above; the team will research how to develop it."}
-                  </p>
-                )}
-              </section>
-            </div>
+            <Exploration
+              locale={locale}
+              items={visibleIdeas}
+              researching={radarRunning}
+              researchPaused={activeEngineRun?.control_state === "PAUSED"}
+              researchScope={radarResearchScope}
+              sampleFrames={radarSampleFrames}
+              incomplete={radarIncomplete}
+              activePlatforms={dashboard?.activePlatforms || []}
+              loading={loading}
+              busy={busy}
+              archived={ideaStatus === "ARCHIVED"}
+              canManage={canManage}
+              onArchived={(value) =>
+                setIdeaStatus(value ? "ARCHIVED" : "ACTIVE")
+              }
+              onInterest={(item, priority) =>
+                lifecycle(
+                  "radar",
+                  item as Idea,
+                  "priority",
+                  item.title,
+                  priority,
+                )
+              }
+              onDirection={() => setTab("direction")}
+              schedule={radarSchedule}
+              onStartAdapt={async (item: Finding, platform: string) => {
+                const result = await post(`radar/${item.id}/adapt`, {
+                  expectedUpdatedAt: (item as Idea).updated_at,
+                  platform,
+                  title: item.usage_count
+                    ? `${item.title.slice(0, 140)} · Variante ${item.usage_count + 1}`
+                    : item.title.slice(0, 160),
+                })
+                const adaptation = result?.adaptation as
+                  { ideaId?: string } | undefined
+                if (adaptation?.ideaId) {
+                  setSelectedRadarIdea(adaptation.ideaId)
+                  setTab("drafts")
+                }
+                return result
+              }}
+              onUsage={(item, action) =>
+                post(`radar/${item.id}/${action}`, {
+                  expectedUpdatedAt: (item as Idea).updated_at,
+                })
+              }
+              onAdapt={(ideaId) => {
+                if (ideaId) setSelectedRadarIdea(ideaId)
+                setTab("drafts")
+              }}
+              recovery={(item) =>
+                canManage && (
+                  <RecoveryActions
+                    key={`radar:${item.id}`}
+                    locale={locale}
+                    entityLabel={es ? "hallazgo" : "finding"}
+                    itemTitle={item.title}
+                    description={
+                      es
+                        ? "Lo apartaremos de los hallazgos activos. Podrás recuperarlo en Descartados; sus publicaciones se conservan."
+                        : "Remove from active findings. You can restore it from Discarded; existing posts are preserved."
+                    }
+                    busy={busy}
+                    discarded={["ARCHIVED", "DISCARDED"].includes(item.status)}
+                    onDiscard={() =>
+                      lifecycle("radar", item as Idea, "archive", item.title)
+                    }
+                    onRestore={() =>
+                      lifecycle("radar", item as Idea, "restore", item.title)
+                    }
+                  />
+                )
+              }
+            />
           )}
           {tab === "drafts" && (
             <div className="presence__grid" aria-busy={loading}>
+              <RadarAdaptations
+                pieces={radarPieces}
+                selectedIdeaId={selectedRadarIdea}
+                onSelect={setSelectedRadarIdea}
+                busy={busy}
+                es={es}
+                onSubmit={async (values) =>
+                  Boolean(await post("drafts", values))
+                }
+              />
+
               {canManage && (
                 <ManualEntry
                   id="presence-add-draft"

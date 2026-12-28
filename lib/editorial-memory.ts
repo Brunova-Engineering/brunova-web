@@ -6,16 +6,31 @@ import {
   turnSchema,
   type EditorialTurn,
 } from "@/lib/presence-editorial"
+import {
+  referenceInputSchema,
+  normalizeReferenceUrl,
+  type CreativeReference,
+} from "@/lib/presence-references"
 const fieldsSchema = z.partialRecord(z.enum(fieldKeys), z.string().max(1200))
 export const memoryCommandSchema = z.object({
   commandId: z.string().min(8).max(100),
   section: z.string().min(1).max(80),
   channel: z.enum(["LinkedIn", "Instagram", "TikTok", "Facebook", "General"]),
-  operation: z.enum(["field", "append", "mark", "import"]),
+  operation: z.enum([
+    "field",
+    "append",
+    "mark",
+    "import",
+    "reference-upsert",
+    "reference-remove",
+  ]),
   field: z.enum(fieldKeys).optional(),
   value: z.string().max(1200).optional(),
   expectedValue: z.string().max(1200).optional(),
   seedFields: fieldsSchema.optional(),
+  reference: referenceInputSchema.optional(),
+  referenceId: z.string().uuid().optional(),
+  expectedUpdatedAt: z.string().datetime().nullable().optional(),
   turns: z.array(turnSchema).max(40).optional(),
   turnId: z.string().max(100).optional(),
   disposition: z.enum(["accepted", "dismissed"]).optional(),
@@ -27,6 +42,7 @@ type StoredTurn = EditorialTurn & {
 }
 export type EditorialMemory = {
   version: number
+  references?: CreativeReference[]
   fields: Partial<Record<(typeof fieldKeys)[number], string>>
   turns: StoredTurn[]
   decisions: {
@@ -48,6 +64,7 @@ type RedisCommands = {
 }
 const empty = (): EditorialMemory => ({
   version: 0,
+  references: [],
   fields: {},
   turns: [],
   decisions: [],
@@ -70,7 +87,8 @@ export function createEditorialMemoryStore(
       .digest("hex")
   async function read(section: string, channel: string) {
     const raw = await redis.get(key(section, channel))
-    return raw ? (JSON.parse(raw) as EditorialMemory) : empty()
+    const state = raw ? (JSON.parse(raw) as EditorialMemory) : empty()
+    return { ...state, references: state.references || [] }
   }
   async function mutate(
     input: z.infer<typeof memoryCommandSchema>,
@@ -83,7 +101,54 @@ export function createEditorialMemoryStore(
         state: EditorialMemory = raw ? JSON.parse(raw) : empty()
       if (state.commands.includes(parsed.commandId)) return state
       const now = new Date().toISOString()
-      if (parsed.operation === "import") {
+      if (
+        parsed.operation === "reference-upsert" ||
+        parsed.operation === "reference-remove"
+      ) {
+        if (
+          parsed.section !== "Rumbo" ||
+          parsed.channel === "General" ||
+          parsed.expectedUpdatedAt === undefined
+        )
+          throw Error("INVALID_INPUT")
+        const items = state.references || []
+        const id =
+          parsed.operation === "reference-upsert"
+            ? parsed.reference?.id
+            : parsed.referenceId
+        if (!id) throw Error("INVALID_INPUT")
+        const previous = items.find((item) => item.id === id)
+        if ((previous?.updatedAt ?? null) !== parsed.expectedUpdatedAt)
+          throw Error("MEMORY_CONFLICT")
+        if (parsed.operation === "reference-remove") {
+          if (!previous) throw Error("MEMORY_CONFLICT")
+          state.references = items.filter((item) => item.id !== id)
+        } else {
+          if (!parsed.reference) throw Error("INVALID_INPUT")
+          const url = normalizeReferenceUrl(
+            parsed.reference.url,
+            parsed.channel,
+          )
+          if (items.some((item) => item.id !== id && item.url === url))
+            throw Error("REFERENCE_EXISTS")
+          if (!previous && items.length >= 30) throw Error("REFERENCE_LIMIT")
+          const item = {
+            ...parsed.reference,
+            url,
+            aspects: [...new Set(parsed.reference.aspects)],
+            actor,
+            updatedAt: new Date(
+              Math.max(
+                Date.now(),
+                previous ? Date.parse(previous.updatedAt) + 1 : 0,
+              ),
+            ).toISOString(),
+          }
+          state.references = previous
+            ? items.map((old) => (old.id === id ? item : old))
+            : [...items, item]
+        }
+      } else if (parsed.operation === "import") {
         if (state.version > 0) return state
         state.fields = parsed.seedFields || {}
         state.turns = (parsed.turns || []).map((turn, index) => ({

@@ -11,13 +11,19 @@ export function PublicationStage({
   verification,
   drafts,
   onReview,
+  activePlatforms,
 }: {
   verification: boolean
   drafts: Piece[]
+  activePlatforms?: string[]
   onReview: () => void
 }) {
   const published = drafts.filter((item) => item.status === "PUBLISHED")
-  const pending = drafts.filter((item) => item.status === "IN_REVIEW")
+  const pending = drafts.filter(
+    (item) =>
+      item.status === "IN_REVIEW" &&
+      (!activePlatforms || activePlatforms.includes(item.platform)),
+  )
   return (
     <section
       className="presence__panel phase-workspace"
@@ -36,10 +42,16 @@ export function PublicationStage({
           ? "Aquí reunimos las publicaciones registradas y su enlace original. El seguimiento de resultados viene después."
           : "Primero revisamos la pieza completa. Después confirmamos la cuenta, el momento y el resultado."}
       </p>
-      {!verification && (
+      {!verification && pending.length > 0 && (
         <div className="phase-workspace__next">
           <div>
-            <strong>{pending.length} propuestas esperan tu revisión</strong>
+            <strong>
+              {pending.length}{" "}
+              {pending.length === 1
+                ? "publicación espera"
+                : "publicaciones esperan"}{" "}
+              tu revisión
+            </strong>
             <p>
               El siguiente paso es decidir sobre texto e imagen o video juntos.
             </p>
@@ -49,10 +61,14 @@ export function PublicationStage({
           </button>
         </div>
       )}
-      <h3>
-        {published.length} publicación
-        {published.length === 1 ? " registrada" : "es registradas"}
-      </h3>
+      {published.length > 0 && (
+        <h3>
+          {published.length}{" "}
+          {published.length === 1
+            ? "publicación registrada"
+            : "publicaciones registradas"}
+        </h3>
+      )}
       {published.length ? (
         published.map((piece) => (
           <article key={piece.id} className="phase-workspace__receipt">

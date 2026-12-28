@@ -138,9 +138,7 @@ describe("direct editing and AI acceptance", () => {
   })
   it("hides every zero-count shortcut instead of rendering inert statistics", () => {
     mount()
-    expect(
-      screen.getByText("Piezas de LinkedIn que están registradas en Presence."),
-    ).toBeVisible()
+    expect(screen.getByText("Preparado para empezar")).toBeVisible()
     expect(
       screen.queryByRole("button", {
         name: /publicaciones por revisar en LinkedIn/,
@@ -156,7 +154,7 @@ describe("direct editing and AI acceptance", () => {
     ).toBeNull()
     expect(
       screen.getByText(
-        "Cuando haya piezas por revisar, con cambios o publicadas, las verás aquí.",
+        "Aún no hay propuestas de LinkedIn por revisar. Empieza reuniendo referencias e ideas para este canal.",
       ),
     ).toBeVisible()
   })

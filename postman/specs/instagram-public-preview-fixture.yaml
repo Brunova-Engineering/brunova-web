@@ -1,0 +1,21 @@
+openapi: 3.0.3
+info:
+  title: Public embed failure fixture (not provider specification)
+  version: 1.0.0
+servers:
+  - url: https://www.instagram.com
+paths:
+  /p/{shortcode}/embed/:
+    get:
+      parameters:
+        - in: path
+          name: shortcode
+          required: true
+          schema: { type: string }
+      responses:
+        "429":
+          description: Rate limited public embed fixture
+          content:
+            text/html:
+              schema: { type: string }
+              example: "<html>Temporarily unavailable</html>"

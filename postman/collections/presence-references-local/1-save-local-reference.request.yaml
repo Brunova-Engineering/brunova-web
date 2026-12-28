@@ -1,0 +1,17 @@
+$kind: http-request
+name: Save local reference
+order: 1000
+method: POST
+url: "{{baseUrl}}/api/presence-assistant/memory"
+headers:
+  Content-Type: application/json
+  Origin: "{{baseUrl}}"
+body:
+  type: json
+  content: >-
+    {"commandId": "{{commandId}}", "section": "Rumbo", "channel": "LinkedIn", "operation": "reference-upsert", "reference": {"id": "{{referenceId}}", "url": "https://www.linkedin.com/in/presence-feature-test-{{referenceId}}/", "note": "Temporary local API verification", "aspects": ["Gancho"]}, "expectedUpdatedAt": null}
+scripts:
+  - type: afterResponse
+    language: text/javascript
+    code: |-
+      pm.test('saved with attribution',()=>{pm.response.to.have.status(200);const r=pm.response.json().memory.references.find(x=>x.id===pm.collectionVariables.get('referenceId'));pm.expect(r.note).to.eql('Temporary local API verification');pm.expect(r.actor).to.eql('jorgeaveraf@gmail.com');pm.collectionVariables.set('updatedAt',r.updatedAt);});

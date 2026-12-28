@@ -1,0 +1,12 @@
+$kind: http-request
+name: Native video byte range
+order: 9000
+method: GET
+url: "{{baseUrl}}/api/presence-assistant/reference-preview/media?referenceId={{instagramReferenceId}}"
+headers:
+  Range: bytes=0-31
+scripts:
+  - type: afterResponse
+    language: text/javascript
+    code: |-
+      pm.test('same-origin player receives a bounded video range',()=>{pm.response.to.have.status(206);pm.expect(pm.response.headers.get('Content-Type')).to.include('video/');pm.expect(pm.response.headers.get('Content-Range')).to.match(/^bytes 0-31\//);pm.expect(pm.response.headers.get('Content-Length')).to.eql('32');});

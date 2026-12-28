@@ -1627,11 +1627,10 @@
 
 @media (min-width: 1001px) {
   .direction__sidebar {
-    position: sticky;
-    top: 168px;
-    max-height: calc(100dvh - 190px);
-    overflow-y: auto;
-    scrollbar-width: thin;
+    position: static;
+    max-height: none;
+    overflow: visible;
+    align-self: start;
   }
 }
 @media (max-width: 1000px) {
@@ -2302,5 +2301,170 @@
   .presence .direction .direction__channels button > span:last-child {
     min-width: 0;
     white-space: normal;
+  }
+}
+
+/* Channel intelligence sits beside the strategy it describes, above its definitions. */
+.direction .direction__pulse {
+  margin: 0 0 26px;
+  padding: 24px;
+  border-radius: 20px;
+  background: linear-gradient(
+    120deg,
+    color-mix(in srgb, #9bc8b0 10%, var(--direction-surface)),
+    var(--direction-surface)
+  );
+}
+.direction__pulse h4 {
+  margin: 10px 0 12px;
+  font-size: 21px;
+  font-weight: 550;
+  line-height: 1.35;
+  color: var(--direction-text);
+}
+.direction__pulse .direction__overview-priority {
+  float: right;
+  display: flex;
+  gap: 8px;
+  margin: 0 0 10px 16px;
+  font-size: 12px;
+}
+.direction__pulse .direction__overview-intro {
+  clear: both;
+  font-size: 14px;
+  max-width: 65ch;
+  margin-bottom: 16px;
+}
+.direction__pulse .direction__publication-links {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(185px, 1fr));
+  gap: 12px;
+}
+.direction__pulse .direction__publication-links > li {
+  border: 0;
+  padding: 0;
+}
+.presence .direction .direction__pulse .direction__publication-link {
+  height: 100%;
+  padding: 16px;
+  background: color-mix(in srgb, var(--direction-text) 4%, transparent);
+  border: 1px solid var(--direction-border);
+  border-radius: 14px;
+  gap: 10px;
+}
+.direction__pulse .direction__publication-count {
+  font-size: 26px;
+}
+.direction__pulse .direction__publication-copy > span {
+  font-size: 11px;
+}
+.direction__pulse .direction__data-source {
+  margin-top: 14px;
+}
+.direction__research-next .direction__next-stage {
+  padding-top: 0;
+  margin-top: 0;
+}
+.direction__connection {
+  font-size: 12px;
+  color: var(--direction-secondary);
+  max-width: 280px;
+}
+
+.direction__pulse-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+.direction__pulse .direction__overview-priority {
+  float: none;
+  margin: 0;
+}
+.direction__pulse .direction__overview-intro {
+  margin-top: 0;
+}
+.direction__pulse .direction__publication-links > li {
+  border-top: 0;
+}
+.direction .direction__pulse {
+  position: static;
+  top: auto;
+  bottom: auto;
+}
+/* Secondary destinations use the same selected/unselected language as filters. */
+.presence .phase-subnav {
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.presence .phase-subnav button[aria-pressed="false"] {
+  background: transparent;
+  color: var(--color-foreground);
+  border: 1px solid var(--color-border);
+}
+.presence .phase-subnav button[aria-pressed="true"] {
+  background: var(--workspace-selected);
+  color: var(--color-foreground);
+  border: 1px solid var(--presence-accent);
+  box-shadow: inset 0 0 0 1px var(--presence-accent);
+}
+
+/* A bounded, rounded surface rather than a full-width rectangular strip. */
+.presence__phase-slot {
+  top: calc(var(--site-header-height, 80px) + 8px);
+  min-height: 70px;
+  border: 1px solid var(--color-border);
+  border-radius: 22px;
+  background: var(--workspace-surface, var(--color-background));
+  box-shadow: 0 8px 24px #0000001a;
+  overflow: clip;
+}
+.presence .presence__phase-slot .presence__phase-nav {
+  padding: 10px;
+  margin: 0;
+  border: 0;
+  border-radius: inherit;
+}
+@media (max-width: 760px) {
+  .presence__phase-slot {
+    border-radius: 18px;
+  }
+}
+
+/* Softer outer silhouette and quieter edges for the floating journey. */
+.presence__phase-slot {
+  border-radius: 36px;
+  border-color: color-mix(in srgb, var(--color-border) 45%, transparent);
+  box-shadow: 0 8px 30px #00000012;
+}
+.presence .presence__phase-nav button {
+  border-radius: 22px;
+}
+.presence .presence__phase-nav button.active {
+  border-color: color-mix(in srgb, var(--color-border) 50%, transparent);
+}
+@media (max-width: 760px) {
+  .presence__phase-slot {
+    border-radius: 30px;
+  }
+}
+/* Keep touch/keyboard scrolling without native scrollbar tracks hardening the curves. */
+.presence .presence__phase-nav,
+.direction__channels {
+  scrollbar-width: none;
+}
+.presence .presence__phase-nav::-webkit-scrollbar,
+.direction__channels::-webkit-scrollbar {
+  display: none;
+}
+/* Match the established channel cards exactly instead of a capsule radius. */
+.presence__phase-slot,
+.presence .presence__phase-nav button {
+  border-radius: 14px;
+}
+@media (max-width: 760px) {
+  .presence__phase-slot {
+    border-radius: 14px;
   }
 }

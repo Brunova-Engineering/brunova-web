@@ -1,0 +1,22 @@
+version: 1
+id: 21551191-5433-480d-836e-0df8f964291d
+name: Public embed failure fixture (not provider specification)
+slug: public-embed-failure-fixture-not
+protocol: http
+interceptRequests: true
+port: 4500
+origin:
+  - www.instagram.com
+scenarios:
+  - name: default
+    path: ./default.js
+    default: true
+generatedFrom:
+  type: spec
+  mode: static
+  path: ../../specs/instagram-public-preview-fixture.yaml
+  specHash: sha256:fa80b9a80a9501344867794996655f4053ecc118b8ac75c15fcb06174afdfd1e
+  handlerHash: sha256:4cd9a0cb41afaffbf4e396ec9a62bb5194805e5dd5c3e035ce7c40a4e9eeb151
+  generator:
+    engine: cli-offline
+    version: 1.97.1

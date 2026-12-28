@@ -1,0 +1,17 @@
+$kind: http-request
+name: Remove local reference
+order: 4000
+method: POST
+url: "{{baseUrl}}/api/presence-assistant/memory"
+headers:
+  Content-Type: application/json
+  Origin: "{{baseUrl}}"
+body:
+  type: json
+  content: >-
+    {"commandId": "{{commandId}}", "section": "Rumbo", "channel": "LinkedIn", "operation": "reference-remove", "referenceId": "{{referenceId}}", "expectedUpdatedAt": "{{updatedAt}}"}
+scripts:
+  - type: afterResponse
+    language: text/javascript
+    code: |-
+      pm.test('only fixture removed',()=>{pm.response.to.have.status(200);pm.expect(pm.response.json().memory.references.some(x=>x.id===pm.collectionVariables.get('referenceId'))).to.eql(false);});

@@ -18,7 +18,10 @@ import {
 import type { EditorialMemory } from "@/lib/editorial-memory"
 const endpoint = "/api/presence-assistant/memory"
 export function useEditorialMemory(section: string, channel: string) {
-  const [memory, setMemory] = useState<EditorialMemory | null>(null)
+  const [snapshot, setSnapshot] = useState<{
+    key: string
+    memory: EditorialMemory
+  } | null>(null)
   const [status, setStatus] = useState<"connecting" | "shared" | "offline">(
     "connecting",
   )
@@ -27,11 +30,19 @@ export function useEditorialMemory(section: string, channel: string) {
   useLayoutEffect(() => {
     current.current = key
   }, [key])
+  const memory = snapshot?.key === key ? snapshot.memory : null
   const pending = useRef(new Map<string, string>())
-  const apply = useCallback((value: EditorialMemory) => {
-    setMemory((old) => (!old || value.version >= old.version ? value : old))
-    setStatus("shared")
-  }, [])
+  const apply = useCallback(
+    (value: EditorialMemory) => {
+      setSnapshot((old) =>
+        !old || old.key !== key || value.version >= old.memory.version
+          ? { key, memory: value }
+          : old,
+      )
+      setStatus("shared")
+    },
+    [key],
+  )
   const save = useCallback(
     async (command: Record<string, unknown>) => {
       const fingerprint = JSON.stringify([section, channel, command]),
@@ -63,7 +74,7 @@ export function useEditorialMemory(section: string, channel: string) {
     let busy = false
     // Changing the subscription clears the previous channel before its first network response.
     // eslint-disable-next-line react-hooks/set-state-in-effect
-    setMemory(null)
+    setSnapshot(null)
     setStatus("connecting")
     async function load() {
       if (busy) return
@@ -127,5 +138,14 @@ export function useEditorialMemory(section: string, channel: string) {
       document.removeEventListener("visibilitychange", visible)
     }
   }, [section, channel, key, apply, save])
-  return { memory, status, save }
+  return {
+    memory,
+    status:
+      status === "offline"
+        ? status
+        : snapshot?.key === key
+          ? status
+          : "connecting",
+    save,
+  }
 }

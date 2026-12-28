@@ -1,0 +1,10 @@
+$kind: http-request
+name: Do not resolve arbitrary URLs
+order: 8000
+method: GET
+url: "{{baseUrl}}/api/presence-assistant/reference-preview?channel=Instagram&referenceId=00000000-0000-4000-8000-000000000000&url=https://example.invalid"
+scripts:
+  - type: afterResponse
+    language: text/javascript
+    code: |-
+      pm.test('only canonical saved references can be resolved',()=>{pm.response.to.have.status(404);pm.expect(pm.response.json().code).to.eql('REFERENCE_NOT_FOUND');});

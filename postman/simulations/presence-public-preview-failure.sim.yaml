@@ -1,0 +1,15 @@
+# Simulation scaffold. Add fault-injection scenarios under each mock, e.g.:
+#   scenarios:
+#     - overrides:
+#         conditions:
+#           latency: { delay_ms: 500 }
+# Then serve it with: postman simulation run <this file>
+
+simulation: presence-public-preview-failure
+routing: path
+mocks:
+  - name: Public embed failure fixture (not provider specification)
+    routeKey: public-embed-failure-fixture-not-provider-specification
+    origin:
+      - www.instagram.com
+    path: postman/mocks/instagram-public-preview-failure
