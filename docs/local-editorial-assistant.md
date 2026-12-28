@@ -2,6 +2,12 @@
 
 Local development only; no deployment authorized. See `presence-editorial-vps.md` for verified VPS infrastructure and the deployment gate.
 
+## Starting the connected local interface
+
+Run `scripts/dev-presence-local.sh` with Node 24 available. It starts the local interface and its two private SSH forwards together, without installing a login service. `scripts/dev-presence-local.sh --check` verifies the existing Rumbo memory and Radar HTTP endpoints. It preserves an already-running server and existing connections rather than replacing them.
+
+Radar uses the loopback forward on 19025 to the existing worker API. Rumbo memory uses 16380 to the existing private Redis container; the SSH key remains restricted to those two destinations and has no shell. Both listeners bind only to 127.0.0.1. The Redis container address is the currently verified address, not a permanent service identity: reverify it after container/network changes. Keep `.env.local` intact and private. This restores the configured server-side memory connection; it does not enable preview mutations against unrelated production resources.
+
 ## Model feedback
 
 `POST /api/local-assistant` (retained route name) accepts mode `chat|improve`, section (1..80), channel (`LinkedIn|Instagram|TikTok|Facebook|General`), context (serialized <=20000), messages (1..12, each user/assistant, <=3000 characters, last role user), and an optional stable commandId for idempotent retries. Entire request <=60000 UTF-8 bytes. Improve requires one field and rough draft (1..1200).
@@ -45,3 +51,7 @@ The channel overview is under the channel description; collection add and per-re
 Verification artifacts: /tmp/presence-final-feature-tests.log (386 passing, 13 skipped before the optional HTTP simulation test was included); /tmp/presence-final-api-proof.log (10/10); /tmp/presence-preview-simulation.log (one intercepted HTTP 429, zero real upstream requests); targeted Redis/player suite 19/19. No synthetic reference remains in the carousel.
 
 Sticky follow-up: the scrolling reference body is clipped at the sticky header's lower edge, updated on passive scroll/resize with requestAnimationFrame and ResizeObserver. This prevents video/iframe content from resurfacing above the header. Empty-channel rails stretch to the strategy's height with transparent unused space; only their header is sticky and the next-stage block remains in normal flow. Live checks on all four channels showed header top 176px unchanged across scroll, while the next-stage block moved; Instagram's video clip advanced from 207px to 388px without leaking above the heading. Final suite: 389 passing, 14 skipped, zero failures. Local feature remains unmerged and undeployed.
+
+### Explorar: isolated local decisions
+
+In development with `PRESENCE_LOCAL_PREVIEW=1`, the existing local `/api/presence/v1` adapter supports only `POST ideas/intake` and `POST ideas/:id/{priority,archive,restore}`. Require a loopback request URL, same Origin and `x-csrf-token: local-preview`; production always returns 404. Other mutations retain `LOCAL_PREVIEW_ONLY` (409). Decisions persist in the ignored `.qa-artifacts/presence-exploration-state.json`, never the production snapshot or upstream service. GET ideas overlays these local decisions. Validate commands, exact expected revision and priority; replay of the same command returns its original receipt, changed command payload conflicts. Intake returns a RESEARCH_REQUIRED finding, never fabricated evidence. Priority backs “Me interesa”; archive remains reversible. These are local UI verification records, not production worker instructions.

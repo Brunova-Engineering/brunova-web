@@ -425,7 +425,10 @@ export function ChambaScoutPanel({ session }: { session: PortalSession }) {
         <div>
           <Link href="/es/portal">← Portal Brunova</Link>
           <p className="brunia-ops__eyebrow">CHAMBASCOUT · CENTRO DE CONTROL</p>
-          <h1>Operación de ChambaScout</h1>
+          <div className="brunia-ops__product-title">
+            <span className="chamba-ops__product-mark" aria-hidden="true"><span /><span /><span /></span>
+            <h1>Operación de ChambaScout</h1>
+          </div>
           <p>Del descubrimiento a la respuesta, con visibilidad y control.</p>
           <a
             className="chamba-ops__product-link"

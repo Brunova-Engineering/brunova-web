@@ -801,13 +801,13 @@ export function ChannelDirection({
             {" "}
             <div className="direction__next-stage">
               <span className="presence__eyebrow">SIGUIENTE ETAPA</span>
-              <h4>Investigar antes de crear.</h4>
+              <h4>Radar antes de crear.</h4>
               <p>
                 Buscar ideas y evidencia que encajen con este rumbo. Después las
                 adaptamos a la red.
               </p>
               <button type="button" onClick={onResearch}>
-                Ir a investigación →
+                Ir al Radar →
               </button>
             </div>
           </aside>

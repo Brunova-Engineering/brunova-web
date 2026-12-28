@@ -1,0 +1,10 @@
+$kind: http-request
+name: Read existing local finding
+order: 1000
+method: GET
+url: "{{baseUrl}}/api/presence/v1/ideas"
+scripts:
+  - type: afterResponse
+    language: text/javascript
+    code: |-
+      pm.test('finding available',()=>{pm.response.to.have.status(200);const item=pm.response.json().items.find(x=>!['ARCHIVED','DISCARDED'].includes(x.status));pm.expect(item).to.be.an('object');pm.collectionVariables.set('itemId',item.id);pm.collectionVariables.set('originalPriority',item.priority || 'NORMAL');pm.collectionVariables.set('expectedUpdatedAt',item.updated_at || '');});

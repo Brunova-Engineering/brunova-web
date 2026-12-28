@@ -353,26 +353,47 @@ export function SectionAssistant({
         {!messages.length && (
           <div className="editorial-studio__welcome">
             <p className="editorial-studio__eyebrow">
-              DE UNA IDEA SUELTA A ALGO QUE CONECTA
+              {["Explorar", "Radar"].includes(section)
+                ? "ENTENDER ANTES DE CREAR"
+                : "DE UNA IDEA SUELTA A ALGO QUE CONECTA"}
             </p>
-            <h4>Vamos a darle forma.</h4>
+            <h4>
+              {["Explorar", "Radar"].includes(section)
+                ? "¿Qué vale la pena investigar?"
+                : "Vamos a darle forma."}
+            </h4>
             <p>
-              Trae la idea como te salga. La aterrizamos para la gente a la que
-              quieres llegar.
+              {["Explorar", "Radar"].includes(section)
+                ? "Revisemos los hallazgos, sus fuentes y lo que falta comprobar para este canal."
+                : "Trae la idea como te salga. La aterrizamos para la gente a la que quieres llegar."}
             </p>
             <div className="editorial-studio__starters">
-              {[
-                {
-                  label: "Dame una mirada crítica",
-                  prompt:
-                    "Revisa mi rumbo actual. Dime el punto más débil y propón una mejora concreta, sin pedirme datos que ya tienes.",
-                },
-                {
-                  label: "Quiero otro ángulo",
-                  prompt:
-                    "Con el público, oferta y objetivo actuales, propón dos ángulos distintos para este canal, en lenguaje cotidiano. No inventes resultados.",
-                },
-              ].map((item) => (
+              {(["Explorar", "Radar"].includes(section)
+                ? [
+                    {
+                      label: "¿Qué merece atención?",
+                      prompt:
+                        "Revisa sólo los hallazgos visibles y el rumbo de este canal. Explica cuáles merecen investigar más y por qué; no redactes publicaciones ni inventes evidencia.",
+                    },
+                    {
+                      label: "¿Qué falta comprobar?",
+                      prompt:
+                        "Señala qué respaldo falta en los hallazgos visibles y qué fuente original permitiría comprobarlo. Distingue fuentes registradas de fuentes verificadas. No inventes accesos a proyectos.",
+                    },
+                  ]
+                : [
+                    {
+                      label: "Dame una mirada crítica",
+                      prompt:
+                        "Revisa mi rumbo actual. Dime el punto más débil y propón una mejora concreta, sin pedirme datos que ya tienes.",
+                    },
+                    {
+                      label: "Quiero otro ángulo",
+                      prompt:
+                        "Con el público, oferta y objetivo actuales, propón dos ángulos distintos para este canal, en lenguaje cotidiano. No inventes resultados.",
+                    },
+                  ]
+              ).map((item) => (
                 <button
                   type="button"
                   key={item.label}
@@ -416,7 +437,10 @@ export function SectionAssistant({
           ))}
           {busy && (
             <div className="editorial-studio__thinking" role="status">
-              <span aria-hidden="true">✦</span> Buscando una forma más clara…
+              <span aria-hidden="true">✦</span>{" "}
+              {["Explorar", "Radar"].includes(section)
+                ? "Revisando hallazgos y contexto…"
+                : "Buscando una forma más clara…"}
               <button
                 type="button"
                 onClick={() => {
@@ -493,7 +517,11 @@ export function SectionAssistant({
           onChange={(event) => changeText(event.target.value)}
           maxLength={3000}
           rows={2}
-          placeholder="Escribe tu idea…"
+          placeholder={
+            ["Explorar", "Radar"].includes(section)
+              ? "Pregunta sobre un hallazgo o una fuente…"
+              : "Escribe tu idea…"
+          }
           onCompositionStart={() => {
             composing.current = true
           }}

@@ -69,6 +69,55 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 describe("Brunia operations", () => {
+  it("keeps observed costs separate from the editable Apple and usage projection", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify({ ...snapshot, aiRequestsMonth: 12, media: { activeReceipts: 1, receiptBytes: 1048576 } }))))
+    render(<BruniaPanel session={session} />)
+    await screen.findByText("Usuarios registrados")
+    fireEvent.click(screen.getByRole("button", { name: "Costos y escala" }))
+    expect(screen.getByText("Consultas de IA · mes")).toBeVisible()
+    expect(screen.getByText("Comprobantes")).toBeVisible()
+    expect(screen.getByText(/Proyección viva/)).toBeVisible()
+    expect(screen.getByText("CARGO COMPROBADO · GOOGLE CLOUD · MXN")).toBeVisible()
+    expect(screen.getByText("CARGO COMPROBADO · GOOGLE CLOUD · MXN").nextElementSibling).toHaveTextContent("MXN 18.94")
+    expect(screen.getByText(/El consumo estimado de IA se muestra en USD/)).toHaveTextContent("1 USD = MXN 18.00")
+    expect(screen.getByLabelText("Precio mensual, MXN")).toHaveValue(109)
+    expect(screen.getByLabelText("Precio anual, MXN")).toHaveValue(1069)
+    expect(screen.getByText("Ingreso después de Apple").nextElementSibling).toHaveTextContent("MXN 693.29")
+    expect(screen.queryByText(/Falta precio mensual|Pendiente de precio/)).toBeNull()
+    fireEvent.click(screen.getByRole("button", { name: "500 activos" }))
+    expect(screen.getByText(/Para 500 activos/)).toBeVisible()
+    fireEvent.change(screen.getByLabelText("Comisión de Apple"), { target: { value: "15" } })
+    expect(screen.getByLabelText("Comisión de Apple")).toHaveValue("15")
+  })
+  it("shows the Apple signed plan, offer, renewal and verification in the account view", async () => {
+    const account = {
+      ...snapshot.accounts[0]!,
+      entitlement: "apple",
+      email: "apple@example.test",
+      expires_at: "2027-12-13T11:32:55Z",
+      apple_product_id: "mx.brunova.brunia.plus.annual",
+      apple_next_product_id: "mx.brunova.brunia.plus.annual",
+      apple_offer_discount_type: null,
+      apple_subscription_status: 1,
+      apple_verification_source: "subscription_status",
+      apple_auto_renew: true,
+      apple_renewal_at: "2027-12-13T11:32:55Z",
+      apple_environment: "Sandbox",
+      apple_checked_at: "2026-12-12T23:00:00Z",
+    }
+    vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify({ ...snapshot, accounts: [account] }))))
+    render(<BruniaPanel session={session} />)
+    await screen.findByText("Usuarios registrados")
+    fireEvent.click(screen.getByRole("button", { name: "Usuarios" }))
+    expect(screen.getByText("Apple · Anual")).toBeVisible()
+    expect(screen.getByText(/Renueva el/)).toBeVisible()
+    fireEvent.click(screen.getByRole("button", { name: /Ver cuenta/ }))
+    const dialog = screen.getByRole("dialog")
+    expect(within(dialog).getByText("Plan actual")).toBeVisible()
+    expect(within(dialog).getByText("Período regular · sin prueba gratis en esta transacción")).toBeVisible()
+    expect(within(dialog).getByText("Automática")).toBeVisible()
+    expect(within(dialog).getByText(/Estado activo confirmado por Apple/)).toBeVisible()
+  })
   it("filters accounts with the summary pills and combines them with search", async () => {
     const trial = snapshot.accounts[0]!
     const courtesy = { ...trial, id: "22222222-2222-4222-8222-222222222222", email: "ana@example.test", entitlement: "complimentary", expires_at: null }
@@ -416,7 +465,8 @@ it("sends edited limits with the original policy version and an audit reason", a
     }),
     { target: { value: "45" } },
   )
-  fireEvent.change(within(dialog).getByRole("spinbutton", { name: "Duración de la prueba · días" }), { target: { value: "21" } })
+  expect(within(dialog).getByText("Prueba gratuita de Apple: 14 días")).toBeVisible()
+  expect(within(dialog).queryByRole("spinbutton", { name: "Duración de la prueba · días" })).toBeNull()
   fireEvent.change(within(dialog).getByRole("textbox", { name: "Motivo" }), {
     target: { value: "Ajuste autorizado" },
   })
@@ -431,8 +481,9 @@ it("sends edited limits with the original policy version and an audit reason", a
     action: "policy",
     expectedVersion: 1,
     reason: "Ajuste autorizado",
-    values: { day_micro: 12000000, cooldown_first: 45, trial_days: 21 },
+    values: { day_micro: 12000000, cooldown_first: 45 },
   })
+  expect(JSON.parse(String(mutation?.body)).values).not.toHaveProperty("trial_days")
 })
 
 it("grants courtesy with an explicit end date or no end date", async () => {
@@ -476,6 +527,111 @@ it("shows the current courtesy and requires a different duration before saving",
   const body = JSON.parse(String(fetch.mock.calls.find(([, init]) => init?.method === "POST")?.[1]?.body))
   expect(body).toMatchObject({ action: "grant_complimentary", accountID: existing.id, reason: "Ajuste de vigencia" })
   expect(body.expiresAt).not.toBeNull()
+})
+
+it("offers immediate courtesy termination in the duration dialog", async () => {
+  const existing = { ...snapshot.accounts[0]!, entitlement: "complimentary", expires_at: null }
+  const fetch = vi.fn(async (_url: string, init?: RequestInit) => new Response(JSON.stringify(init?.method === "POST" ? { ok: true } : { ...snapshot, accounts: [existing] })))
+  vi.stubGlobal("fetch", fetch)
+  render(<BruniaPanel session={session} />)
+  await screen.findByText("Usuarios registrados")
+  fireEvent.click(screen.getByRole("button", { name: "Usuarios" }))
+  fireEvent.click(screen.getByRole("button", { name: /Ver cuenta/ }))
+  fireEvent.click(screen.getByRole("button", { name: "Cambiar duración de cortesía" }))
+  const dialog = screen.getByRole("dialog")
+  fireEvent.click(within(dialog).getByRole("button", { name: /Terminar cortesía ahora/ }))
+  expect(within(dialog).getByRole("heading", { name: "Terminar cortesía" })).toBeVisible()
+  expect(within(dialog).getByText(/La cortesía terminará ahora/)).toBeVisible()
+  fireEvent.change(within(dialog).getByRole("textbox", { name: "Motivo" }), { target: { value: "Terminación solicitada" } })
+  fireEvent.click(within(dialog).getByRole("button", { name: "Terminar cortesía" }))
+  await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull())
+  const body = JSON.parse(String(fetch.mock.calls.find(([, init]) => init?.method === "POST")?.[1]?.body))
+  expect(body).toMatchObject({ action: "end_complimentary", accountID: existing.id, reason: "Terminación solicitada" })
+  expect(body).not.toHaveProperty("expiresAt")
+})
+
+it("shows a dated plan history in the account detail", async () => {
+  const account = { ...snapshot.accounts[0]!, email: "fubifo@example.test", entitlement: "free", expires_at: null }
+  const fetch = vi.fn(async (url: string) => new Response(JSON.stringify(
+    url.includes("view=plan_history") ? { events: [
+      { id: 8, kind: "admin_complimentary_end", actor: "operator@brunova.mx", reason: "Cortesía concluida", created_at: "2026-12-15T09:00:00Z" },
+      { id: 3, kind: "admin_complimentary_grant", actor: "operator@brunova.mx", reason: "Acceso de prueba", created_at: "2026-12-11T09:00:00Z" },
+    ] } : { ...snapshot, accounts: [account] },
+  )))
+  vi.stubGlobal("fetch", fetch)
+  render(<BruniaPanel session={session} />)
+  await screen.findByText("Usuarios registrados")
+  fireEvent.click(screen.getByRole("button", { name: "Usuarios" }))
+  fireEvent.click(screen.getByRole("button", { name: /Ver cuenta/ }))
+  const history = await screen.findByRole("region", { name: "Historial de planes" })
+  expect(await within(history).findByText("Cortesía terminada")).toBeVisible()
+  expect(within(history).getByText("Plus de cortesía otorgado")).toBeVisible()
+  fireEvent.click(within(history).getAllByText("Ver motivo", { selector: "summary" })[0]!)
+  expect(within(history).getByText("Cortesía concluida")).toBeVisible()
+  expect(within(history).getAllByText("Por operator@brunova.mx")).toHaveLength(2)
+})
+
+it("treats a legacy paused courtesy as ended and requires a new grant", async () => {
+  const existing = { ...snapshot.accounts[0]!, entitlement: "complimentary", expires_at: null, courtesy_paused_at: "2026-12-14T00:00:00Z" }
+  const fetch = vi.fn(async (_url: string, init?: RequestInit) => new Response(JSON.stringify(init?.method === "POST" ? { ok: true } : { ...snapshot, accounts: [existing] })))
+  vi.stubGlobal("fetch", fetch)
+  render(<BruniaPanel session={session} />)
+  await screen.findByText("Usuarios registrados")
+  fireEvent.click(screen.getByRole("button", { name: "Usuarios" }))
+  fireEvent.click(screen.getByRole("button", { name: /Ver cuenta/ }))
+  expect(within(screen.getByRole("dialog")).getByText("Cortesía terminada")).toBeVisible()
+  expect(screen.queryByRole("button", { name: "Revisar y restaurar acceso" })).toBeNull()
+  fireEvent.click(screen.getByRole("button", { name: "Otorgar nueva cortesía" }))
+  const dialog = screen.getByRole("dialog")
+  fireEvent.change(within(dialog).getByRole("textbox", { name: "Motivo" }), { target: { value: "Retomar cortesía" } })
+  fireEvent.click(within(dialog).getByRole("button", { name: "Otorgar nueva cortesía" }))
+  await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull())
+  const body = JSON.parse(String(fetch.mock.calls.find(([, init]) => init?.method === "POST")?.[1]?.body))
+  expect(body).toMatchObject({ action: "grant_complimentary", accountID: existing.id, expiresAt: null })
+})
+
+it("keeps a courtesy suspension separate from ending or changing its duration", async () => {
+  const existing = { ...snapshot.accounts[0]!, entitlement: "complimentary", expires_at: null, suspended_at: "2026-12-14T00:00:00Z" }
+  const fetch = vi.fn(async (_url: string, init?: RequestInit) => new Response(JSON.stringify(init?.method === "POST" ? { ok: true } : { ...snapshot, accounts: [existing] })))
+  vi.stubGlobal("fetch", fetch)
+  render(<BruniaPanel session={session} />)
+  await screen.findByText("Usuarios registrados")
+  fireEvent.click(screen.getByRole("button", { name: "Usuarios" }))
+  fireEvent.click(screen.getByRole("button", { name: /Ver cuenta/ }))
+  expect(screen.getByRole("button", { name: "Revisar y restaurar acceso" })).toBeVisible()
+  expect(screen.getByRole("button", { name: "Terminar cortesía ahora" })).toBeVisible()
+  expect(screen.getByRole("button", { name: "Cambiar duración de cortesía" })).toBeDisabled()
+  fireEvent.click(screen.getByRole("button", { name: "Revisar y restaurar acceso" }))
+  const dialog = screen.getByRole("dialog")
+  expect(within(dialog).getByText(/Retirar suspensión de Plus/)).toBeVisible()
+  expect(fetch.mock.calls.some(([, init]) => init?.method === "POST")).toBe(false)
+})
+
+it("pages long plan history while keeping recent changes and account actions visible", async () => {
+  const account = { ...snapshot.accounts[0]!, entitlement: "complimentary", expires_at: null }
+  const recent = Array.from({ length: 25 }, (_, index) => ({
+    id: 100 - index, kind: "admin_complimentary_grant", actor: "operator@brunova.mx",
+    reason: `Motivo ${index}`, created_at: "2026-12-15T09:00:00Z",
+  }))
+  const fetch = vi.fn(async (url: string) => new Response(JSON.stringify(
+    url.includes("before=76") ? { events: [{ ...recent[0], id: 75, reason: "Cambio antiguo" }], nextCursor: null }
+      : url.includes("view=plan_history") ? { events: recent, nextCursor: 76 }
+      : { ...snapshot, accounts: [account] },
+  )))
+  vi.stubGlobal("fetch", fetch)
+  render(<BruniaPanel session={session} />)
+  await screen.findByText("Usuarios registrados")
+  fireEvent.click(screen.getByRole("button", { name: "Usuarios" }))
+  fireEvent.click(screen.getByRole("button", { name: /Ver cuenta/ }))
+  const history = await screen.findByRole("region", { name: "Historial de planes" })
+  await within(history).findByText(/Último cambio:/)
+  expect(within(history).getAllByRole("listitem")).toHaveLength(3)
+  expect(screen.getByRole("button", { name: "Suspender acceso Plus" })).toBeVisible()
+  fireEvent.click(within(history).getByRole("button", { name: "Ver historial completo" }))
+  expect(within(history).getAllByRole("listitem")).toHaveLength(25)
+  fireEvent.click(within(history).getByRole("button", { name: "Cargar 25 cambios anteriores" }))
+  await waitFor(() => expect(within(history).getAllByRole("listitem")).toHaveLength(26))
+  expect(fetch.mock.calls.some(([url]) => url.includes("before=76"))).toBe(true)
 })
 
 it("opens long settings at the close control without focusing a keyboard field and restores the opener", async () => {

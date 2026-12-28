@@ -1,0 +1,17 @@
+$kind: http-request
+name: Restore original local priority
+order: 3000
+method: POST
+url: "{{baseUrl}}/api/presence/v1/ideas/{{itemId}}/priority"
+headers:
+  Content-Type: application/json
+  Origin: "{{baseUrl}}"
+  x-csrf-token: local-preview
+body:
+  type: json
+  content: '{"commandId":"{{commandId}}","priority":"{{originalPriority}}","expectedUpdatedAt":"{{expectedUpdatedAt}}"}'
+scripts:
+  - type: afterResponse
+    language: text/javascript
+    code: |-
+      pm.test('original preference restored',()=>{pm.response.to.have.status(200);pm.expect(pm.response.json().item.priority).to.eql(pm.collectionVariables.get('originalPriority'));});
