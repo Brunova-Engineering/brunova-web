@@ -558,7 +558,22 @@ export function CompositionWorkshop({
                 premise: current.script.premise,
                 aha: current.script.aha,
                 status: current.status,
-                sources: current.brief.sources,
+                sources: current.brief.sources.map((s) => ({
+                  ...s,
+                  evidence: s.evidence.slice(0, 600),
+                })),
+                scenes: current.script.scenes.map((s) => ({
+                  title: s.title,
+                  visual: s.visual.slice(0, 400),
+                  spoken: s.spoken.slice(0, 400),
+                  voice: s.voice,
+                })),
+                humanAnswers: Object.fromEntries(
+                  Object.entries(current.answers).map(([id, a]) => [
+                    id,
+                    { status: a.status, text: a.text.slice(0, 600) },
+                  ]),
+                ),
                 needs: pendingRequests(current).map((r) => ({
                   title: r.title,
                   instructions: r.instructions,
